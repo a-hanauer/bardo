@@ -4,13 +4,13 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 
 ## Como usar
 
-- **Vida:** toque no lado + ou − do seu painel. Segure para mudar de 5 em 5 ou de 10 em 10.
+- **Vida:** toque nas laterais do seu painel, em + ou −. Segure para mudar de 5 em 5 ou de 10 em 10.
 - **Quem começa:** antes da primeira jogada, toque no 1º ao lado do nome. O sorteio fica em Dados.
 - **Corrigir jogadas antigas:** deslize pela Pauta para corrigir, remover ou voltar até uma jogada.
 - **Dano de comandante:** arraste do painel do atacante até o de quem levou.
 - **Dois comandantes:** ao atacar, toque em "+ 2º comandante". Vale até o fim da partida. A taxa dele também entra por "+ Extra".
 - **Dano na mesa inteira e dreno:** arraste do seu painel até a lira.
-- **Dano e taxa:** toque na faixa do painel. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
+- **Dano e taxa:** toque no centro do painel: no número, no nome ou nos três pontos. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
 - **Lira (botão central):** desfazer, dados, ajustes e encerrar. O histórico fica em Ajustes.
 - **Ajustes:** jogadores, formato da mesa, nomes, cores, vida inicial, turnos e cronômetro, contadores e o lado para onde o menu abre.

@@ -23,16 +23,17 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #table{position:fixed;inset:0;padding:max(6px,var(--sat)) max(6px,var(--sar)) 6px max(6px,var(--sal))}
 .panel{position:absolute;overflow:hidden;border-radius:calc(28px*var(--u));background:var(--c);touch-action:none;min-width:0;min-height:0}
 .inner{position:absolute;left:50%;top:50%}
-.half{position:absolute;top:0;bottom:0;width:50%;display:flex;align-items:flex-start;line-height:1;padding-top:calc(var(--mid) - .515em);font-size:var(--sign,40px);touch-action:none}
+.mid{position:absolute;inset:0;touch-action:none}
+.half{position:absolute;top:0;bottom:0;width:var(--side,50%);display:flex;align-items:flex-start;line-height:1;padding-top:calc(var(--mid) - .515em);font-size:var(--sign,40px);touch-action:none}
 .half.minus{left:0;justify-content:flex-start;padding-left:var(--edge,9%)}
 .half.plus{right:0;justify-content:flex-end;padding-right:var(--edge,9%)}
-.half:active{background:rgba(20,18,26,.08)}
-.source .half:active{background:none}
+.half:active,.mid:active{background:rgba(20,18,26,.08)}
+.source :is(.half,.mid):active{background:none}
 .head,.life,.strip{position:absolute;pointer-events:none}
 .head{top:calc(var(--top) - 12px);left:calc(50% + var(--shift,0px));translate:-50% 0;width:max-content}
 .life{top:calc(var(--mid) - .351em);left:0;right:0;text-align:center}
 .strip{bottom:0;left:50%;translate:-50% 0}
-.head{display:flex;gap:8px;align-items:center;justify-content:center;height:24px;font-size:15px;max-width:calc(100% - 20px);z-index:1}
+.head{pointer-events:auto;touch-action:none;display:flex;gap:8px;align-items:center;justify-content:center;height:24px;font-size:15px;max-width:calc(100% - 20px);z-index:1}
 .head .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:2em}
 .head>:not(.who){flex:none;white-space:nowrap}
 .pass,.mark,.begin{position:relative;pointer-events:auto}
@@ -78,7 +79,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .chip .gl{width:1.15em;height:1.15em}
 /* Eliminado: painel apagado, só com nome e a vida final; um toque abre a área do jogador */
 .panel.out{background:#2A2636;color:#B4AFC2}
-.panel.out .half,.panel.out .strip{visibility:hidden}
+.panel.out :is(.half,.mid,.strip){visibility:hidden}
 .panel.out .life{opacity:.35}
 .panel.out .tag:not(.delta){background:var(--c);color:var(--ink)}
 .panel{--ring:#fff}
@@ -456,8 +457,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 
 /* Painel alto e estreito: + em cima e − embaixo do número */
 .tall .half{left:0;right:0;width:100%;justify-content:center;padding-left:0;padding-right:0}
-.tall .half.plus{bottom:calc(100% - var(--mid));padding-top:calc(var(--mid) - var(--step) - .515em)}
-.tall .half.minus{top:var(--mid);padding-top:calc(var(--step) - .515em)}
+.tall .half.plus{bottom:calc(100% - var(--mid) + var(--life)*.4);padding-top:calc(var(--mid) - var(--step) - .515em)}
+.tall .half.minus{top:calc(var(--mid) + var(--life)*.4);padding-top:calc(var(--step) - var(--life)*.4 - .515em)}
 
 #redo{position:fixed;z-index:3;height:44px;padding:0 18px 0 14px;border-radius:22px;background:var(--paper);color:var(--ink);box-shadow:0 0 0 4px var(--bg);font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 #layer:not([hidden])~#redo,body:has(#layer:not([hidden])) #redo{visibility:hidden}
