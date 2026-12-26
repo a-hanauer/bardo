@@ -664,8 +664,8 @@ function markSheet(mark) {
    ✕ volta à mesa; a seta, nas telas internas de Ajustes, volta um nível. */
 const ICONS = {
   undo: '<path d="M8 5L3 10l5 5M3 10h11a6 6 0 010 12h-3"/>', redo: '<path d="M16 5l5 5-5 5M21 10H10a6 6 0 000 12h3"/>',
-  time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 2l9 5v10l-9 5-9-5V7zM12 8l5 8H7z"/>',
-  flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: '<path d="M6 4l13 8-13 8z"/>',
+  time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 1.6l9 5.2v10.4l-9 5.2-9-5.2V6.8z"/><text x="12" y="15.6" text-anchor="middle" font-size="10" font-weight="800">20</text>',
+  flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: '<text x="12" y="19.5" text-anchor="middle" font-size="21" font-weight="800">1º</text>',
   hist: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
@@ -706,26 +706,39 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
   return el;
 }
 
-const RING = [ // em sentido horário, a partir do topo
-  ['undo', 'Desfazer'], ['time', 'Linha do tempo'], ['dice', 'Dados e moeda'], ['gear', 'Ajustes'], ['flag', 'Encerrar'], ['start', 'Quem começa']
-];
-function ring(animate = true) {
-  const r = menuBtn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const last = lastEvent(), rot = menuRot(), t = rot * Math.PI / 180;
-  open(`<div class="ring${animate ? ' enter' : ''}" role="dialog" aria-label="Menu">
-    ${RING.map(([k, label], i) => {
-      const a = (i * 60 - 90) * Math.PI / 180, bx = Math.cos(a) * 139 * unit, by = Math.sin(a) * 134 * unit;
-      const x = cx + bx * Math.cos(t) - by * Math.sin(t), y = cy + bx * Math.sin(t) + by * Math.cos(t);
-      const note = k === 'undo' ? `<small>${last ? describe(last).title : 'Nada para desfazer'}</small>` : '';
-      return `<button data-act="${k}" class="${k === 'undo' ? 'hot' : ''}" style="left:${x}px;top:${y}px;rotate:${rot}deg;--dx:${-bx / unit}px;--dy:${-by / unit}px" ${k === 'undo' && !last ? 'disabled' : ''}><i>${icon(k)}</i>${label}${note}</button>`;
-    }).join('')}
-    <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${cx}px;top:${cy}px">${icon('x')}</button></div>`);
-  $('.ring', layer).onclick = e => {
+/* O menu é uma mesa: os botões ocupam a tela como painéis e o ✕ fica exatamente onde estava a lira.
+   A lira pode estar no meio ou a um terço da tela; a divisão dos botões acompanha */
+function menu() {
+  const a = area(), r = menuBtn.getBoundingClientRect(), rot = menuRot(), t = -rot * Math.PI / 180, quarter = Math.abs(rot) === 90;
+  const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, wide = w > h;
+  const dx = (r.left + r.width / 2 - a.cx) / unit, dy = (r.top + r.height / 2 - a.cy) / unit;
+  const x = w / 2 + dx * Math.cos(t) - dy * Math.sin(t), y = h / 2 + dx * Math.sin(t) + dy * Math.cos(t);
+  const [long, at] = wide ? [w, x] : [h, y], first = at < long * .4 ? 1 : at > long * .6 ? 3 : 2; // faixas antes da lira
+  const part = (size, n) => Array(n).fill((size - 4 - 8 * (n - 1)) / n + 'px').join(' ');
+  const strips = part(at, first) + ' ' + part(long - at, 4 - first), pair = wide ? part(y, 1) + ' ' + part(h - y, 1) : part(x, 1) + ' ' + part(w - x, 1);
+  const last = lastEvent(), plays = state.events.filter(e => !e.undone && e.type !== 'turn').length;
+  const near = wide ? ['up', 'up', 'down', 'down'] : first === 1 ? ['down', 'down', '', ''] : first === 2 ? ['up', 'up', 'down', 'down'] : ['', '', 'up', 'up'];
+  const tile = (k, label, note, cls = '') => `<button data-act="${k}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
+  open(`<div class="menu${wide ? ' lying' : ''}" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit});grid-template-columns:${wide ? strips : pair};grid-template-rows:${wide ? pair : strips}">
+    ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'full hot' + (first === 1 ? ' seam' : ''))}
+    ${tile('time', 'Linha do tempo', plays ? plays + (plays > 1 ? ' jogadas' : ' jogada') : 'Nenhuma jogada', near[0])}
+    ${tile('dice', 'Dados e moeda', 'd20, d6 ou moeda', near[1])}
+    ${tile('start', 'Quem começa', state.starter === null ? 'A definir' : name(state.starter), near[2])}
+    ${tile('gear', 'Ajustes', state.count + ' jogadores', near[3])}
+    ${tile('flag', 'Encerrar', state.events.length ? duration(Date.now() - began()) + ' de partida' : 'Partida no início', 'full' + (first === 3 ? ' seam' : ''))}
+    <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${x}px;top:${y}px">${icon('x')}</button></div>`);
+  $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
-    ({ undo: () => { last.undone = true; last.sealed = true; save(); update(); ring(false); }, // fica aberto: dá para desfazer em sequência
+    ({ undo: () => { last.undone = true; last.sealed = true; save(); update(); toTable(); flash(last); },
       time: () => timeline(), dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
   };
+}
+
+// Mostra na mesa onde o desfazer mexeu
+function flash(e) {
+  const hit = e.targets ? [...e.targets, e.gain ? e.p : -1] : e.type === 'cmd' || e.p !== null && e.p !== undefined ? [e.p] : panels.map((_, i) => i);
+  panels.forEach((el, i) => { if (hit.includes(i)) { el.classList.remove('undid'); void el.offsetWidth; el.classList.add('undid'); setTimeout(() => el.classList.remove('undid'), 900); } });
 }
 
 /* Volta à mesa; partida nova ainda sem quem começa: sorteia agora */
@@ -1023,10 +1036,10 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', keepAwake);
 document.addEventListener('pointerup', keepAwake);
 
-menuBtn.addEventListener('click', () => ring());
+menuBtn.addEventListener('click', menu);
 // O iPhone abre o app menor e só depois libera a tela toda: a mesa acompanha qualquer mudança de tamanho
 new ResizeObserver(() => {
-  if ($('.sheet,.ring', layer)) close(); // estes são medidos em px
+  if ($('.sheet,.menu', layer)) close(); // estes são medidos em px
   const before = turnedBy;
   readScreen();
   if (before !== turnedBy) build(); else layout();
