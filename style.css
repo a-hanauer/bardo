@@ -57,8 +57,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .tag.begin{font-size:13px}
 .tag.begin:not(.first){background:none;color:var(--ink);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 45%,transparent)}
 .tag.delta{font-size:16px;padding:1px 10px;letter-spacing:0}
-.life,.tile output,.dial output,.starts b,.result b,.mini b{font-family:Numeros,Bricolage,serif}
-.result.coin b{font-family:inherit}
+.life,.tile output,.dial output,.starts b,.rolls b,.mini b{font-family:Numeros,Bricolage,serif}
 .life{font-weight:800;font-size:var(--life);line-height:.72}
 .life.long{font-size:calc(var(--life)*.69)}
 .strip{flex:none;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:var(--gap);height:calc(var(--low)*2);font-weight:800;font-size:calc(var(--chip)*.46);padding:0 8px;min-width:150px}
@@ -240,13 +239,14 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .seg button{height:52px;border-radius:16px;background:var(--card);font-size:17px;font-weight:800}
 .seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
 .seg.small button{font-size:14px}
-.result{margin:auto;color:var(--paper);text-align:center;width:100%;flex:1}
-.result b{display:block;font-size:160px;font-weight:800;line-height:1}
-.result.coin b{font-size:92px}
-.result small{display:block;font-size:16px;color:var(--muted);margin-top:18px}
-.page .result.idle{flex:none;font-size:24px;color:var(--muted)}
-.page .before{text-align:center;font-size:17px;color:#fff}.before small{color:var(--muted)}
-@media (prefers-reduced-motion:no-preference){.result b{animation:pop .3s cubic-bezier(.2,1.6,.4,1)}}
+.result{position:relative;flex:1;min-height:220px;width:100%;border-radius:24px}
+.result canvas{position:absolute;inset:0 -20px;width:calc(100% + 40px);height:100%;pointer-events:none}
+.list:has(.result){overflow:visible;padding-bottom:0;-webkit-mask-image:none;mask-image:none}
+.page .say{flex:none;min-height:22px;text-align:center;font-size:17px;color:var(--paper)}
+.rolls{flex:none;height:36px;overflow:hidden;display:flex;flex-wrap:wrap;justify-content:center;gap:6px} /* o que não cabe na linha não aparece cortado */
+.rolls span{height:36px;padding:0 11px;border-radius:18px;display:flex;align-items:center;gap:5px;background:var(--c);color:var(--ink)}
+.rolls b{font-size:18px;line-height:1}
+.rolls small{font-size:12px;opacity:.75}
 .spacer{flex:1}
 
 .row{flex:none;width:100%;min-height:60px;border-radius:20px;background:var(--card);color:#fff;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-size:17px;line-height:1.25}
@@ -378,7 +378,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .foot .seg{--n:2!important}
 .side .foot .toast{flex-direction:column;align-items:stretch;padding:14px;border-radius:24px;text-align:center}
 .side .flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
-.side .flow>:is(h2,p,.turnLine,.stats,.sweep,.seg,.tiles,.tables,.result,.help,.friends,.code,.group:has(.rank)){grid-column:1/-1}
+.side .flow>:is(h2,p,.turnLine,.stats,.sweep,.seg,.tiles,.tables,.result,.say,.rolls,.help,.friends,.code,.group:has(.rank)){grid-column:1/-1}
 .side .flow:has(.group){display:block;columns:2;column-gap:12px}
 .side .flow:has(.group)>*{margin-bottom:8px;break-inside:avoid}
 .side .flow:has(.group)>h2{break-after:avoid;margin-top:0}
@@ -389,7 +389,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .mini{rotate:var(--back,0deg)}
 .quarter .mini{margin:-34px 34px}
 .side .help{display:block;columns:2;column-gap:24px}.side .help>div{break-inside:avoid;margin-bottom:16px}
-.side .result{align-self:center;min-height:240px}
+.side .flow:has(.result){display:flex;gap:6px}
+.side .result{min-height:120px}
 .side .foot .wide{font-size:16px;padding:0 12px}
 
 /* Pauta: a partida entre os painéis */

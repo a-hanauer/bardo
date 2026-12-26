@@ -1379,20 +1379,31 @@ function announce(i) {
   };
 }
 
-let rolls = [];
-function dice(sides) {
-  if (!sides) rolls = [];
-  else Som.roll(), rolls = [{ sides, v: random(sides) + 1 }, ...rolls].slice(0, 6);
-  const say = r => r.sides === 2 ? ['Cara', 'Coroa'][r.v - 1] : r.v, label = r => r.sides === 2 ? 'Moeda' : 'd' + r.sides;
-  const now = rolls[0], before = rolls.slice(1);
-  screen({ title: 'Dados e moeda', mark: 'dice', body: now
-    ? `<button class="result${now.sides === 2 ? ' coin' : ''}" data-sides="${sides}" aria-live="polite" aria-label="${label(now)}: ${say(now)}. Tocar para rolar de novo"><b>${say(now)}</b><small>${label(now)}, toque para rolar de novo</small></button>
-      ${before.length ? `<p class="before">Antes: ${before.map(r => `${say(r)} <small>(${label(r)})</small>`).join(', ')}</p>` : ''}`
-    : '<p class="result idle">Escolha um dado</p>',
-    foot: `<div class="seg" style="--n:4">${[4, 6, 8, 10, 12, 20, 100, 2].map(n => `<button data-sides="${n}" aria-pressed="${n === sides}">${n === 2 ? 'Moeda' : 'd' + n}</button>`).join('')}</div><button class="wide dark" data-act="draw">Sortear quem começa</button>` }, b => {
+let rolls = [], sidesNow = 20; // as rolagens ficam enquanto o app estiver aberto
+function dice() {
+  const label = n => n === 2 ? 'Moeda' : 'd' + n, say = r => r.sides === 2 ? ['Cara', 'Coroa'][r.v - 1] : r.v, all = [4, 6, 8, 10, 12, 20, 100, 2];
+  const el = screen({ title: 'Dados e moeda', mark: 'dice', body: `<button class="result" data-act="roll"><canvas></canvas></button><p class="say" role="status"></p><div class="rolls" aria-label="Rolagens anteriores"></div>`,
+    foot: `<div class="seg" style="--n:4">${all.map(n => `<button data-sides="${n}">${label(n)}</button>`).join('')}</div><button class="wide dark" data-act="draw">Sortear quem começa</button>` }, b => {
     if (b.dataset.act === 'draw') { close(); return drawStarter(); }
-    dice(+b.dataset.sides);
+    if (b.dataset.sides) sidesNow = +b.dataset.sides;
+    roll();
   });
+  const canvas = $('canvas', el), text = $('.say', el);
+  const show = past => {
+    el.querySelectorAll('[data-sides]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sides === sidesNow));
+    $('.result', el).setAttribute('aria-label', `Rolar ${label(sidesNow)}`);
+    $('.rolls', el).innerHTML = past.slice(0, 6).map(r => `<span style="--c:${Dados.COLOR[r.sides]}"><b>${say(r)}</b>${r.sides === 2 ? '' : `<small>${label(r.sides)}</small>`}</span>`).join('');
+  };
+  const roll = () => {
+    const now = { sides: sidesNow, v: random(sidesNow) + 1 };
+    show(rolls); rolls = [now, ...rolls].slice(0, 7);
+    text.textContent = '';
+    Dados.play(canvas, now.sides, now.v, { done: () => { text.textContent = now.sides === 2 ? say(now) : `${label(now.sides)}: ${now.v}`; } });
+  };
+  show(rolls);
+  text.textContent = 'Toque no dado para rolar';
+  document.fonts.load('900 40px Numeros', '0123456789').then(() => { if (text.textContent.startsWith('Toque')) Dados.play(canvas, sidesNow, sidesNow === 2 ? 1 : sidesNow, { still: true }); });
+  new ResizeObserver(() => Dados.redraw()).observe(canvas);
 }
 
 function describe(e) {

@@ -1,10 +1,13 @@
 /* Dados do Bardo, desenhados em canvas, sem bibliotecas. O resultado é sorteado antes; a animação só chega até ele. */
 const Dados = (() => {
-  const INK = '#14121A', PAPER = '#EDEFD6', REST = '#35303F', TAU = Math.PI * 2;
+  const INK = '#14121A', TAU = Math.PI * 2;
   const COLOR = { 4: '#E2603C', 6: '#5990FE', 8: '#2E9E8E', 10: '#D2A2D2', 12: '#BBDD64', 20: '#EFA91E', 100: '#FFAA9A', 2: '#EFA91E' };
-  const CORDS = ['#EFA91E', '#5990FE', '#2E9E8E', '#E2603C', '#EDEFD6', '#D2A2D2', '#BBDD64'];
   const CROWN = 'M1.500 5.500l5.600 4.700L12 2.500l4.900 7.700 5.600-4.700L20 19.500H4z';
-  const LYRE = 'M32.750 34h4.500V77h-4.500zM42.750 34h4.500V80h-4.500zM52.750 34h4.500V80h-4.500zM62.750 34h4.500V77h-4.500zM50 87C27 87 11 74 11 54C11 40 20 35 21 24L27 24C28 37 24 43 24 55C24 68 35 77 50 77zM50 87C73 87 89 74 89 54C89 40 80 35 79 24L73 24C72 37 76 43 76 55C76 68 65 77 50 77zM21 26C20 15 25 8 32 8C38 8 42 12 42 17C42 22 38 25 34 25C30 25 27 22 27 19zM79 26C80 15 75 8 68 8C62 8 58 12 58 17C58 22 62 25 66 25C70 25 73 22 73 19zM10 29.500H90V36H10z';
+  // A mesma lira do botão central. Cada traço é pintado sozinho: juntos, os cruzamentos se anulam e furam o desenho
+  const LYRE = ['M32.750 34h4.500V76h-4.500z', 'M42.750 34h4.500V79h-4.500z', 'M52.750 34h4.500V79h-4.500z', 'M62.750 34h4.500V76h-4.500z',
+    'M50 87C27 87 11 74 11 54C11 40 20 35 21 24L27 24C28 37 24 43 24 55C24 68 35 77 50 77Z', 'M50 87C73 87 89 74 89 54C89 40 80 35 79 24L73 24C72 37 76 43 76 55C76 68 65 77 50 77Z',
+    'M21 26C20 15 25 8 32 8C38 8 42 12 42 17C42 22 38 25 34 25C30 25 27 22 27 19C27 21 27 23 27 26Z', 'M79 26C80 15 75 8 68 8C62 8 58 12 58 17C58 22 62 25 66 25C70 25 73 22 73 19C73 21 73 23 73 26Z',
+    'M10 31.500C10 30 11 29.500 13 29.500H87C89 29.500 90 30 90 31.500V34C90 35.500 89 36 87 36H13C11 36 10 35.500 10 34Z', 'M45 85h10c.5 6 5 8.500 15 9v4H30v-4c10-.5 14.500-3 15-9z'];
 
   /* ---- vetores e giros ---- */
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
@@ -25,8 +28,8 @@ const Dados = (() => {
   function solid(kind) {
     if (solids[kind]) return solids[kind];
     let v, faces = [];
-    if (kind === 2) { // moeda: um prisma fino de 36 lados
-      const n = 36, ring = z => Array.from({ length: n }, (_, k) => [Math.cos(k / n * TAU), Math.sin(k / n * TAU), z]);
+    if (kind === 2) { // moeda: um prisma fino de 72 lados
+      const n = 72, ring = z => Array.from({ length: n }, (_, k) => [Math.cos(k / n * TAU), Math.sin(k / n * TAU), z]);
       v = [...ring(.09), ...ring(-.09)];
       const all = Array.from({ length: n }, (_, k) => k);
       faces = [{ n: [0, 0, 1], v: all, up: [0, 1, 0], label: 1 }, { n: [0, 0, -1], v: all.map(k => 2 * n - 1 - k), up: [0, 1, 0], label: 2 },
@@ -72,7 +75,11 @@ const Dados = (() => {
       const small = f.r * s * (die.kind === 10 ? .95 : 1.05), size = small + (BIG[die.kind] * R - small) * K, z = size / (s * .1), cx = c[0] + (x - c[0]) * K * (die.kind === 4 ? 0 : 1), cy = c[1] + (y - c[1]) * K * (die.kind === 4 ? 0 : 1);
       g.save(); g.globalAlpha = mine ? 1 : 1 - close; g.transform((ex[0] - c[0]) * z / size, (ex[1] - c[1]) * z / size, (ey[0] - c[0]) * z / size, (ey[1] - c[1]) * z / size, cx, cy);
       g.fillStyle = INK;
-      if (die.kind === 2) { const lyre = f.label === 1, k = R * SIZE[2] / (lyre ? 74 : 17); g.scale(k, k); g.translate(...(lyre ? [-50, -48] : [-12, -11])); g.fill(new Path2D(lyre ? LYRE : CROWN)); }
+      if (die.kind === 2) {
+        const e = s, lyre = f.label === 1, k = e * (lyre ? 1.14 / 90 : 1.2 / 21); // os dois desenhos com o mesmo peso, centrados
+        g.beginPath(); g.arc(0, 0, e * .86, 0, TAU); g.lineWidth = e * .035; g.strokeStyle = INK; g.stroke();
+        g.scale(k, k); g.translate(...(lyre ? [-50, -53] : [-12, -11])); (lyre ? LYRE : [CROWN]).forEach(p => g.fill(new Path2D(p)));
+      }
       else { g.font = `900 ${size}px Numeros,Titulo,serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(die.text ? die.text(f.label) : f.label, 0, size * .35); }
       g.restore();
     });
@@ -85,76 +92,43 @@ const Dados = (() => {
     return [{ kind: 10, face: t || 10, color: COLOR[100], text: n => (n % 10) + '0' }, { kind: 10, face: d || 10, color: COLOR[10], text: n => n % 10 }];
   }
 
-  /* ---- cordas ---- */
-  const wire = (g, x, H, amp, ph, w, col) => { g.beginPath(); for (let y = 0; y <= H; y += H / 40) g[y ? 'lineTo' : 'moveTo'](x + amp * Math.sin(Math.PI * y / H) * Math.cos(ph), y); g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
-
-  let raf = 0;
-  function play(canvas, mode, sides, value, { sound = true, still = false, now = null, done } = {}) {
+  /* ---- a rolagem: cai de cima, quica três vezes, cada vez mais baixo, e se fecha no resultado ---- */
+  const T = 1250, CLOSE = 320;
+  let raf = 0, last = null;
+  function play(canvas, sides, value, { still = false, now = null, done } = {}) {
     cancelAnimationFrame(raf);
-    const box = canvas.getBoundingClientRect(), W = box.width, H = box.height, dpr = Math.min(3, devicePixelRatio || 1), g = canvas.getContext('2d');
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    const list = diceFor(sides, value), many = list.length > 1, R = Math.min(W * (many ? .235 : .36), H * .4), hits = [], hit = (id, f) => { if (sound && !hits.includes(id)) { hits.push(id); f(); } };
-    const place = list.map((_, i) => many ? (i - .5) * R * 2.1 : 0), way = Math.random() < .5 ? 1 : -1, spin = unit([Math.random() + .4, way * (Math.random() + .6), Math.random() - .5]);
-    const T = mode === 'cordas' ? 1500 : mode === 'junto' ? 1900 : 1250, CLOSE = 320, wires = CORDS.map((c, i) => ({ c, x: W * (i + .5) / CORDS.length, amp: 0, at: 0 })), wasX = [];
-    const finale = () => { const q = Som.fifth(); [6, 6 + q, 12].forEach((d, i) => Som.pluck(d, i * .05, .6)); };
-
-    function number(t, end) { // as cordas engrossam onde passa o número
-      const text = v => sides === 2 ? v : String(v), N = Math.max(18, Math.round(W / 13)), gap = W / N, k = clamp(t / T), step = end ? 99 : Math.floor(12 * ease(k));
-      const shown = step >= 11 ? value : 1 + (value * 7 + step * 13) % sides, off = number.off = number.off || document.createElement('canvas'), h = Math.round(H / 3), key = [shown, sides, W, H].join();
-      if (number.key !== key) {
-        off.width = N; off.height = h; const o = off.getContext('2d', { willReadFrequently: true }), big = document.createElement('canvas'), q = 6; big.width = N * q; big.height = h * q; const b = big.getContext('2d');
-        b.scale(N * q / W, h * q / H); b.fillStyle = '#fff';
-        if (sides === 2) { const z = Math.min(W, H) * .82 / (shown === 1 ? 84 : 21); b.translate(W / 2, H / 2); b.scale(z, z); b.translate(...(shown === 1 ? [-50, -48] : [-12, -11])); b.fill(new Path2D(shown === 1 ? LYRE : CROWN)); }
-        else { let f = H * 1.02; b.font = `900 ${f}px Numeros,Titulo,serif`; const w = b.measureText(text(shown)).width; if (w > W * .86) f *= W * .86 / w; b.font = `900 ${f}px Numeros,Titulo,serif`; b.textAlign = 'center'; b.fillText(text(shown), W / 2, H / 2 + f * .35); }
-        o.clearRect(0, 0, N, h); o.imageSmoothingQuality = 'high'; o.drawImage(big, 0, 0, N, h); number.mask = o.getImageData(0, 0, N, h).data; number.key = key; if (!end) hit('n' + step, () => Som.pluck(3 + step, 0, .5));
-      }
-      const col = COLOR[sides], quiet = end ? 0 : 1 - ease(k), front = (t % 420) / 420;
-      for (let i = 0; i < N; i++) {
-        const x = (i + .5) * gap, near = Math.exp(-Math.pow((i / N - front) * 5, 2)), amp = gap * (.25 + 1.1 * near) * quiet, ph = t * .05 + i, at = y => x + amp * Math.sin(Math.PI * y / H) * Math.cos(ph);
-        wire(g, x, H, amp, ph, 1.5, REST);
-        g.fillStyle = col; let run = [];
-        const flush = () => { if (run.length > 1) { g.beginPath(); run.forEach(([y, w], j) => g[j ? 'lineTo' : 'moveTo'](at(y) - w, y)); run.reverse().forEach(([y, w]) => g.lineTo(at(y) + w, y)); g.fill(); } run = []; };
-        for (let j = 0; j < h; j++) { const a = number.mask[(j * N + i) * 4 + 3] / 255; if (a > .08) run.push([(j + .5) * H / h, Math.max(.75, a * gap * .41)]); else flush(); } flush();
-      }
-    }
-
-    function dice(t) {
-      const k = clamp(t / T), close = ease(clamp((t - T) / CLOSE));
-      if (mode === 'junto') {
-        wires.forEach(w => { const age = (t - w.at) / 1000; w.now = w.amp * Math.exp(-age * 4.5); });
-        wires.forEach((w, i) => wire(g, w.x, H, w.now, t * .06 + i, 2.5 + Math.min(1.5, Math.abs(w.now) * .12), Math.abs(w.now) > .6 ? w.c : mix(w.c, '#0E0C13', .55)));
-      }
+    const list = diceFor(sides, value), many = list.length > 1, heard = [], hit = (id, f) => { if (!still && now === null && !heard.includes(id)) { heard.push(id); f(); } };
+    const way = Math.random() < .5 ? 1 : -1, spin = unit([Math.random() + .4, way * (Math.random() + .6), Math.random() - .5]);
+    const frame = t => {
+      // Medidas de layout: a tela pode estar girada e ampliada para quem está sentado de lado
+      const W = canvas.clientWidth, H = canvas.clientHeight, dpr = Math.min(4, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width * canvas.getBoundingClientRect().height / (W * H || 1)) ** .5), w = Math.round(W * dpr), h = Math.round(H * dpr), g = canvas.getContext('2d');
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      const R = Math.min(W * (many ? .21 : .33), H * .41), k = clamp(t / T), close = ease(clamp((t - T) / CLOSE));
       list.forEach((die, i) => {
-        const h = home(die), end = W / 2 + place[i]; let x = end, y = H / 2, M = mm(h.tilt(1 - close), h.flat), zoom = 1;
-        if (k < 1 && mode === 'junto') { // cruza as cordas, bate na borda e volta ao centro
-          const edge = W - R * .7 + place[i] * .3, go = edge + R * 1.4, back = edge - end, p = (1 - Math.pow(1 - k, 2.1)) * (go + back), away = p < go ? -R * 1.4 + p : edge - (p - go);
-          x = away; M = mm(turn([.35, 1, 0], (x - end) / R * 1.9), M); M = mm(turn([1, .2, .3], Math.pow(1 - k, 2) * 7 * way), M);
-          y += Math.sin(k * 9) * H * .1 * (1 - k);
-          wires.forEach((w, j) => { if (wasX[i] !== undefined && (wasX[i] - w.x) * (x - w.x) <= 0 && wasX[i] !== x) { w.amp = 5 + 16 * (1 - k); w.at = t; if (sound) Som.pluck(j * 2 + 1, 0, .35 + .35 * (1 - k), (w.x / W - .5) * .8); } });
-          wasX[i] = x;
-        } else if (k < 1) { // jogado de cima: quica três vezes, cada vez mais baixo
+        const to = home(die); let x = W / 2 + (many ? (i - .5) * R * 2.2 : 0), y = H / 2, M = mm(to.tilt(1 - close), to.flat), zoom = 1;
+        if (k < 1) {
           const marks = [0, .42, .7, .87, 1], b = marks.findIndex(q => k < q) - 1, u = (k - marks[b]) / (marks[b + 1] - marks[b]), up = [1.1, .42, .16, .05][b] * (b ? 4 * u * (1 - u) : 1 - u * u);
-          zoom = 1 + up * .55; x += way * (1 - ease(k)) * W * .75; y -= up * H * .16 - (1 - ease(k)) * H * .1;
-          M = mm(turn(spin, Math.pow(1 - k, 1.7) * 15), M);
+          zoom = 1 + up * .5; x += way * (1 - ease(k)) * W * .95; y -= up * H * .14 - (1 - ease(k)) * H * .1;
+          M = mm(turn(spin, Math.pow(1 - k, 1.7) * (die.kind === 2 ? 19 : 15)), M);
           if (b) hit(i + 'b' + b, () => Som.pluck([0, 0, 3, 5][b], 0, [0, .8, .5, .3][b]));
         }
         draw(g, die, x, y, R * zoom, M, close);
       });
-    }
-
-    const t0 = performance.now();
-    const frame = t => {
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      const end = t >= T + (mode === 'cordas' ? 0 : CLOSE);
-      if (mode === 'cordas') number(t, end); else dice(t);
-      if (t >= T) hit('fim', finale);
-      return end && (mode !== 'junto' || t > T + 1100);
+      if (t >= T) hit('fim', () => [6, 6 + Som.fifth(), 12].forEach((n, i) => Som.pluck(n, i * .05, .6)));
+      return t >= T + CLOSE;
     };
-    if (now !== null) { for (let t = 0; t < now; t += 16) frame(t); return frame(now); }
-    if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) { frame(1e5); if (done) done(); return; }
-    let told = false;
-    const loop = n => { const t = n - t0, over = frame(Math.max(0, t)); if (!told && t >= T) { told = true; if (done) done(); } if (!over) raf = requestAnimationFrame(loop); };
+    last = () => frame(1e5);
+    if (now !== null) return frame(now);
+    if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) { last(); raf = 0; if (done) done(); return; }
+    const t0 = performance.now(); let told = false;
+    const loop = n => {
+      if (!canvas.isConnected) { raf = 0; return; }
+      const t = Math.max(0, n - t0), over = frame(t);
+      if (!told && t >= T) { told = true; if (done) done(); }
+      raf = over ? 0 : requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
   }
-  return { play, COLOR };
+  return { play, redraw: () => { if (!raf && last) last(); }, COLOR };
 })();
