@@ -67,8 +67,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .panel.out .life{opacity:.35}
 .panel.out .tag:not(.delta){background:var(--c);color:var(--ink)}
 .panel.active{box-shadow:inset 0 0 0 5px #fff}
-.panel.source{box-shadow:inset 0 0 0 6px #fff}
-.panel.target{box-shadow:inset 0 0 0 10px #fff}
+.panel.target::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 7px #fff;pointer-events:none}
+.panel.aside{opacity:.28}
 
 .panel.undid::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff;pointer-events:none;animation:undid .9s ease-out both}
 @keyframes undid{from{opacity:.5}to{opacity:0}}
@@ -79,12 +79,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#FFC23D;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
 #menuBtn[data-day="night"]::after{content:"☾\FE0E";background:#fff}
 body:has(.menu) #menuBtn{visibility:hidden}
-#menuBtn.aim{transform:scale(1.25)}
+#menuBtn.aim{transform:scale(1.25);z-index:4}
 
 #arrow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none}
-#arrow .edge{stroke:var(--ink)!important;stroke-width:12!important}
-#arrow line{stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-dasharray:2 14}
-#arrow circle{fill:#fff;stroke:var(--ink);stroke-width:4}
+#arrow>path{fill:var(--c);stroke:var(--ink);stroke-width:calc(5px*var(--u));stroke-linejoin:round;paint-order:stroke}
+#arrow circle{fill:var(--c);stroke:var(--ink);stroke-width:4;paint-order:stroke}
+#arrow .gl{color:var(--ink);width:34px;height:34px}
+#arrow.all .head{opacity:0}
 
 /* Camadas: folhas viradas para o jogador, menu e linha do tempo */
 #layer{position:fixed;inset:0;z-index:5;background:rgba(14,12,19,.82)}
@@ -350,3 +351,44 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .help{display:block;columns:2;column-gap:24px}.side .help>div{break-inside:avoid;margin-bottom:16px}
 .side .result{align-self:center;min-height:240px}
 .side .foot .wide{font-size:16px;padding:0 12px}
+
+/* Corda: linha do tempo entre os painéis */
+#cord{position:fixed;z-index:1;touch-action:none;cursor:pointer;outline-offset:-4px}
+#cord i{position:absolute;border-radius:99px}
+@media (prefers-reduced-motion:no-preference){#cord .new{animation:pluck .45s ease-out}}
+@keyframes pluck{0%{scale:0}55%{scale:2.2 1.4}100%{scale:1}}
+.panel{transition:opacity .15s}
+.panel.dimmed{opacity:.28}
+.panel.dimmed::before,.panel.dimmed .life{animation:none}
+#layer:has(.replay){background:none}
+.replay{position:absolute;inset:0;touch-action:none}
+.replay .lens{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;width:44px;padding:7px 0;border-radius:22px;background:var(--bg);transform:translate(-50%,-50%) scale(var(--u));cursor:pointer}
+.lens.flat{flex-direction:row;width:auto;height:44px;padding:0 7px}
+.lens.flip{flex-direction:column-reverse}
+.lens.flat.flip{flex-direction:row-reverse}
+.lens span{width:30px;height:30px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 58%,var(--bg));color:var(--ink);font-size:13px}
+.lens b{font-weight:800;display:flex}
+.lens .on{background:var(--c);box-shadow:0 0 0 3px #fff}
+.lens .off{background:#2A2636;color:#B4AFC2}
+.lens .gl{width:16px;height:16px}
+.replay .card{position:absolute;width:350px;padding:14px;border-radius:32px;background:var(--bg);box-shadow:0 0 0 2px var(--c);color:#fff;display:flex;flex-direction:column;gap:12px}
+.replay.drag .card{pointer-events:none}
+.card .top{display:flex;align-items:center;gap:12px}
+.card .top div{flex:1;min-width:0}
+.card .top b{text-wrap:balance;display:block;font-size:18px;line-height:22px;font-weight:800;overflow-wrap:anywhere}
+.card .top b.struck{text-decoration:line-through}
+.card .top small{display:block;font-size:14px;line-height:18px;color:var(--muted)}
+.card .badge{min-width:56px;height:56px;padding:0 6px;flex:none;border-radius:18px;background:var(--c);color:var(--ink);font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.card .round{width:44px;height:44px;flex:none;border-radius:22px;background:#2A2636;display:flex;align-items:center;justify-content:center}
+.card .edit{display:flex;gap:8px;height:56px}
+.card .edit>button{width:48px;border-radius:18px;background:var(--card);display:flex;align-items:center;justify-content:center}
+.card .edit>div{flex:1;border-radius:18px;background:var(--card);display:flex;align-items:center;justify-content:space-between}
+.card .edit>div button{width:64px;height:56px;font-size:28px}
+.card .edit>div b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.card .edit .none{justify-content:center;font-size:15px;color:var(--muted)}
+.card .acts{display:grid;grid-template-columns:1fr 1.5fr;gap:8px}
+.card .acts button{min-height:52px;border-radius:26px;background:#2A2636;font-weight:800;font-size:16px}
+.card .acts .main{background:#fff;color:var(--ink)}
+.card button:disabled{color:#6F6884}
+.card .acts .main:disabled{background:var(--card);color:#8A839C}
+.card button:active{filter:brightness(1.25)}

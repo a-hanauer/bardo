@@ -67,11 +67,11 @@ const BRACKETS = ['Exhibition', 'Battlecruiser', 'Clash', 'High-Power', 'Unlimit
 const seatStyle = ([r, c, h, w]) => `grid-area:${r}/${c}/span ${h}/span ${w}`;
 
 const $ = (s, el = document) => el.querySelector(s);
-const table = $('#table'), layer = $('#layer'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
+const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
 const DEFAULTS = {
-  life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
+  life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
   players: [0, 1, 2, 3, 4, 5].map(i => ({ name: '', color: PALETTE[i], partner: false }))
 };
@@ -91,6 +91,9 @@ function load() {
 let state = load();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } }
 
+// Enquanto a Corda é tocada, a mesa mostra a partida como estava neste acontecimento
+let viewAt = null;
+
 /* Percorre os acontecimentos válidos e devolve a situação da mesa */
 function situation() {
   const players = Array.from({ length: state.count }, () => {
@@ -99,7 +102,8 @@ function situation() {
     return p;
   });
   const now = { players, marks: { monarch: null, initiative: null }, day: null };
-  for (const e of state.events) {
+  const list = viewAt === null ? state.events : state.events.slice(0, viewAt + 1);
+  for (const e of list) {
     if (e.undone) continue;
     const p = players[e.p], k = e.k || 0;
     if (e.type === 'life') p.life += e.n;
@@ -213,10 +217,15 @@ function area() {
 
 function layout() {
   readUnit();
-  const lay = currentLayout(), k = unit, mid = area();
+  const lay = currentLayout(), k = unit;
+  // A Corda pede mais espaço entre as colunas (ou entre os dois jogadores, frente a frente)
+  const faceOff = lay.seats.every(s => s[3] === 2), wideCols = !!turnedBy === faceOff, seam = (cfg.cord ? 20 : 8) * k;
+  table.style.columnGap = (wideCols ? seam : 8 * k) + 'px';
+  table.style.rowGap = (wideCols ? 8 * k : seam) + 'px';
+  const mid = area();
   let cx = mid.cx, cy = mid.cy;
   if (lay.menu !== null) { // junção entre os painéis: borda de baixo do assento, com a tela em pé
-    const r = panels[lay.menu].getBoundingClientRect(), g = 4 * k;
+    const r = panels[lay.menu].getBoundingClientRect(), g = faceOff ? seam / 2 : 4 * k;
     if (!turnedBy) cy = r.bottom + g; else cx = turnedBy < 0 ? r.right + g : r.left - g;
   }
   menuBtn.style.left = cx + 'px';
@@ -240,6 +249,7 @@ function layout() {
     el.style.setProperty('--sign', sign + 'px');
     el.classList.toggle('narrow', w < 250);
   });
+  stretchCord(mid, cx, cy, faceOff);
 }
 
 /* Perto da morte: 1 = em perigo, 2 = por um fio. low diz se a causa é a própria vida */
@@ -286,6 +296,7 @@ function update() {
     pulse(el, p);
   });
   tick();
+  drawCord();
   checkSoon();
 }
 
@@ -415,6 +426,57 @@ function showDelta(i, n) {
 }
 function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); }
 
+/* O golpe: um traço na cor de quem ataca, que engrossa até a ponta. Sobre um alvo válido a ponta
+   salta para o centro dele, e só quem participa continua aceso */
+const strike = {
+  start(i, x, y) {
+    Object.assign(this, { i, x0: x, y0: y, x, y, tx: x, ty: y, target: null, size: 15, on: true });
+    arrow.style.setProperty('--c', color(i));
+    arrow.style.display = 'block';
+    panels[i].classList.add('source');
+    this.frame();
+  },
+  move(x, y, target) {
+    if (target && target.classList.contains('out')) target = null;
+    this.tx = x; this.ty = y;
+    if (target) { const r = target.getBoundingClientRect(); this.tx = r.left + r.width / 2; this.ty = r.top + r.height / 2; }
+    if (target === this.target) return;
+    this.target = target;
+    const all = target === menuBtn;
+    menuBtn.classList.toggle('aim', all);
+    arrow.classList.toggle('all', all);
+    panels.forEach((p, j) => {
+      const foe = j !== this.i && !p.classList.contains('out'), hit = foe && (all || p === target);
+      p.classList.toggle('target', hit);
+      p.classList.toggle('aside', !!target && !hit && j !== this.i);
+    });
+    arrow.classList.toggle('lock', !!target && !all);
+  },
+  frame() {
+    if (!this.on) return;
+    const ease = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .38, u = unit, lock = this.target && this.target !== menuBtn;
+    this.x += (this.tx - this.x) * ease; this.y += (this.ty - this.y) * ease;
+    this.size += ((this.target === menuBtn ? 0 : lock ? 34 : 17) - this.size) * ease;
+    const { x0, y0, x, y } = this, dx = x - x0, dy = y - y0, len = Math.hypot(dx, dy) || 1, bow = Math.min(46 * u, len * .16);
+    const qx = (x0 + x) / 2 - dy / len * bow, qy = (y0 + y) / 2 + dx / len * bow, left = [], right = [], N = 22;
+    for (let n = 0; n <= N; n++) {
+      const t = n / N, m = 1 - t, px = m * m * x0 + 2 * m * t * qx + t * t * x, py = m * m * y0 + 2 * m * t * qy + t * t * y;
+      const vx = 2 * m * (qx - x0) + 2 * t * (x - qx), vy = 2 * m * (qy - y0) + 2 * t * (y - qy), v = Math.hypot(vx, vy) || 1, w = (2 + 7 * t) * u;
+      left.push(`${(px - vy / v * w).toFixed(1)} ${(py + vx / v * w).toFixed(1)}`); right.unshift(`${(px + vy / v * w).toFixed(1)} ${(py - vx / v * w).toFixed(1)}`);
+    }
+    $('path', arrow).setAttribute('d', `M${left.join('L')}L${right.join('L')}Z`);
+    $('.tail', arrow).setAttribute('transform', `translate(${x0} ${y0}) scale(${u})`);
+    $('.head', arrow).setAttribute('transform', `translate(${x} ${y}) scale(${Math.max(.01, this.size / 34 * u)})`);
+    requestAnimationFrame(() => this.frame());
+  },
+  end() {
+    this.on = false; this.target = null;
+    arrow.style.display = 'none'; arrow.classList.remove('all', 'lock');
+    menuBtn.classList.remove('aim');
+    panels.forEach(p => p.classList.remove('source', 'target', 'aside'));
+  }
+};
+
 /* Toque = 1, segurar = 5 ou 10. Arrastar até outro painel = dano de comandante; até o centro = efeito na mesa */
 let gestureAt = 0;
 const overMenu = (x, y) => { const r = menuBtn.getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < 40 * unit; };
@@ -423,9 +485,7 @@ function bindPanel(el, i) {
   const end = () => {
     if (!g) return;
     clearTimeout(g.hold); clearInterval(g.repeat); g = null;
-    arrow.style.display = 'none';
-    menuBtn.classList.remove('aim');
-    panels.forEach(p => p.classList.remove('source', 'target'));
+    strike.end();
   };
   el.addEventListener('pointerdown', e => {
     if (g) return;
@@ -441,20 +501,11 @@ function bindPanel(el, i) {
   el.addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.id || g.held) return;
     if (!g.drag && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 28) return;
-    g.drag = true; clearTimeout(g.hold);
-    el.classList.add('source');
-    const over = panelAt(e.clientX, e.clientY);
+    clearTimeout(g.hold);
+    if (!g.drag) { g.drag = true; strike.start(i, g.x, g.y); }
+    const over = panelAt(e.clientX, e.clientY), all = overMenu(e.clientX, e.clientY);
     if (over !== el) g.left = true;
-    const all = overMenu(e.clientX, e.clientY);
-    menuBtn.classList.toggle('aim', all);
-    panels.forEach(p => p.classList.toggle('target', (all || p === over) && p !== el && !p.classList.contains('out')));
-    arrow.style.display = 'block';
-    const dot = $('circle', arrow);
-    arrow.querySelectorAll('line').forEach(line => {
-      line.setAttribute('x1', g.x); line.setAttribute('y1', g.y);
-      line.setAttribute('x2', e.clientX); line.setAttribute('y2', e.clientY);
-    });
-    dot.setAttribute('cx', e.clientX); dot.setAttribute('cy', e.clientY);
+    strike.move(e.clientX, e.clientY, all ? menuBtn : over !== el ? over : null);
   });
   el.addEventListener('pointerup', e => {
     if (!g || e.pointerId !== g.id) return;
@@ -509,7 +560,11 @@ addEventListener('popstate', () => {
   (b || layer).click();
   if (!layer.hidden) armBack();
 });
-function close() { layer.hidden = true; layer.innerHTML = ''; checkSoon(); }
+function close() {
+  layer.hidden = true; layer.innerHTML = '';
+  if (viewAt !== null) { viewAt = scrub = null; panels.forEach(p => p.classList.remove('dimmed')); update(); }
+  checkSoon();
+}
 
 function sheet(i) {
   const rot = +panels[i].dataset.rot, a = area(), long = (Math.abs(rot) === 90 ? a.h : a.w) / unit, deep = (Math.abs(rot) === 90 ? a.w : a.h) / unit;
@@ -761,6 +816,7 @@ function help() {
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
     <div><b>Senta de lado?</b><p>Em Ajustes, Menu virado para, escolha o seu lugar.</p></div>
+    <div><b>Corda</b><p>A linha entre os painéis é a partida: cada traço é uma mudança de vida, na cor de quem mudou. Os mais largos são golpes grandes e o ponto branco é uma eliminação. Deslize o dedo por ela para rever, corrigir, remover ou voltar.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Na linha do tempo dá para desfazer ou apagar qualquer evento.</p></div></div>` }, () => {});
 }
 
@@ -855,7 +911,8 @@ function settings(where = 'lista') {
       ${go('nomes', 'Jogadores', dots)}${go('vida', 'Vida inicial', cfg.life)}</div>
       <h2>Como jogamos</h2><div class="group">${go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode))}
       ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}${toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante')}</div>
-      <h2>Toque e aparência</h2><div class="group">${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
+      <h2>Toque e aparência</h2><div class="group">${toggle('cord', 'Corda na mesa', 'A linha do tempo entre os painéis')}
+      ${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
       ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('menu', 'Menu virado para', faced[1])}</div>
       <h2>Mais</h2><div class="group">${go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio')}${go('ajuda', 'Como usar', '')}</div>`],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
@@ -883,7 +940,7 @@ function settings(where = 'lista') {
       const c = PALETTE[+d.color], other = cfg.players.find(p => p.color === c);
       if (other) other.color = color(editing);
       cfg.players[editing].color = c; editing = null; build();
-    } else if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; update(); }
+    } else if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; layout(); update(); }
     else if (d.set) {
       cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       if (d.set === 'life' && !state.events.length) { state.start = cfg.life; save(); }
@@ -1027,6 +1084,207 @@ function timeline(erased = null) {
   });
 }
 
+/* ---------- Corda: a partida entre os painéis ----------
+   Em repouso mostra só o ritmo. Ao toque, a lupa abre as jogadas vizinhas e a mesa volta àquele momento.
+   Entram as mudanças de vida e as eliminações; o resto fica na linha do tempo completa. */
+let path = null, scrub = null, cordSize = 0;
+const ON_CORD = ['life', 'cmd', 'group', 'out'];
+
+function stretchCord(a, cx, cy, faceOff) {
+  cord.hidden = !cfg.cord;
+  if (!cfg.cord) { path = null; return; }
+  const axis = !!turnedBy === faceOff ? 'y' : 'x', u = unit, rs = panels.map(p => p.getBoundingClientRect());
+  // Só o trecho com um painel de cada lado
+  const pairs = faceOff ? rs : rs.filter(r => axis === 'y' ? r.width < a.w * .75 : r.height < a.h * .75);
+  const from = Math.min(...pairs.map(r => axis === 'y' ? r.top : r.left)), to = Math.max(...pairs.map(r => axis === 'y' ? r.bottom : r.right));
+  const lyre = axis === 'y' ? cy : cx;
+  const parts = [[from + 14 * u, Math.min(to - 14 * u, lyre - 44 * u)], [Math.max(from + 14 * u, lyre + 44 * u), to - 14 * u]].filter(p => p[1] - p[0] > 12 * u);
+  // Com a tela deitada, o começo continua na mesma ponta física do aparelho
+  path = { axis, from, to, cross: axis === 'y' ? cx : cy, parts, len: parts.reduce((n, p) => n + p[1] - p[0], 0), back: faceOff ? turnedBy < 0 : turnedBy > 0 };
+  Object.assign(cord.style, axis === 'y'
+    ? { left: cx - 20 * u + 'px', top: from + 'px', width: 40 * u + 'px', height: to - from + 'px' }
+    : { left: from + 'px', top: cy - 20 * u + 'px', width: to - from + 'px', height: 40 * u + 'px' });
+  drawCord();
+}
+// Distância percorrida na Corda -> posição na tela, pulando a lira
+function along(d) {
+  let rest = path.back ? path.len - d : d;
+  for (const [a, b] of path.parts) { if (rest <= b - a) return a + rest; rest -= b - a; }
+  return path.parts[path.parts.length - 1][1];
+}
+// Desfeitos só aparecem enquanto ainda dá para refazê-los em sequência
+function cordEvents() {
+  const ev = state.events;
+  let last = ev.length - 1;
+  while (last >= 0 && (ev[last].undone || !ON_CORD.includes(ev[last].type))) last--;
+  return ev.map((e, k) => k).filter(k => ON_CORD.includes(ev[k].type) && (!ev[k].undone || k > last));
+}
+const loss = e => e.type === 'cmd' || e.type === 'group' ? e.n : e.type === 'life' ? -e.n : 0;
+const isOut = e => e.type === 'out' && e.v;
+const isBig = e => loss(e) >= (e.type === 'cmd' ? 6 : 7);
+const hue = e => e.type === 'group' ? '#CFC9DE' : color(e.p);
+
+/* As últimas jogadas ficam uma a uma; quando falta espaço, as antigas se juntam em grupos,
+   e cada grupo mostra a eliminação ou o maior golpe que contém */
+function cordMarks() {
+  const list = cordEvents(), ev = state.events, u = unit;
+  const cap = Math.max(8, Math.min(86, Math.floor(path.len / (8 * u)))), solo = list.length <= cap ? list.length : Math.round(cap * .35);
+  const old = list.length - solo, size = Math.max(1, Math.ceil(old / (cap - solo || 1))), bins = [];
+  for (let k = 0; k < old; k += size) bins.push([k, Math.min(old, k + size) - 1]);
+  for (let k = old; k < list.length; k++) bins.push([k, k]);
+  const step = Math.min(14 * u, path.len / Math.max(1, bins.length));
+  return { list, step, marks: bins.map(([a, b], g) => {
+    let top = a;
+    for (let j = a + 1; j <= b; j++) {
+      const x = ev[list[j]], y = ev[list[top]];
+      if (!isOut(y) && (isOut(x) || Math.abs(x.n) > Math.abs(y.n))) top = j;
+    }
+    return { a, b, top, at: along((g + .5) * step) };
+  }) };
+}
+function drawCord() {
+  if (!path) return;
+  const { list, step, marks } = cordMarks(), u = unit, y = path.axis === 'y';
+  cord.innerHTML = marks.map((m, g) => {
+    const e = state.events[list[m.top]], out = isOut(e) && !e.undone;
+    const thick = (e.undone ? 3 : out ? 12 : isBig(e) ? 11 : loss(e) > 0 ? 5 : 3) * u, long = e.undone ? 3 * u : out ? 12 * u : Math.max(3 * u, step - 3 * u);
+    const p = m.at - path.from - long / 2, c = 20 * u - thick / 2;
+    return `<i style="${y ? `top:${p}px;left:${c}px;height:${long}px;width:${thick}px` : `left:${p}px;top:${c}px;width:${long}px;height:${thick}px`};background:${e.undone ? '#5A5370' : out ? '#fff' : hue(e)}"${g === marks.length - 1 && list.length > cordSize && viewAt === null ? ' class="new"' : ''}></i>`;
+  }).join('');
+  cordSize = list.length;
+  cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? 'jogadas' : 'jogada'}` : 'Nenhuma jogada');
+}
+
+/* scrub: { pos: índice em cordEvents, drag, hold: ponto do toque na lupa, removed: lista antes de remover } */
+function lensRange(n) { const size = Math.min(7, n); return { size, start: Math.max(0, Math.min(n - size, scrub.pos - 3)) }; }
+function showReplay() {
+  if (!$('.replay', layer)) {
+    open('<div class="replay"><div class="lens"></div><div class="card" role="dialog" aria-label="Jogada"></div></div>');
+    bindScrub($('.replay', layer));
+  }
+  const root = $('.replay', layer), box = $('.card', root), glass = $('.lens', root), { list, marks } = cordMarks(), ev = state.events, u = unit, a = area(), rot = menuRot();
+  root.classList.toggle('drag', !!scrub.drag);
+  if (scrub.removed) {
+    viewAt = ev.length; update();
+    panels.forEach(p => p.classList.remove('dimmed'));
+    glass.hidden = true;
+    box.style.setProperty('--c', '#fff');
+    box.innerHTML = `<div class="top"><div><b>Jogada removida</b><small>A mesa já foi recalculada</small></div></div>
+      <div class="acts"><button data-act="restore">Restaurar</button><button class="main" data-nav="exit">Voltar à mesa</button></div>`;
+    return;
+  }
+  const k = list[scrub.pos], e = ev[k], d = describe(e);
+  const lifeAt = n => { viewAt = n; return situation().players[e.p].life; };
+  const before = lifeAt(k - 1), after = lifeAt(k);
+  update(); // desenha a mesa no momento escolhido
+  const hit = e.type === 'group' ? [...e.targets, ...(e.gain ? [e.p] : [])] : e.type === 'cmd' ? [e.p, e.from] : [e.p];
+  panels.forEach((p, i) => p.classList.toggle('dimmed', !hit.includes(i)));
+  // Lupa
+  const { size, start } = lensRange(list.length), y = path.axis === 'y', flip = path.back;
+  glass.hidden = false;
+  glass.className = 'lens' + (y ? '' : ' flat') + (flip ? ' flip' : '');
+  glass.innerHTML = list.slice(start, start + size).map((n, j) => {
+    const x = ev[n], v = x.type === 'out' ? (x.v ? glyph('skull') : '↩') : (loss(x) > 0 ? '−' : '+') + Math.abs(x.n);
+    return `<span class="${start + j === scrub.pos ? 'on' : ''}${x.undone ? ' off' : ''}" style="--c:${isOut(x) ? '#fff' : hue(x)}">
+      <b style="transform:rotate(${rot}deg)">${v}</b></span>`;
+  }).join('');
+  // Cartão
+  const later = ev.some((x, n) => n > k && !x.undone), n = Math.abs(e.n || 0);
+  box.style.setProperty('--c', isOut(e) ? '#fff' : hue(e));
+  box.innerHTML = `<div class="top"><span class="badge">${d.badge}</span>
+      <div><b${e.undone ? ' class="struck"' : ''}>${d.title}</b><small>${[e.type === 'cmd' ? 'Comandante' : '', e.undone ? 'desfeito' : before !== after ? `vida ${before} → ${after}`.replace(/-/g, '−') : '', ago(e.t)].filter(Boolean).join(', ')}</small></div>
+      <button class="round" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></div>
+    <div class="edit"><button data-act="prev" aria-label="Jogada anterior" ${scrub.pos ? '' : 'disabled'}>${icon('back')}</button>
+      ${e.type === 'out' ? '<div class="none">Sem valor para corrigir</div>' : `<div><button data-act="less" aria-label="Diminuir o valor" ${n > 1 ? '' : 'disabled'}>−</button><b>${n}</b><button data-act="more" aria-label="Aumentar o valor">+</button></div>`}
+      <button data-act="next" aria-label="Próxima jogada" ${scrub.pos < list.length - 1 ? '' : 'disabled'}>${icon('go')}</button></div>
+    <div class="acts"><button data-act="remove">Remover</button>
+      ${e.undone ? '<button class="main" data-act="redo">Refazer até aqui</button>' : `<button class="main" data-act="rewind" ${later ? '' : 'disabled'}>Voltar até aqui</button>`}</div>`;
+  // Lugar: a lupa acompanha o dedo e o cartão fica na outra metade da mesa
+  const A0 = y ? a.top : a.left, L = y ? a.h : a.w, faceOff = !!turnedBy === y && state.count === 2, quarter = Math.abs(rot) === 90;
+  const bw = box.offsetWidth * u, bh = box.offsetHeight * u, C = y !== quarter ? bh : bw, len = (size * 34 + 10) * u;
+  const mark = marks.find(m => scrub.pos <= m.b).at, slot = flip ? size - 1 - (scrub.pos - start) : scrub.pos - start;
+  const second = mark > A0 + L / 2;
+  let l0 = mark - (22 + slot * 34) * u, lo = A0, hi = A0 + L - len;
+  if (!faceOff) { if (second) lo = Math.min(hi, A0 + C + 16 * u); else hi = Math.max(lo, A0 + L - C - 16 * u - len); }
+  l0 = Math.max(lo, Math.min(hi, l0));
+  scrub.lens = { at: l0, len };
+  Object.assign(glass.style, y ? { left: path.cross + 'px', top: l0 + len / 2 + 'px' } : { left: l0 + len / 2 + 'px', top: path.cross + 'px' });
+  let bx = a.cx, by = a.cy, fitTo = 1;
+  if (faceOff) {
+    const half = (y ? a.w : a.h) / 2, gap = 30 * u, size = y !== quarter ? bw : bh; // metade livre, depois da lupa
+    fitTo = Math.min(1, (half - gap) / size);
+    const r = panels[e.p].getBoundingClientRect();
+    const off = (half + gap) / 2 * ((y ? r.left > a.cx - 1 : r.top > a.cy - 1) ? -1 : 1);
+    if (y) bx += off; else by += off;
+  } else {
+    const c = second ? Math.max(A0 + C / 2, Math.min(A0 + L / 4, l0 - 10 * u - C / 2)) : Math.min(A0 + L - C / 2, Math.max(A0 + L * .75, l0 + len + 10 * u + C / 2));
+    if (y) by = c; else bx = c;
+  }
+  Object.assign(box.style, { left: bx + 'px', top: by + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${u * fitTo})` });
+}
+function pickAt(e, first) {
+  const at = path.axis === 'y' ? e.clientY : e.clientX, { list, marks } = cordMarks();
+  if (!list.length) return;
+  if (first) {
+    const l = scrub && !scrub.removed && scrub.lens;
+    if (l && at >= l.at && at <= l.at + l.len) { // toque na lupa escolhe a jogada, sem saltar pela Corda
+      const { size, start } = lensRange(list.length), slot = Math.max(0, Math.min(size - 1, Math.floor(((at - l.at) / unit - 5) / 34)));
+      scrub = { ...scrub, pos: start + (path.back ? size - 1 - slot : slot), drag: true, hold: at };
+      return showReplay();
+    }
+    scrub = { pos: -1, drag: true, hold: null };
+  }
+  if (scrub.hold !== null && Math.abs(at - scrub.hold) < 16 * unit) return;
+  scrub.hold = null;
+  const m = marks.reduce((x, z) => Math.abs(z.at - at) < Math.abs(x.at - at) ? z : x);
+  if (m.top !== scrub.pos) { scrub.pos = m.top; showReplay(); }
+}
+function bindScrub(el) {
+  let id = null;
+  const inside = e => Math.abs((path.axis === 'y' ? e.clientX : e.clientY) - path.cross) <= 22 * unit;
+  el.addEventListener('pointerdown', e => {
+    if (id !== null || !path || e.target.closest('.card')) return;
+    const at = path.axis === 'y' ? e.clientY : e.clientX;
+    if (!inside(e) || at < path.from || at > path.to || overMenu(e.clientX, e.clientY)) return;
+    if (!cordEvents().length) return;
+    id = e.pointerId;
+    try { el.setPointerCapture(id); } catch (err) { /* ponteiro já solto */ }
+    pickAt(e, true);
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id && scrub) pickAt(e); });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null; gestureAt = Date.now();
+    if (scrub) { scrub.drag = false; scrub.hold = null; const r = $('.replay', layer); if (r) r.classList.remove('drag'); }
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, end));
+  if (el === cord) return;
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) { if (!e.target.closest('.card,.lens')) close(); return; }
+    if (b.dataset.nav === 'exit') return close();
+    const list = cordEvents(), k = list[scrub.pos], x = state.events[k], act = b.dataset.act;
+    if (act === 'prev' || act === 'next') scrub.pos += act === 'next' ? 1 : -1;
+    else if (act === 'less' || act === 'more') {
+      const old = Math.abs(x.n), n = old + (act === 'more' ? 1 : -1);
+      if (x.gain) x.gain = x.gain / old * n;
+      x.n = Math.sign(x.n) * n; x.sealed = true; save();
+    } else if (act === 'remove') {
+      state.began = began();
+      scrub.removed = state.events; state.events = state.events.filter(z => z !== x); save();
+    } else if (act === 'restore') { state.events = scrub.removed; scrub.removed = null; save(); }
+    else if (act === 'rewind') { state.events.forEach((z, n) => { if (n > k) { z.undone = true; z.sealed = true; } }); save(); return close(); }
+    else if (act === 'redo') { state.events.forEach((z, n) => { if (n <= k && n >= list.find(m => state.events[m].undone)) z.undone = false; }); save(); return close(); }
+    showReplay();
+  });
+}
+$('.head .gl', arrow).innerHTML = $('path', Object.assign(document.createElement('div'), { innerHTML: glyph('sword') })).outerHTML;
+bindScrub(cord);
+cord.addEventListener('keydown', e => {
+  if (!['Enter', ' '].includes(e.key) || !cordEvents().length) return;
+  e.preventDefault(); scrub = { pos: cordEvents().length - 1, drag: false, hold: null }; showReplay(); $('.card button', layer).focus();
+});
+
 /* ---------- Tela sempre acesa ---------- */
 let lock = null;
 async function keepAwake() {
@@ -1039,7 +1297,7 @@ document.addEventListener('pointerup', keepAwake);
 menuBtn.addEventListener('click', menu);
 // O iPhone abre o app menor e só depois libera a tela toda: a mesa acompanha qualquer mudança de tamanho
 new ResizeObserver(() => {
-  if ($('.sheet,.menu', layer)) close(); // estes são medidos em px
+  if ($('.sheet,.menu,.replay', layer)) close(); // estes são medidos em px
   const before = turnedBy;
   readScreen();
   if (before !== turnedBy) build(); else layout();
