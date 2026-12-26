@@ -105,9 +105,33 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 .page{position:absolute;inset:0;background:var(--bg);color:#fff;display:flex;flex-direction:column;gap:16px;
   padding:max(24px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-.page h1{font-size:34px;font-weight:800;line-height:1.1}
+.page header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px}
+.page header div{flex:1;min-width:0}
+.page h1{font-size:30px;font-weight:800;line-height:1.1}
+.nav.back+div h1{font-size:24px}
+.nav{flex:none;width:44px;height:44px;border-radius:22px;background:var(--card);display:flex;align-items:center;justify-content:center}
+.nav.exit{background:#FF6B6B;color:var(--ink)}
+.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;border-radius:32px;background:var(--card)}
+.tabbar button{min-height:52px;border-radius:26px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabbar .ic{width:20px;height:20px}
+.tabbar button[aria-pressed="true"]{background:#fff;color:var(--ink)}
+
+/* Ações em volta da lira */
+.ring{position:absolute;inset:0}
+.ring button{position:absolute;width:112px;margin-left:-56px;margin-top:-34px;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-size:14px;line-height:17px}
+.ring i{width:68px;height:68px;border-radius:34px;background:#3D374F;display:flex;align-items:center;justify-content:center}
+.ring .ic{width:28px;height:28px}
+.ring .hot i{background:#fff;color:var(--ink)}
+.ring button:disabled{color:var(--muted)}
+.ring button:disabled i{background:#2A2636;color:#6F6884}
+.ring .center{width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:#FF6B6B;color:var(--ink);justify-content:center}
+.lastMove{position:absolute;left:16px;right:16px;display:flex;justify-content:center;pointer-events:none}
+.lastMove span{background:var(--bg);color:#fff;border-radius:18px;padding:8px 16px;font-size:15px;line-height:20px;text-align:center}
+@media (prefers-reduced-motion:no-preference){.ring.enter button:not(.center){animation:fan .2s cubic-bezier(.2,.9,.3,1)}}
+@keyframes fan{from{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
 .page p{font-size:15px;color:var(--muted)}
-.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;touch-action:pan-y}
+.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
 .event{flex:none;display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:12px}
 .badge{width:52px;height:52px;flex:none;border-radius:16px;background:var(--c);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
 .event div:nth-child(2){flex:1;min-width:0;font-size:16px;line-height:1.25}
@@ -121,7 +145,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .seg button[aria-pressed="true"]{background:#fff;color:var(--ink)}
 .seg.small button{font-size:14px}
 .result.coin{font-size:84px}
-.result{font-size:120px;font-weight:800;text-align:center;line-height:1}
+.result small{display:block;font-size:20px;font-weight:600;color:var(--muted);margin-top:16px}
+.result{margin:auto;font-size:140px;font-weight:800;text-align:center;line-height:1}
 .spacer{flex:1}
 
 .row{flex:none;width:100%;min-height:60px;border-radius:20px;background:var(--card);color:#fff;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-size:17px;line-height:1.25}
@@ -133,12 +158,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .tiles:has([aria-pressed="true"]) .row[aria-pressed="false"]{opacity:.4}
 .wide:disabled{opacity:.4}
 .row.pick{background:var(--c);color:var(--ink);font-weight:800}
-.help{gap:20px}.help b{font-size:18px;font-weight:800}
+.help{display:flex;flex-direction:column;gap:20px}.help b{font-size:18px;font-weight:800}
 
 /* Ajustes */
-.page .settings{gap:10px;padding-bottom:12px}
-.settings h2{flex:none;font-size:15px;font-weight:600;color:var(--muted);margin-top:14px}
-.settings h2:first-child{margin-top:0}
+.list h2{flex:none;line-height:20px;font-size:15px;font-weight:600;color:var(--muted);margin-top:10px}
+.list h2:first-child{margin-top:0}
 .tables{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tables>button{border-radius:20px;background:var(--card);padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;line-height:1.15}
 .tables>button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px #fff}
@@ -184,3 +208,15 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .rank i{height:16px;border-radius:8px;background:var(--card);overflow:hidden}
 .rank u{display:block;height:100%;background:var(--c);border-radius:8px}
 .rank b{font-weight:800;text-align:right}
+
+/* Listas de ajustes */
+.group{flex:none;background:var(--card);border-radius:20px;overflow:hidden}
+.line{width:100%;min-height:56px;padding:9px 16px;display:flex;align-items:center;gap:12px;text-align:left;font-size:17px;line-height:1.25}
+.line+.line{border-top:1px solid #35303F}
+.line>span{flex:1}
+.line small{display:block;font-size:13px;color:var(--muted)}
+.line em{font-style:normal;font-size:15px;color:var(--muted);display:flex;gap:5px}
+.line em u{width:14px;height:14px;border-radius:7px}
+.line .ic{width:18px;height:18px;color:var(--muted)}
+.line[role=radio] .ic{width:24px;height:24px;color:#35D6B5}
+.event .flip{min-width:44px;width:44px;box-shadow:none;display:flex;align-items:center;justify-content:center}
