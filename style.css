@@ -306,11 +306,18 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .stats{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stats div{background:var(--card);border-radius:18px;padding:14px 8px;font-size:13px;line-height:1.2;color:var(--muted);text-align:center}
 .stats b{display:block;font-size:22px;color:var(--paper);margin-bottom:4px;white-space:nowrap}
-.rank{flex:none;display:grid;grid-template-columns:110px 1fr 44px;align-items:center;gap:10px;font-size:15px}
-.rank span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rank i{height:16px;border-radius:8px;background:var(--card);overflow:hidden}
-.rank u{display:block;height:100%;background:var(--c);border-radius:8px}
-.rank b{font-weight:800;text-align:right}
+.rank span{flex:0 0 108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank i{flex:1;height:14px;border-radius:7px;background:#35303F;overflow:hidden}
+.rank u{display:block;height:100%;background:var(--c);border-radius:7px}
+.rank b{flex:none;min-width:36px;font-weight:800;text-align:right}
+.friends{flex:none;display:flex;flex-wrap:wrap;gap:8px}
+.friends button{min-height:48px;padding:0 16px;border-radius:24px;background:var(--card);font-size:16px;display:flex;align-items:center;gap:10px}
+.friends button::before{content:"";width:14px;height:14px;border-radius:7px;background:var(--c)}
+.friends button[aria-pressed="true"]{background:var(--c);color:var(--ink)}
+.friends button[aria-pressed="true"]::before{background:var(--ink)}
+.friends button:disabled{opacity:.45}
+.line .dot{flex:none;width:18px;height:18px;border-radius:9px}
+.code{flex:none;font-family:Titulo,serif;font-size:36px;line-height:1.2;text-align:center;padding:26px 8px 18px;border-radius:24px;background:var(--card);color:var(--paper);-webkit-user-select:text;user-select:text}
 
 /* Listas de ajustes */
 .flow:has(.group){gap:14px}
@@ -368,7 +375,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .foot .seg{--n:2!important}
 .side .foot .toast{flex-direction:column;align-items:stretch;padding:14px;border-radius:24px;text-align:center}
 .side .flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
-.side .flow>:is(h2,p,.turnLine,.stats,.sweep,.seg,.tiles,.tables,.result,.help,.rank:only-of-type){grid-column:1/-1}
+.side .flow>:is(h2,p,.turnLine,.stats,.sweep,.seg,.tiles,.tables,.result,.help,.friends,.code,.group:has(.rank)){grid-column:1/-1}
 .side .flow:has(.group){display:block;columns:2;column-gap:12px}
 .side .flow:has(.group)>*{margin-bottom:8px;break-inside:avoid}
 .side .flow:has(.group)>h2{break-after:avoid;margin-top:0}
