@@ -245,18 +245,24 @@ function layout() {
     const r = el.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
     const hx = rot === 90 ? r.right : rot === -90 ? r.left : mx;
     const hy = Math.abs(rot) === 180 ? r.bottom : rot === 0 ? r.top : my;
-    const gap = Math.hypot(hx - cx, hy - cy) / k, tight = h < 176, pad = gap < 130 ? 34 : tight ? 6 : 10;
-    const rest = tight ? 78 : 94; // nome, faixa e respiros; em painel baixo tudo aperta para o número não encolher
+    const gap = Math.hypot(hx - cx, hy - cy) / k, near = gap < 90, tight = h < 176;
+    // Nome e contadores têm a linha central à mesma distância das bordas; o número fica no centro exato do painel
+    const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 34 + 12 : pad + zone / 2; // com a lira perto, o nome desce
+    const low = pad + zone + air, high = near ? top + 12 + air : low;
+    const edge = w < 250 ? 12 : w * 0.09, sign = w < 170 ? 28 : 40, limit = Math.min((w - 2 * (edge + sign * 0.62 + 6)) / 1.42, 180); // entre o − e o +, com a batida de 10%
+    let mid = h / 2, size = Math.min(limit, (h - 2 * Math.max(low, high)) / 0.72);
+    const free = Math.min(limit, (h - low - high) / 0.72);
+    if (size < free * 0.8) { size = free; mid = high + (h - low - high) / 2; } // painel baixo com a lira por perto: centra no espaço que sobra
     el.classList.toggle('tight', tight);
-    $('.head', el).style.maxWidth = (pad === 34 ? w - 20 : Math.min(w - 20, 2 * (gap - 46))) + 'px';
-    Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${k})` });
-    // O número cabe entre o − e o +, já contando a batida de quem está perto da morte (cresce 10%)
-    const edge = w < 250 ? 12 : w * 0.09, sign = w < 170 ? 28 : 40;
-    const byWidth = (w - 2 * (edge + sign * 0.62 + 6)) / 1.42, byHeight = Math.min((h - pad - rest) / 0.72, pad === 34 && h < 220 || tight ? 999 : (h - pad - 78) * 1.3);
-    el.style.setProperty('--life', Math.max(30, Math.min(byWidth, byHeight, 180)) + 'px');
+    el.classList.toggle('slim', !near && 2 * (gap - 46) < 150); // perto da lira só cabe o essencial
+    el.dataset.chip = zone;
+    $('.head', el).style.maxWidth = (near ? w - 20 : Math.min(w - 20, 2 * (gap - 46))) + 'px';
+    Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${k})` });
+    for (const [key, v] of [['--top', top], ['--low', pad + zone / 2], ['--mid', mid], ['--life', Math.max(30, size)]]) el.style.setProperty(key, v + 'px');
     el.style.setProperty('--edge', edge + 'px');
     el.style.setProperty('--sign', sign + 'px');
     el.classList.toggle('narrow', w < 250);
+    el.classList.toggle('tall', w < 250 && h > w * 1.2);
   });
   stretchCord(mid, cx, cy, faceOff);
 }
@@ -295,7 +301,7 @@ function update() {
       (p.out ? '<span class="tag">ELIMINADO</span>'
         : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
-        : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first">COMEÇOU</span>' : '') +
+        : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first"><b>COMEÇOU</b><i aria-hidden="true">1º</i></span>' : '') +
       (d && d.n ? `<span class="tag delta">${d.n > 0 ? '+' : '−'}${Math.abs(d.n)}</span>` : '');
     const life = $('.life', el);
     life.textContent = String(p.life).replace('-', '−');
@@ -333,13 +339,13 @@ function strip(p, i) {
 function fit(el) {
   const box = $('.strip', el), room = $('.inner', el).clientWidth - 16;
   box.classList.remove('full', 'wrap');
-  for (let c = 34; c >= 14; c -= 2) {
+  for (let c = +el.dataset.chip || 34; c >= 14; c -= 2) {
     el.style.setProperty('--chip', c + 'px');
     el.style.setProperty('--gap', (c > 28 ? 6 : 3) + 'px');
     if (c === 20) box.classList.toggle('full', box.offsetWidth > room);
     if (box.offsetWidth <= room) return;
     // Painel estreito tem altura de sobra: quebra em linhas em vez de encolher demais
-    if (c === 22 && el.classList.contains('narrow')) { box.classList.add('wrap'); return; }
+    if (c === 22 && el.classList.contains('tall')) { box.classList.add('wrap'); return; }
   }
 }
 
@@ -736,15 +742,26 @@ const ICONS = {
   hist: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
+Object.assign(ICONS, {
+  table: '<rect x="3" y="3" width="7.500" height="18" rx="2"/><rect x="13.500" y="3" width="7.500" height="18" rx="2"/>',
+  people: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 010 7M18.500 14.500c2.200 1 3.500 3.300 3.500 6.500"/>',
+  heart: '<path d="M12 20.500C6.500 16.500 2.500 13 2.500 8.500A5 5 0 0112 6.500a5 5 0 019.500 2c0 4.500-4 8-9.500 12z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', staff: '<path d="M6 3v18M12 3v18M18 3v18"/><g class="solid"><circle cx="6" cy="15" r="3"/><circle cx="12" cy="8" r="3"/><circle cx="18" cy="13" r="3"/></g>',
+  finger: '<path d="M9 12V5a2 2 0 014 0v6l4.500 1a2 2 0 011.600 2.300L18 21H9.500L5 15.500a1.800 1.800 0 012.700-2.400z"/>',
+  zeros: '<circle cx="4.500" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.500" cy="12" r="2"/>', turn: '<path d="M20 12a8 8 0 11-2.500-5.800M20 3v4.500h-4.500"/>',
+  help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
+});
+// Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
+const TINT = { time: '#5990FE', dice: '#EFA91E', start: '#D2A2D2', gear: '#2E9E8E', flag: '#E2603C', paper: '#EDEFD6' };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 // O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
 const menuRot = () => cfg.menuTo >= 0 && cfg.menuTo < state.count ? +panels[cfg.menuTo].dataset.rot : 0;
 
-function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright }, onClick) {
+function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright, tint }, onClick) {
   const old = $('.page', layer), key = title;
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
-  open(`<div class="page" role="dialog" aria-label="${title}">
+  open(`<div class="page" role="dialog" aria-label="${title}" style="--a:${tint || TINT[mark] || TINT.paper}">
     <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
       <button class="nav exit" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></header>
@@ -785,7 +802,7 @@ function menu() {
   const strips = part(at, first) + ' ' + part(long - at, 4 - first), pair = wide ? part(y, 1) + ' ' + part(h - y, 1) : part(x, 1) + ' ' + part(w - x, 1);
   const last = lastEvent(), plays = state.events.filter(e => !e.undone && e.type !== 'turn').length;
   const near = wide ? ['up', 'up', 'down', 'down'] : first === 1 ? ['down', 'down', '', ''] : first === 2 ? ['up', 'up', 'down', 'down'] : ['', '', 'up', 'up'];
-  const tile = (k, label, note, cls = '') => `<button data-act="${k}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
+  const tile = (k, label, note, cls = '') => `<button data-act="${k}" style="--a:${TINT[k] || 'var(--ink)'}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
   open(`<div class="menu${wide ? ' lying' : ''}" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit});grid-template-columns:${wide ? strips : pair};grid-template-rows:${wide ? pair : strips}">
     ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'full hot' + (first === 1 ? ' seam' : ''))}
     ${tile('time', 'Linha do tempo', plays ? plays + (plays > 1 ? ' jogadas' : ' jogada') : 'Nenhuma jogada', near[0])}
@@ -828,7 +845,7 @@ function help() {
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
     <div><b>Senta de lado?</b><p>Em Ajustes, Menu virado para, escolha o seu lugar.</p></div>
-    <div><b>Pauta</b><p>Cada jogador tem uma corda e cada nota é uma mudança de vida. Os momentos grandes viram ícones: espada é dano de comandante, explosão é uma perda grande, coração é um ganho grande e caveira é eliminação. Deslize o dedo pela Pauta para rever, corrigir, remover ou voltar.</p></div>
+    <div><b>Pauta</b><p>Cada jogador tem uma corda e cada nota é uma mudança de vida. Dano global é uma marca branca que atravessa as cordas. Os momentos grandes viram ícones: espada é dano de comandante, explosão é uma perda grande, coração é um ganho grande e caveira é eliminação. Deslize o dedo pela Pauta para rever, corrigir, remover ou voltar.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Na linha do tempo dá para desfazer ou apagar qualquer evento.</p></div></div>` }, () => {});
 }
 
@@ -906,8 +923,8 @@ const TURNS = [['off', 'Desligado', 'Ninguém precisa passar a vez'], ['count', 
 const titleOf = (list, v) => list.find(o => o[0] === v)[1];
 
 function settings(where = 'lista') {
-  const go = (to, label, value) => `<button class="line" data-to="${to}"><span>${label}</span><em>${value}</em>${icon('go')}</button>`;
-  const toggle = (key, label, note) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}"><span>${label}<small>${note}</small></span><i class="switch"></i></button>`;
+  const go = (to, label, value, ic) => `<button class="line" data-to="${to}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}</span><em>${value}</em>${icon('go')}</button>`;
+  const toggle = (key, label, note, ic) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}<small>${note}</small></span><i class="switch"></i></button>`;
   const choose = (key, list) => `<div class="group" role="radiogroup">${list.map(([v, t, n]) =>
     `<button class="line" role="radio" aria-checked="${cfg[key] === v || (key === 'menuTo' && faced[0] === v)}" data-set="${key}" data-v="${v}"><span>${t}${n ? `<small>${n}</small>` : ''}</span>${cfg[key] === v || (key === 'menuTo' && faced[0] === v) ? icon('check') : ''}</button>`).join('')}</div>`;
   const seg = (attr, list, on) => `<div class="seg" style="--n:${list.length}">${list.map(n => `<button ${attr} data-v="${n}" aria-pressed="${n === on}">${n}</button>`).join('')}</div>`;
@@ -918,15 +935,12 @@ function settings(where = 'lista') {
   const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
-    lista: () => ['Ajustes', `<h2>Esta mesa</h2><div class="group">
-      ${go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`)}
-      ${go('nomes', 'Jogadores', dots)}${go('vida', 'Vida inicial', cfg.life)}</div>
-      <h2>Como jogamos</h2><div class="group">${go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode))}
-      ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}${toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante')}</div>
-      <h2>Toque e aparência</h2><div class="group">${toggle('cord', 'Pauta na mesa', 'A partida entre os painéis, uma corda por jogador')}
-      ${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
-      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('menu', 'Menu virado para', faced[1])}</div>
-      <h2>Mais</h2><div class="group">${go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio')}${go('ajuda', 'Como usar', '')}</div>`],
+    lista: () => ['Ajustes', [
+      ['Esta mesa', 'dice', go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('vida', 'Vida inicial', cfg.life, 'heart')],
+      ['Como jogamos', 'time', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('draw', 'Sortear quem começa', 'A cada nova partida', 'start') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull')],
+      ['Toque e aparência', 'start', toggle('cord', 'Pauta na mesa', 'A partida entre os painéis, uma corda por jogador', 'staff') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros') + go('menu', 'Menu virado para', faced[1], 'turn')],
+      ['Mais', 'paper', go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + go('ajuda', 'Como usar', '', 'help')]
+    ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('')],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
       <h2>Formato</h2><div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
       <span class="mini" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<span style="${seatStyle(s)};--c:${color(i)}"><b style="transform:rotate(${s[4]}deg)">${state.start}</b></span>`).join('')}</span>${l.name}</button>`).join('')}</div>`],
@@ -940,7 +954,8 @@ function settings(where = 'lista') {
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', back: root ? null : () => settings() }, b => {
+  const area = { mesa: 'dice', nomes: 'dice', vida: 'dice', turnos: 'time', segurar: 'start', zeros: 'start', menu: 'start' }[where]; // a cor da seção de onde veio
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : () => settings() }, b => {
     const d = b.dataset;
     if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }
@@ -1142,9 +1157,9 @@ const isOut = e => e.type === 'out' && e.v;
 // O que a jogada fez com a vida de cada um
 const effects = e => e.type === 'life' ? [[e.p, e.n]] : e.type === 'cmd' ? [[e.p, -e.n]]
   : e.type === 'group' ? [...e.targets.map(t => [t, -e.n]), ...(e.gain ? [[e.p, e.gain]] : [])] : [[e.p, 0]];
-const keyIcon = (e, n) => isOut(e) ? 'skull' : e.type === 'cmd' && n <= -6 ? 'sword' : n <= -7 ? 'burst' : n >= 6 ? 'heart' : '';
+const keyIcon = (e, n) => isOut(e) ? 'skull' : e.type === 'group' ? (e.n >= 7 ? 'burst' : '') : e.type === 'cmd' && n <= -6 ? 'sword' : n <= -7 ? 'burst' : n >= 6 ? 'heart' : '';
 const weight = e => isOut(e) ? 999 : Math.max(...effects(e).map(x => Math.abs(x[1])));
-const hue = e => e.type === 'group' ? '#CFC9DE' : color(e.p);
+const hue = e => e.type === 'group' ? '#fff' : color(e.p); // dano global não é de ninguém: branco
 
 /* As últimas jogadas ficam uma a uma; quando falta espaço, as antigas se juntam em grupos,
    e cada grupo mostra a eliminação ou o maior golpe que contém */
@@ -1176,14 +1191,20 @@ function drawCord() {
   const grew = list.length > cordSize && viewAt === null, last = marks[marks.length - 1], hit = grew && last ? effects(ev[list[last.b]]).map(x => x[0]) : [];
   const out = situation().players.map(p => p.out);
   let notes = '';
+  const chord = (at, e, big, cls) => { // atravessa, de uma vez, as cordas de quem levou
+    const c = e.targets.map(lane), a = Math.min(...c), z = Math.max(...c);
+    return `<i class="chord${big ? ' key' : ''}${cls}" style="${put(at, (a + z) / 2, (big ? 21 : 6) * u, z - a + (big ? 21 : 9) * u)};background:${e.undone ? '#6F6884' : '#fff'}">${big ? glyph('burst') : ''}</i>`;
+  };
   const ends = {};
   marks.forEach(m => {
-    const at = m.at - path.from, seen = {}, isNew = grew && m === last ? ' new' : '';
+    const at = m.at - path.from, seen = {}, all = [], isNew = grew && m === last ? ' new' : '';
     for (let j = m.a; j <= m.b; j++) {
       const e = ev[list[j]];
       if (isOut(e) && !e.undone) ends[e.p] = m.at;
+      if (e.type === 'group') { all.push(j); continue; }
       effects(e).forEach(([p, n]) => { if (!seen[p] || Math.abs(n) > Math.abs(seen[p][1]) || isOut(e)) seen[p] = [e, n, j]; });
     }
+    if (all.length) { const j = all.includes(m.top) ? m.top : all[0]; notes += chord(at, ev[list[j]], m.key && j === m.top, isNew); }
     for (const p in seen) {
       const [e, n, j] = seen[p], k = m.key && j === m.top ? keyIcon(e, n) : '', c = lane(+p);
       if (e.type === 'out' && !k) continue;
@@ -1231,7 +1252,7 @@ function showReplay() {
   panels.forEach((p, i) => p.classList.toggle('dimmed', !hit.includes(i)));
   // Lupa
   const y = path.axis === 'y', flip = path.back, A0 = y ? a.top : a.left, L = y ? a.h : a.w, faceOff = !!turnedBy === y && state.count === 2, quarter = Math.abs(rot) === 90;
-  const bw = 350 * u, bh = 220 * u, C = y !== quarter ? bh : bw, mark = marks.find(m => scrub.pos <= m.b).at, second = mark > A0 + L / 2;
+  const bw = 350 * u, bh = 242 * u, C = y !== quarter ? bh : bw, mark = marks.find(m => scrub.pos <= m.b).at, second = mark > A0 + L / 2;
   // Espaço da lupa: fora do cartão e, se couberem ao menos 5 jogadas, sem cobrir a lira
   let lo = A0, hi = A0 + L;
   if (!faceOff) { if (second) lo += C + 16 * u; else hi -= C + 16 * u; }

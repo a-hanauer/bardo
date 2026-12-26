@@ -1,6 +1,6 @@
 # Bardo
 
-Contador de vida para Magic: The Gathering, com foco em Commander. Web app instalável no iPhone.
+Contador de vida para Magic: The Gathering, com foco em Commander. Web app instalável em iPhone, iPad e Android.
 
 ## Como usar
 
