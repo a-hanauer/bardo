@@ -207,6 +207,25 @@ function layout() {
   });
 }
 
+/* Perto da morte: 1 = em perigo, 2 = por um fio. low diz se a causa é a própria vida */
+const BEAT = [0, 1400, 800]; // ms por batida
+function danger(p) {
+  if (p.out) return { level: 0 };
+  const most = Math.max(0, ...p.cmd.flat());
+  const life = p.life <= state.start / 8 ? 2 : p.life <= state.start / 4 ? 1 : 0;
+  const other = p.poison >= 9 || most >= 18 ? 2 : p.poison >= 8 || most >= 15 ? 1 : 0;
+  return { level: Math.max(life, other), low: life > 0 };
+}
+function pulse(el, p) {
+  const { level, low } = danger(p), phase = -(Date.now() % (BEAT[level] || 1)) + 'ms';
+  if (+(el.dataset.danger || 0) !== level) {
+    if (level) { el.dataset.danger = level; el.style.setProperty('--phase', phase); el.style.setProperty('--beat', BEAT[level] + 'ms'); }
+    else delete el.dataset.danger;
+  }
+  el.classList.toggle('low', !!low);
+  $('.strip', el).style.setProperty('--phase', phase); // a faixa é redesenhada: reentra no mesmo compasso
+}
+
 function update() {
   const now = situation(), turn = turnInfo();
   menuBtn.dataset.day = now.day || '';
@@ -229,6 +248,7 @@ function update() {
     life.classList.toggle('long', String(p.life).length > 2);
     $('.strip', el).innerHTML = strip(p, i) || '<span class="more">•••</span>';
     fit(el);
+    pulse(el, p);
   });
   tick();
   checkSoon();
