@@ -14,9 +14,12 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 
 O histórico e a partida ficam salvos só no aparelho.
 
-## Instalar no iPhone
+## Instalar
 
-Abra o endereço no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".
+- **iPhone e iPad:** abra o endereço no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".
+- **Android:** abra no Chrome, toque no menu e em "Instalar app" (ou "Adicionar à tela inicial").
+
+A mesa se ajusta a celulares pequenos, dobráveis e tablets. Se a tela girar, cada painel continua diante da mesma pessoa.
 
 ## Publicar
 

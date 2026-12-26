@@ -156,15 +156,40 @@ function add(ev, merge = true) {
 let panels = [];
 const deltas = [];
 
+/* ---------- Tela ----------
+   Os formatos são desenhados para a tela em pé. Deitada, a mesa gira junto: cada painel continua
+   diante da mesma pessoa. turnedBy: quanto o conteúdo girou em relação à tela em pé. */
+let turnedBy = 0, unit = 1;
+function readScreen() {
+  const w = table.clientWidth, h = table.clientHeight;
+  const angle = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
+  turnedBy = w <= h * 1.05 ? 0 : angle === 270 || angle === -90 ? 90 : -90;
+}
+function oriented(lay) {
+  if (!turnedBy) return { ...lay, cols: '1fr 1fr' };
+  const last = Math.max(...lay.seats.map(s => s[0] + s[2])), spin = r => ((r + turnedBy + 540) % 360) - 180;
+  const seats = lay.seats.map(([r, c, h, w, rot]) => turnedBy < 0 ? [4 - c - w, r, w, h, spin(rot)] : [c, last + 1 - r - h, w, h, spin(rot)]);
+  // repeat(6,1fr) é simétrico; as outras medidas são uma lista simples
+  const sizes = lay.rows.startsWith('repeat') ? lay.rows : (turnedBy < 0 ? lay.rows.split(' ') : lay.rows.split(' ').reverse()).join(' ');
+  return { ...lay, rows: '1fr 1fr', cols: sizes, seats };
+}
+/* unit: 1 num iPhone comum; menor em telas pequenas, maior em tablets. Tudo é desenhado nessa medida */
+function readUnit() {
+  const a = area(), short = Math.min(a.w, a.h), long = Math.max(a.w, a.h);
+  unit = Math.max(0.74, Math.min(short / 381, long / 700, 2));
+  document.documentElement.style.setProperty('--u', unit);
+}
+
 function build() {
-  const lay = currentLayout();
-  table.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
-  table.style.gridTemplateRows = lay.rows;
+  readScreen();
+  const lay = oriented(currentLayout());
+  table.style.gridTemplateColumns = lay.cols.replace(/([\d.]+)fr/g, 'minmax(0,$1fr)');
+  table.style.gridTemplateRows = lay.rows.replace(/([\d.]+)fr/g, 'minmax(0,$1fr)');
   table.innerHTML = '';
   panels = lay.seats.map((seat, i) => {
     const el = document.createElement('section');
     const rows = Math.max(...lay.seats.map(x => x[0] + x[2])), low = seat[0] + seat[2] === rows;
-    el.className = 'panel' + (low && seat[1] === 1 ? ' bl' : '') + (low && seat[1] + seat[3] === 3 ? ' br' : '');
+    el.className = 'panel' + (!turnedBy && low && seat[1] === 1 ? ' bl' : '') + (!turnedBy && low && seat[1] + seat[3] === 3 ? ' br' : '');
     el.dataset.i = i; el.dataset.rot = seat[4];
     el.style.cssText = seatStyle(seat) + `;--c:${color(i)}`;
     el.innerHTML = `<div class="inner">
@@ -182,29 +207,34 @@ function build() {
 /* Área ocupada pelos painéis (já sem a barra de status) */
 function area() {
   const a = panels.map(p => p.getBoundingClientRect()), top = Math.min(...a.map(r => r.top)), bottom = Math.max(...a.map(r => r.bottom));
-  const left = a[0].left, right = Math.max(...a.map(r => r.right));
+  const left = Math.min(...a.map(r => r.left)), right = Math.max(...a.map(r => r.right));
   return { left, top, w: right - left, h: bottom - top, cx: (left + right) / 2, cy: (top + bottom) / 2 };
 }
 
 function layout() {
-  const lay = currentLayout(), { cx, cy } = area();
-  const y = lay.menu === null ? cy : panels[lay.menu].getBoundingClientRect().bottom + 4;
+  readUnit();
+  const lay = currentLayout(), k = unit, mid = area();
+  let cx = mid.cx, cy = mid.cy;
+  if (lay.menu !== null) { // junção entre os painéis: borda de baixo do assento, com a tela em pé
+    const r = panels[lay.menu].getBoundingClientRect(), g = 4 * k;
+    if (!turnedBy) cy = r.bottom + g; else cx = turnedBy < 0 ? r.right + g : r.left - g;
+  }
   menuBtn.style.left = cx + 'px';
-  menuBtn.style.top = y + 'px';
+  menuBtn.style.top = cy + 'px';
   panels.forEach(el => {
     const rot = +el.dataset.rot, turned = Math.abs(rot) === 90;
-    const w = turned ? el.clientHeight : el.clientWidth;
-    const h = turned ? el.clientWidth : el.clientHeight;
+    const w = (turned ? el.clientHeight : el.clientWidth) / k;
+    const h = (turned ? el.clientWidth : el.clientHeight) / k;
     // O nome fica no meio da borda do topo do jogador: se o botão central cai ali, abre espaço
     const r = el.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
     const hx = rot === 90 ? r.right : rot === -90 ? r.left : mx;
-    const hy = rot === 180 ? r.bottom : rot === 0 ? r.top : my;
-    const gap = Math.hypot(hx - cx, hy - y), pad = gap < 130 ? 34 : 10;
+    const hy = Math.abs(rot) === 180 ? r.bottom : rot === 0 ? r.top : my;
+    const gap = Math.hypot(hx - cx, hy - cy) / k, pad = gap < 130 ? 34 : 10;
     $('.head', el).style.maxWidth = (pad === 34 ? w - 20 : Math.min(w - 20, 2 * (gap - 46))) + 'px';
-    Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
-// O número cabe entre o − e o +, já contando a batida de quem está perto da morte (cresce 10%)
+    Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${k})` });
+    // O número cabe entre o − e o +, já contando a batida de quem está perto da morte (cresce 10%)
     const edge = w < 250 ? 12 : w * 0.09, sign = w < 170 ? 28 : 40;
-    const byWidth = (w - 2 * (edge + sign * 0.62 + 6)) / 1.42, byHeight = pad === 34 && turned ? (h - pad - 78) / 0.72 : (h - pad - 78) * 1.3;
+    const byWidth = (w - 2 * (edge + sign * 0.62 + 6)) / 1.42, byHeight = Math.min((h - pad - 94) / 0.72, pad === 34 && h < 220 ? 999 : (h - pad - 78) * 1.3);
     el.style.setProperty('--life', Math.max(30, Math.min(byWidth, byHeight, 180)) + 'px');
     el.style.setProperty('--edge', edge + 'px');
     el.style.setProperty('--sign', sign + 'px');
@@ -387,7 +417,7 @@ function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); }
 
 /* Toque = 1, segurar = 5 ou 10. Arrastar até outro painel = dano de comandante; até o centro = efeito na mesa */
 let gestureAt = 0;
-const overMenu = (x, y) => { const r = menuBtn.getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < 40; };
+const overMenu = (x, y) => { const r = menuBtn.getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < 40 * unit; };
 function bindPanel(el, i) {
   let g = null;
   const end = () => {
@@ -464,13 +494,27 @@ function panelAt(x, y) {
 /* ---------- Folhas viradas para o jogador ---------- */
 // No iPhone o clique que segue um gesto pode cair no botão que acabou de surgir sob o dedo
 layer.addEventListener('click', e => { if (Date.now() - gestureAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
-function open(html) { layer.innerHTML = html; layer.hidden = false; }
+function open(html) { layer.innerHTML = html; layer.hidden = false; armBack(); }
+
+/* Android: o gesto de voltar fecha a tela aberta em vez de sair do app. No iPhone não se mexe no
+   histórico, porque isso ligaria o gesto de voltar da borda, que atrapalha arrastar dano */
+const ANDROID = /Android/i.test(navigator.userAgent);
+let armed = false;
+function armBack() { if (ANDROID && !armed) { history.pushState({ bardo: 1 }, ''); armed = true; } }
+addEventListener('popstate', () => {
+  armed = false;
+  if (layer.hidden) return;
+  const b = $('[data-nav=back],[data-act=unpick],[data-nav=exit],.sheet [data-act=close],[data-act=stay],[data-act=x]', layer);
+  gestureAt = 0;
+  (b || layer).click();
+  if (!layer.hidden) armBack();
+});
 function close() { layer.hidden = true; layer.innerHTML = ''; checkSoon(); }
 
 function sheet(i) {
-  const rot = +panels[i].dataset.rot, turned = Math.abs(rot) === 90, a = area();
-  const w = turned ? a.h : a.w, h = turned ? a.w : Math.min(a.h, 720);
-  open(`<div class="sheet ${turned ? 'wideSheet' : 'tall'}" role="dialog" style="--c:${color(i)};left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg)"></div>`);
+  const rot = +panels[i].dataset.rot, a = area(), long = (Math.abs(rot) === 90 ? a.h : a.w) / unit, deep = (Math.abs(rot) === 90 ? a.w : a.h) / unit;
+  const wide = long > deep * 1.1, w = Math.min(long, wide ? 860 : 480), h = Math.min(deep, wide ? 480 : 720);
+  open(`<div class="sheet ${wide ? 'wideSheet' : 'tall'}" role="dialog" style="--c:${color(i)};left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit})"></div>`);
   return $('.sheet', layer);
 }
 
@@ -627,7 +671,7 @@ const ICONS = {
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-// O menu pode ficar virado para o lugar de um jogador; -1 = vertical do celular
+// O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
 const menuRot = () => cfg.menuTo >= 0 && cfg.menuTo < state.count ? +panels[cfg.menuTo].dataset.rot : 0;
 
 function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright }, onClick) {
@@ -638,13 +682,18 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
       <button class="nav exit" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></header>
     <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`);
-  const el = $('.page', layer), rot = upright ? 0 : menuRot();
-  if (rot) {
-    const a = area(), side = Math.abs(rot) === 90;
-    el.classList.add('turned'); if (side) el.classList.add('side');
-    el.style.setProperty('--back', -rot + 'deg'); // as miniaturas seguem a posição real do celular
-    Object.assign(el.style, { inset: 'auto', left: a.cx + 'px', top: a.cy + 'px', width: (side ? a.h : a.w) + 'px', height: (side ? a.w : a.h) + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
-  }
+  const el = $('.page', layer);
+  el.place = () => {
+    const rot = upright ? 0 : menuRot(), a = area(), quarter = Math.abs(rot) === 90;
+    const w = Math.min((quarter ? a.h : a.w) / unit, 900), h = (quarter ? a.w : a.h) / unit, side = w > h * 1.1;
+    el.classList.toggle('side', side);
+    el.classList.toggle('flat', !rot);
+    const back = turnedBy - rot; // as miniaturas seguem a posição real da tela
+    el.style.setProperty('--back', back + 'deg');
+    el.classList.toggle('quarter', Math.abs(back) % 180 === 90);
+    Object.assign(el.style, { left: a.cx + 'px', top: a.cy + 'px', width: (side ? w : Math.min(w, 500)) + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${unit})` });
+  };
+  el.place();
   el.dataset.key = key;
   $('.list', el).scrollTop = scroll;
   el.onclick = e => {
@@ -665,10 +714,10 @@ function ring(animate = true) {
   const last = lastEvent(), rot = menuRot(), t = rot * Math.PI / 180;
   open(`<div class="ring${animate ? ' enter' : ''}" role="dialog" aria-label="Menu">
     ${RING.map(([k, label], i) => {
-      const a = (i * 60 - 90) * Math.PI / 180, bx = Math.cos(a) * 139, by = Math.sin(a) * 134;
+      const a = (i * 60 - 90) * Math.PI / 180, bx = Math.cos(a) * 139 * unit, by = Math.sin(a) * 134 * unit;
       const x = cx + bx * Math.cos(t) - by * Math.sin(t), y = cy + bx * Math.sin(t) + by * Math.cos(t);
       const note = k === 'undo' ? `<small>${last ? describe(last).title : 'Nada para desfazer'}</small>` : '';
-      return `<button data-act="${k}" class="${k === 'undo' ? 'hot' : ''}" style="left:${x}px;top:${y}px;rotate:${rot}deg;--dx:${-bx}px;--dy:${-by}px" ${k === 'undo' && !last ? 'disabled' : ''}><i>${icon(k)}</i>${label}${note}</button>`;
+      return `<button data-act="${k}" class="${k === 'undo' ? 'hot' : ''}" style="left:${x}px;top:${y}px;rotate:${rot}deg;--dx:${-bx / unit}px;--dy:${-by / unit}px" ${k === 'undo' && !last ? 'disabled' : ''}><i>${icon(k)}</i>${label}${note}</button>`;
     }).join('')}
     <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${cx}px;top:${cy}px">${icon('x')}</button></div>`);
   $('.ring', layer).onclick = e => {
@@ -784,7 +833,7 @@ function settings(where = 'lista') {
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
   const games = (read(HIST_KEY) || []).length;
-  const facing = [[-1, 'Vertical do celular', ''], ...panels.map((_, i) => [i, name(i), ''])];
+  const facing = [[-1, 'Não girar', ''], ...panels.map((_, i) => [i, name(i), ''])];
   const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
@@ -794,7 +843,7 @@ function settings(where = 'lista') {
       <h2>Como jogamos</h2><div class="group">${go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode))}
       ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}${toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante')}</div>
       <h2>Toque e aparência</h2><div class="group">${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
-      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('menu', 'Menu virado para', faced[0] < 0 ? 'Vertical' : faced[1])}</div>
+      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('menu', 'Menu virado para', faced[1])}</div>
       <h2>Mais</h2><div class="group">${go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio')}${go('ajuda', 'Como usar', '')}</div>`],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
       <h2>Formato</h2><div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
@@ -978,7 +1027,12 @@ menuBtn.addEventListener('click', () => ring());
 // O iPhone abre o app menor e só depois libera a tela toda: a mesa acompanha qualquer mudança de tamanho
 new ResizeObserver(() => {
   if ($('.sheet,.ring', layer)) close(); // estes são medidos em px
-  layout(); panels.forEach(fit);
+  const before = turnedBy;
+  readScreen();
+  if (before !== turnedBy) build(); else layout();
+  panels.forEach(fit);
+  const page = $('.page', layer);
+  if (page) page.place();
 }).observe(table);
 document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

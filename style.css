@@ -2,7 +2,7 @@
 @font-face{font-family:Bricolage;font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin-800-normal.woff2) format("woff2")}
 
 /* --sat/--sab: áreas da barra de status e do indicador inferior */
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--bg:#0E0C13;--ink:#14121A;--card:#1B1824;--muted:#B4AFC2}
+:root{--u:1;--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--bg:#0E0C13;--ink:#14121A;--card:#1B1824;--muted:#B4AFC2}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
 /* iOS 26/27: o app instalado abre uma barra de status mais curto que a tela (WebKit 301108).
@@ -16,9 +16,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 [hidden]{display:none!important}
 
 /* Mesa */
-#table{position:fixed;inset:0;display:grid;gap:8px;
-  padding:max(6px,var(--sat)) 6px 6px}
-.panel{position:relative;overflow:hidden;border-radius:28px;background:var(--c);touch-action:none;min-width:0;min-height:0}
+#table{position:fixed;inset:0;display:grid;gap:calc(8px*var(--u));
+  padding:max(6px,var(--sat)) max(6px,var(--sar)) 6px max(6px,var(--sal))}
+.panel{position:relative;overflow:hidden;border-radius:calc(28px*var(--u));background:var(--c);touch-action:none;min-width:0;min-height:0}
 .inner{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 0}
 .half{position:absolute;top:0;bottom:0;width:50%;display:flex;align-items:center;font-size:var(--sign,40px);touch-action:none}
 .half.minus{left:0;justify-content:flex-start;padding-left:var(--edge,9%)}
@@ -70,7 +70,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .panel.source{box-shadow:inset 0 0 0 6px #fff}
 .panel.target{box-shadow:inset 0 0 0 10px #fff}
 
-#menuBtn{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:#fff;border:4px solid var(--bg);display:flex;align-items:center;justify-content:center;z-index:2}
+#menuBtn{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:#fff;border:4px solid var(--bg);display:flex;align-items:center;justify-content:center;z-index:2;scale:var(--u)}
 #menuBtn svg{width:38px;height:38px;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round}
 #menuBtn[data-day="night"]{background:#2B2F77;color:#fff}
 #menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#FFC23D;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
@@ -164,8 +164,7 @@ body:has(.ring) #menuBtn{visibility:hidden}
 .label{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;min-width:0;font-size:14px;line-height:18px}
 .label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .label b{font-weight:800}
-.page{position:absolute;inset:0;background:var(--bg);color:#fff;display:flex;flex-direction:column;gap:16px;
-  padding:max(24px,calc(var(--sat) + 10px)) 16px max(16px,var(--sab))}
+.page{position:absolute;background:var(--bg);color:#fff;display:flex;flex-direction:column;gap:16px;padding:10px 10px max(10px,calc(var(--sab) - 6px))}
 .page header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px}
 .page header div{flex:1;min-width:0}
 .page h1{font-size:30px;font-weight:800;line-height:1.1}
@@ -185,7 +184,7 @@ body:has(.ring) #menuBtn{visibility:hidden}
 .ring button:disabled{color:var(--muted)}
 .ring button:disabled i{background:#2A2636;color:#6F6884}
 .ring .center{width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:#fff;color:var(--ink);justify-content:center}
-.ring button{transform-origin:56px 34px}
+.ring button{transform-origin:56px 34px;scale:var(--u)}
 .ring .center{transform-origin:center}
 .ring small{width:128px;margin-top:-4px;font-size:12px;line-height:14px;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance}
 @media (prefers-reduced-motion:no-preference){.ring.enter button:not(.center){animation:fan .2s cubic-bezier(.2,.9,.3,1)}}
@@ -256,7 +255,7 @@ body:has(.ring) #menuBtn{visibility:hidden}
 .panel.winner .inner>:not(.starts){visibility:hidden}
 .panel.winner{box-shadow:inset 0 0 0 8px #fff}
 .starts{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:22px;text-align:center}
-.starts b{font-weight:800;font-size:min(64px,calc(var(--life)*.62));line-height:1}
+.starts b{font-weight:800;font-size:min(64px,calc(var(--life)*.62 + 4px));line-height:1}
 .starts small{font-size:14px}
 @media (prefers-reduced-motion:no-preference){.starts b{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}}
 @keyframes pop{from{transform:scale(.5)}}
@@ -317,7 +316,7 @@ body:has(.ring) #menuBtn{visibility:hidden}
 .foot{display:contents}
 #layer:has(.page){background:var(--bg)}
 /* Menu virado para quem senta de lado: a tela fica deitada, com as ações à direita */
-.page.turned{padding:16px}
+.page:not(.flat){padding-bottom:10px}
 .page.side{padding:8px 14px 10px;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;gap:12px 16px}
 .side header{grid-column:1/-1}
 .side .foot{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;width:236px}
@@ -332,8 +331,8 @@ body:has(.ring) #menuBtn{visibility:hidden}
 .side .flow:has(.group):not(:has(.group~.group)) .group{display:grid;grid-template-columns:1fr 1fr;gap:0 1px}
 .side .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.side .row.full{grid-column:auto}
 .side .foot:has(.toast){width:176px}
-.turned .mini{rotate:var(--back)}
-.side .mini{margin:-34px 34px}
+.mini{rotate:var(--back,0deg)}
+.quarter .mini{margin:-34px 34px}
 .side .help{display:block;columns:2;column-gap:24px}.side .help>div{break-inside:avoid;margin-bottom:16px}
 .side .result{align-self:center;min-height:240px}
 .side .foot .wide{font-size:16px;padding:0 12px}
