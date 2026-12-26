@@ -35,8 +35,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .head{display:flex;gap:8px;align-items:center;justify-content:center;height:24px;font-size:15px;max-width:calc(100% - 20px);z-index:1}
 .head .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:2em}
 .head>:not(.who){flex:none;white-space:nowrap}
-.pass,.mark{position:relative;pointer-events:auto}
-.pass::before,.mark::before{content:"";position:absolute;inset:-12px -8px -16px}
+.pass,.mark,.begin{position:relative;pointer-events:auto}
+.pass::before,.mark::before,.begin::before{content:"";position:absolute;inset:-12px -8px -16px}
 .tag.pass{background:#fff;color:var(--ink);font-size:13px}
 .tag.pass b{font-weight:800}
 .tag.pass.timed b{margin-right:6px}
@@ -53,6 +53,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .tag{background:var(--ink);color:#fff;border-radius:12px;padding:3px 10px;font-weight:800;font-size:12px;letter-spacing:.03em}
 .tag.first{background:#fff;color:var(--ink)}
 .pale .tag.pass,.pale .tag.first{background:var(--ink);color:#fff}
+.tag.begin{font-size:13px}
+.tag.begin:not(.first){background:none;color:var(--ink);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 45%,transparent)}
 .tag.delta{font-size:16px;padding:1px 10px;letter-spacing:0}
 .life,.tile output,.dial output,.starts b,.result b,.mini b{font-family:Numeros,Bricolage,serif}
 .result.coin b{font-family:inherit}
@@ -199,7 +201,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .nav.from{width:32px;background:none;color:var(--a)}
 .nav.from .ic{width:28px;height:28px}
 /* Ações em volta da lira */
-.menu{position:absolute;display:grid;gap:8px;grid-auto-flow:row}
+.menu{position:absolute;display:grid;gap:8px;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
 #layer:has(.menu){background:var(--bg)}
 .menu button{position:relative;min-width:0;min-height:0;overflow:hidden;padding:0 12px;border-radius:28px;background:#1F1B29;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .menu button:active{background:#3D374F}
@@ -207,16 +209,11 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .menu .center .ic{color:inherit}
 .ic .solid{fill:currentColor;stroke:none}
 .ic text{font-family:Titulo,serif;font-weight:900}
-.menu b{font-size:19px;line-height:25px;color:var(--paper)}
-.menu .full b{font-size:24px;line-height:30px}
+.menu b{font-size:22px;line-height:28px;color:var(--paper)}
 .menu .hot b{color:inherit}
 .menu small{max-width:100%;font-size:15px;line-height:19px;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance}
 .menu .up{padding-bottom:22px}
 .menu .down{padding-top:22px}
-.menu .full{grid-column:1/-1}
-.menu.lying{grid-auto-flow:column}
-.menu.lying .full{grid-column:auto;grid-row:1/-1}
-.menu.lying [data-act=time]{order:1}.menu.lying [data-act=start]{order:2}.menu.lying [data-act=dice]{order:3}.menu.lying [data-act=gear]{order:4}.menu.lying [data-act=flag]{order:5}
 .menu .hot{background:var(--paper);color:var(--ink)}
 .menu .hot small{color:#4A4558}
 .menu .hot:active{background:#DAD6E4}
@@ -316,8 +313,13 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .friends button[aria-pressed="true"]{background:var(--c);color:var(--ink)}
 .friends button[aria-pressed="true"]::before{background:var(--ink)}
 .friends button:disabled{opacity:.45}
+.friends .fresh{background:none;border:2px dashed #4A4558;color:var(--muted)}
+.friends .fresh::before{content:none}
+.friends .fresh .ic{width:18px;height:18px}
 .line .dot{flex:none;width:18px;height:18px;border-radius:9px}
-.code{flex:none;font-family:Titulo,serif;font-size:36px;line-height:1.2;text-align:center;padding:26px 8px 18px;border-radius:24px;background:var(--card);color:var(--paper);-webkit-user-select:text;user-select:text}
+.second{flex:none;align-self:center;height:44px;padding:0 18px;border-radius:22px;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
+.second .ic{width:18px;height:18px}
+.code{flex:none;font-family:Titulo,serif;font-size:29px;white-space:nowrap;line-height:1.2;text-align:center;padding:26px 8px 18px;border-radius:24px;background:var(--card);color:var(--paper);-webkit-user-select:text;user-select:text}
 
 /* Listas de ajustes */
 .flow:has(.group){gap:14px}
@@ -494,3 +496,4 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .flow>.chart{grid-column:auto}
 .side .now{flex-wrap:wrap;justify-content:space-between}
 .side .now>div{order:3;flex:0 0 100%}
+.side .code{font-size:20px;padding:20px 6px 14px}

@@ -34,20 +34,36 @@ const Grupo = {
   // "Jogador 3" é um lugar sem nome, não uma pessoa
   byName(name, color, when) {
     if (!name.trim() || /^jogador \d$/i.test(name.trim())) return null;
-    const p = this.find(name) || Object.values(this.people).find(q => q.gone && !q.into && this.key(q.name) === this.key(name));
-    if (p) { // quem volta a jogar reaparece na lista; vale a última cor usada
-      if (p.gone || p.color !== color && !when) { this.people[p.id] = { id: p.id, name: p.name, color, u: Date.now() }; this.mark('players', p.id); }
-      return p.id;
-    }
+    const p = this.find(name), old = !p && Object.values(this.people).find(q => q.gone && this.key(q.name) === this.key(name));
+    if (p) return p.id;
+    if (old && old.into) return this.real(old.id).id; // nome de alguém que foi unido a outro jogador
+    if (old) { this.people[old.id] = { ...old, gone: false, u: Date.now() }; this.mark('players', old.id); return old.id; } // quem volta a jogar reaparece na lista
     const id = 'p' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 14);
     this.people[id] = { id, name: name.trim().slice(0, 12), color, u: when || Date.now() }; this.mark('players', id);
     return id;
   },
   seats(names, colors, when) { const ids = names.map((n, i) => this.byName(n, colors[i], when)); return ids.map((id, i) => ids.indexOf(id) === i ? id : null); },
-  real(id) { let p = this.people[id], n = 0; while (p && p.into && n++ < 5) p = this.people[p.into]; return p; }, // segue nomes unificados
-  edit(id, change) { this.touch('players', { ...this.people[id], ...change }); this.unify(); this.store(); return this.real(id); }, // dar o nome de outro jogador une os dois
+  real(id) { let p = this.people[id], n = 0; while (p && p.into && n++ < 20) p = this.people[p.into]; return p; }, // segue nomes unificados
+  edit(id, change) { return this.touch('players', { ...this.people[id], ...change }); },
+
+  /* ---- quem usa este aparelho, e quem criou o grupo ---- */
+  me() { const p = this.sync.me && this.real(this.sync.me); return p && !p.gone ? p : null; },
+  setMe(id) { this.sync.me = id; if (this.sync.made && !this.people[id].owner) this.edit(id, { owner: true }); this.store(); },
+  isOwner() { const m = this.me(); return !!(this.sync.made || m && m.owner); },
+  hasOwner() { return !!this.sync.made || Object.values(this.people).some(p => p.owner && !p.gone); },
+  manages() { return !this.sync.code || this.isOwner(); }, // sem grupo, o aparelho é de quem usa
+  // Duas pessoas na mesma partida não podem ser a mesma
+  clash(ids) { return this.list().some(g => new Set(g.ids.map((x, i) => x && ids.includes(this.real(x).id) ? i : -1).filter(i => i >= 0)).size > 1); },
+  // As partidas não mudam: quem sai aponta para quem fica, e por isso dá para desfazer
+  merge(keep, others) {
+    const before = [keep, ...others].map(id => ({ ...this.people[id] }));
+    if (others.some(id => this.people[id].owner)) this.edit(keep, { owner: true });
+    others.forEach(id => this.edit(id, { gone: true, into: keep, owner: false }));
+    return before;
+  },
+  undoMerge(before) { before.forEach(p => this.touch('players', { gone: false, into: undefined, owner: false, ...p })); },
   remove(id) { const p = this.people[id]; if (p) this.touch('players', { ...p, gone: true }); },
-  roster() { const s = this.stats(); return Object.values(this.people).filter(p => !p.gone).map(p => ({ ...p, ...(s[p.id] || { games: 0, wins: 0, last: 0 }) })).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name)); },
+  roster() { const s = this.stats(), mine = (this.me() || {}).id; return Object.values(this.people).filter(p => !p.gone).map(p => ({ ...p, ...(s[p.id] || { games: 0, wins: 0, last: 0 }) })).sort((a, b) => (b.id === mine) - (a.id === mine) || b.last - a.last || a.name.localeCompare(b.name)); },
 
   /* ---- partidas ---- */
   list() { return Object.values(this.games).filter(g => !g.gone).sort((a, b) => a.t - b.t); },
@@ -93,20 +109,24 @@ const Grupo = {
   async create() {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => this.letters[b % 32]).join('');
     await this.call(this.url('', ':commit'), { writes: [{ update: { name: `${this.root}/groups/${code}`, fields: {} }, updateTransforms: this.stamp, currentDocument: { exists: false } }] }, await this.token());
+    this.sync.made = true;
     return this.enter(code);
   },
   async join(text) {
     const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 12) throw Object.assign(new Error('code'), { status: 404 });
     await this.call(this.url('/groups/' + code), null, await this.token());
+    this.sync.made = false;
     return this.enter(code);
   },
   enter(code) { // o que já está no aparelho vai junto para o grupo
+    // A marca de criador é de cada grupo. O recuo de 1 ms deixa a cópia do próprio grupo prevalecer, se ele já conhecia a pessoa
+    Object.values(this.people).filter(p => p.owner).forEach(p => { this.people[p.id] = { ...p, owner: false, u: p.u - 1 }; });
     Object.assign(this.sync, { code, since: {}, dirty: {} });
     Object.keys(this.people).forEach(id => this.mark('players', id)); Object.keys(this.games).forEach(id => this.mark('games', id));
     this.store(); return this.run();
   },
-  leave() { Object.assign(this.sync, { code: null, since: {} }); this.status = 'off'; this.store(); },
+  leave() { Object.assign(this.sync, { code: null, since: {}, made: false }); this.status = 'off'; this.store(); },
 
   soon() { clearTimeout(this.timer); if (this.sync.code) this.timer = setTimeout(() => this.run(), 1200); },
   // Ao abrir o app e as telas que mostram dados do grupo: busca o que os outros aparelhos salvaram
@@ -153,7 +173,7 @@ const Grupo = {
     let x; try { x = JSON.parse(text); } catch (e) { return null; }
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '#8D94C0', str = v => String(v || '').slice(0, 12);
     if (!x || !id(x.id)) return null;
-    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(id(x.into) ? { into: x.into } : {}) };
+    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
     return { id: x.id, t: n(x.t), ms: n(x.ms), u: n(x.u), names: each(i => str(x.names[i])), colors: each(i => hue((x.colors || [])[i])), lives: each(i => n((x.lives || [])[i])), ids: each(i => id((x.ids || [])[i])),
@@ -164,7 +184,9 @@ const Grupo = {
     const seen = {};
     Object.values(this.people).filter(p => !p.gone).sort((a, b) => a.id < b.id ? -1 : 1).forEach(p => {
       const k = this.key(p.name); if (!seen[k]) { seen[k] = p.id; return; }
-      this.people[p.id] = { ...p, gone: true, into: seen[k], u: Date.now() }; this.mark('players', p.id);
+      const first = this.people[seen[k]];
+      if (p.owner && !first.owner) { this.people[first.id] = { ...first, owner: true, u: Date.now() }; this.mark('players', first.id); }
+      this.people[p.id] = { ...p, owner: false, gone: true, into: seen[k], u: Date.now() }; this.mark('players', p.id);
     });
   }
 };

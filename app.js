@@ -7,6 +7,7 @@ const OLD_PALETTE = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF
 const KEY = 'bardo.v1', CFG_KEY = 'bardo.cfg', MERGE_MS = 2500;
 /* Desenhos cheios, em grade de 24 x 24: usados na mesa e na área do jogador */
 const GLYPHS = {
+  duo: 'M1.500 4h9.500v8c0 4-2 6.500-4.750 8C3.500 18.500 1.500 16 1.500 12zM13 4h9.500v8c0 4-2 6.500-4.750 8C15 18.500 13 16 13 12z',
   poison: 'M12 1.500S4.500 10.500 4.500 15.500a7.500 7 0 0015 0C19.500 10.500 12 1.500 12 1.500z',
   tax: 'M6 3h14a2 2 0 010 5H6a2 2 0 010-5zM4 9.700h14a2 2 0 010 5H4a2 2 0 010-5zM6 16.400h14a2 2 0 010 5H6a2 2 0 010-5z',
   energy: 'M14.500 1L4 14h6.500L8.500 23 20 9.500h-7z',
@@ -76,7 +77,7 @@ const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
-  players: [0, 1, 2, 3, 4, 5].map(i => ({ name: '', color: PALETTE[i], partner: false }))
+  players: [0, 1, 2, 3, 4, 5].map(i => ({ name: '', color: PALETTE[i] }))
 };
 function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 const stored = read(CFG_KEY) || {};
@@ -106,14 +107,14 @@ function situation() {
     for (const k in COUNTERS) p[k] = 0;
     return p;
   });
-  const now = { players, marks: { monarch: null, initiative: null }, day: null };
+  const now = { players, marks: { monarch: null, initiative: null }, day: null, duo: {} }; // duo: quem já usou o 2º comandante
   const list = viewAt === null ? state.events : state.events.slice(0, viewAt + 1);
   for (const e of list) {
     if (e.undone) continue;
     const p = players[e.p], k = e.k || 0;
     if (e.type === 'life') p.life += e.n;
-    else if (e.type === 'cmd') { p.cmd[e.from][k] += e.n; p.life -= e.n; }
-    else if (e.type === 'tax') p.tax[k] += e.n;
+    else if (e.type === 'cmd') { p.cmd[e.from][k] += e.n; p.life -= e.n; if (k) now.duo[e.from] = true; }
+    else if (e.type === 'tax') { p.tax[k] += e.n; if (k) now.duo[e.p] = true; }
     else if (e.type === 'group') {
       e.targets.forEach(t => { players[t].life -= e.n; });
       p.life += e.gain;
@@ -361,7 +362,7 @@ function pulse(el, p) {
 }
 
 function update() {
-  const now = situation(), turn = turnInfo();
+  const now = situation(), turn = turnInfo(), choosing = canPick();
   if (viewAt === null) { // alguém saiu ou voltou: a mesa se rearruma
     const key = now.players.map(p => p.out).join();
     if (key !== squeezed) { const first = !squeezed; squeezed = key; layout(!first); }
@@ -377,6 +378,7 @@ function update() {
     const time = `<span class="clock" data-p="${i}"></span>`;
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
       (p.out ? '<span class="tag">ELIMINADO</span>'
+        : choosing ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
         : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
         : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first"><b>COMEÇOU</b><i aria-hidden="true">1º</i></span>' : '') +
@@ -402,11 +404,11 @@ function strip(p, i) {
   };
   const cmd = p.cmd.map((pair, j) => {
     if (j === i) return '';
-    const two = cfg.players[j].partner || pair[1], c = `--from:${color(j)}`;
+    const two = hasTwo(j) || pair[1], c = `--from:${color(j)}`;
     if (!two || (!pair[0] && !pair[1] && cfg.zeros === 'dim')) return chip(pair[0], 'cmd', pair[0] >= 15, 'Dano de ' + name(j), '', c);
     return pair.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'cmd two', v >= 15, `Dano de ${name(j)}, comandante ${'AB'[k]}`, `<small>${'AB'[k]}</small>`, c)).join('');
   }).join('');
-  const two = cfg.players[i].partner || p.tax[1];
+  const two = hasTwo(i) || p.tax[1];
   const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, 'Taxa', glyph('tax'))
     : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, 'Taxa ' + 'AB'[k], `${glyph('tax')}<small>${'AB'[k]}</small>`)).join('');
   const extras = Object.keys(COUNTERS).filter(k => p[k] || pinned(i).includes(k)).map(k =>
@@ -473,7 +475,7 @@ function reasons(p) {
   if (p.life <= 0) r.push(['life', 'A vida chegou a ' + String(p.life).replace('-', '−')]);
   if (p.poison >= 10) r.push(['poison', `${p.poison} marcadores de veneno`]);
   p.cmd.forEach((pair, j) => pair.forEach((v, k) => {
-    if (v >= 21) r.push([`cmd${j}${k}`, `${v} de dano do comandante ${cfg.players[j].partner ? 'AB'[k] + ' ' : ''}de ${name(j)}`]);
+    if (v >= 21) r.push([`cmd${j}${k}`, `${v} de dano do comandante ${hasTwo(j) ? 'AB'[k] + ' ' : ''}de ${name(j)}`]);
   }));
   return r;
 }
@@ -601,7 +603,7 @@ function bindPanel(el, i) {
   el.addEventListener('pointerdown', e => {
     if (g) return;
     const half = e.target.closest('.half'), strip = e.target.closest('.strip');
-    const small = e.target.closest('.pass,.mark');
+    const small = e.target.closest('.pass,.mark,.begin');
     g = { small, id: e.pointerId, x: e.clientX, y: e.clientY, step: half && !el.classList.contains('out') ? +half.dataset.step : 0, strip: !!strip, t: Date.now(), left: false };
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ }
     if (g.step && cfg.hold) g.hold = setTimeout(() => {
@@ -641,14 +643,14 @@ function bindPanel(el, i) {
   // Teclado (e leitores de tela): o clique sintético não passa pelos eventos de ponteiro
   el.addEventListener('click', e => {
     if (e.detail !== 0) return;
-    const half = e.target.closest('.half'), small = e.target.closest('.pass,.mark');
+    const half = e.target.closest('.half'), small = e.target.closest('.pass,.mark,.begin');
     if (small) smallTap(small);
     else if (el.classList.contains('out')) playerSheet(i, 'dano');
     else if (half) changeLife(i, +half.dataset.step);
     else if (e.target.closest('.strip')) playerSheet(i, 'dano');
   });
 }
-const smallTap = b => b.classList.contains('pass') ? passTurn() : markSheet(b.dataset.mark);
+const smallTap = b => b.classList.contains('begin') ? pickStarter(+b.closest('.panel').dataset.i) : b.classList.contains('pass') ? passTurn() : markSheet(b.dataset.mark);
 function panelAt(x, y) {
   return panels.find(p => { const r = p.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
 }
@@ -686,8 +688,11 @@ function sheet(i) {
 
 const topBar = title => `<div class="top"><h2>${title}</h2><button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>`;
 
+// O 2º comandante (parceiro, antecedente) liga na própria partida: ao atacar com ele ou em + Extra. Partida nova recomeça sem
+function hasTwo(i, now = situation()) { return !!now.duo[i] || pinned(i).includes('duo'); }
+
 function damageSheet(from, to) {
-  const box = sheet(from), two = cfg.players[from].partner; // virada para quem atacou
+  const box = sheet(from), now = situation(); let two = hasTwo(from, now); // virada para quem atacou
   // Sugere o último dano causado por esse comandante
   const past = k => state.events.filter(e => e.type === 'cmd' && e.from === from && !e.undone && e.n > 0 && (k === undefined || (e.k || 0) === k)).pop();
   const suggest = k => { const e = past(k); return e ? e.n : 1; };
@@ -698,13 +703,14 @@ function damageSheet(from, to) {
     const life = totals()[to].life;
     const after = v => String(v).replace('-', '−');
     box.innerHTML = `${topBar(`${glyph('sword')}${name(from)} atacou ${name(to)}`)}<div class="body">
-      ${two ? `<div class="tabs">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">Comandante ${'AB'[j]}</button>`).join('')}</div>` : ''}
+      ${two ? `<div class="tabs">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">Comandante ${'AB'[j]}</button>`).join('')}</div>` : `<button class="second" data-act="two">${icon('plus')}2º comandante</button>`}
       <div class="dial" style="--c:${color(from)}">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
       <button class="pillBtn go" data-act="ok">${name(to)}: vida ${after(life)} → ${after(life - n)}</button></div>`;
   };
   paint();
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'two') { two = true; k = 1; n = suggest(k); return paint(); }
     if (b.dataset.k) { k = +b.dataset.k; n = suggest(k); return paint(); }
     if (b.dataset.n) { n = Math.max(1, n + +b.dataset.n); return paint(); }
     if (b.dataset.act === 'ok') { showDelta(to, -n); add({ type: 'cmd', p: to, from, k, n }, false); Som.attack(n, side(from), side(to)); }
@@ -713,19 +719,19 @@ function damageSheet(from, to) {
 }
 
 /* Área do jogador. Dano: um cartão por oponente, taxa e os extras que ele colocar. Mesa: efeitos em grupo. */
-const EXTRAS = ['poison', 'energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
-const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: 'Dia e noite' } };
+const EXTRAS = ['duo', 'poison', 'energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
+const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: 'Dia e noite' }, duo: { name: '2º comandante' } };
 function playerSheet(i, tab) {
   const box = sheet(i), wide = box.classList.contains('wideSheet');
   box.classList.add('dark');
   let amount = 1, picking = false;
 
   // Mesmo gesto da mesa: metade do cartão soma, metade tira
-  const tile = ({ c = color(i), head, label, value, type, from = '', k = 0, step = 1, extra, warn }) => {
+  const tile = ({ drop = '', c = color(i), head, label, value, type, from = '', k = 0, step = 1, extra, warn }) => {
     const data = `data-type="${type}" data-from="${from}" data-k="${k}"`;
     return `<div class="tile${warn ? ' warn' : ''}${['', '', ' two', ' long'][Math.min(3, String(value).length)]}" style="--c:${c}">
       <button class="plus" ${data} data-n="${step}" aria-label="Somar ${label}">+</button>
-      ${extra && !value ? `<button class="minus" data-drop="${type}" aria-label="Remover ${label}">${icon('x')}</button>` : `<button class="minus" ${data} data-n="${-step}" aria-label="Tirar ${label}">−</button>`}
+      ${(extra || drop) && !value ? `<button class="minus" data-drop="${drop || type}" aria-label="Remover ${label}">${icon('x')}</button>` : `<button class="minus" ${data} data-n="${-step}" aria-label="Tirar ${label}">−</button>`}
       <span class="label">${head}</span><output>${value}</output></div>`;
   };
   const badge = (k, g, label) => `<div class="tile mark-tile" style="--c:${color(i)}">${k === 'day' ? '<button class="plus" data-day="1" aria-label="Alternar dia e noite">⇄</button>' : ''}
@@ -734,10 +740,10 @@ function playerSheet(i, tab) {
   const damage = now => {
     const p = now.players[i], tiles = [];
     const pair = (values, two, make) => two || values[1] ? values.forEach((v, k) => tiles.push(make(v, k, ' ' + 'AB'[k]))) : tiles.push(make(values[0], 0, ''));
-    p.cmd.forEach((v, j) => j === i || pair(v, cfg.players[j].partner, (n, k, ab) =>
+    p.cmd.forEach((v, j) => j === i || pair(v, hasTwo(j, now), (n, k, ab) =>
       tile({ c: color(j), head: `<span>${name(j)}</span>${ab ? `<b>${ab}</b>` : ''}`, label: name(j) + ab, value: n, type: 'cmd', from: j, k, warn: n >= 15 })));
-    pair(p.tax, cfg.players[i].partner, (n, k, ab) => tile({ head: glyph('tax') + `<span>Taxa${ab}</span>`, label: 'Taxa' + ab, value: n, type: 'tax', k, step: 2 }));
-    EXTRAS.filter(k => active(k, now)).forEach(k => {
+    pair(p.tax, hasTwo(i, now), (n, k, ab) => tile({ drop: k && !now.duo[i] ? 'duo' : '', head: glyph('tax') + `<span>Taxa${ab}</span>`, label: 'Taxa' + ab, value: n, type: 'tax', k, step: 2 }));
+    EXTRAS.filter(k => k !== 'duo' && active(k, now)).forEach(k => {
       if (k === 'day') tiles.push(badge(k, now.day === 'day' ? 'sun' : 'moon', now.day === 'day' ? 'Dia' : 'Noite'));
       else if (MARKS[k] || k === 'blessing') tiles.push(badge(k, k, EXTRA_NAME[k].name));
       else tiles.push(tile({ head: glyph(k) + `<span>${COUNTERS[k].name}</span>`, label: COUNTERS[k].name, value: p[k], type: k, extra: true, warn: k === 'poison' && p[k] >= 8 }));
@@ -749,7 +755,7 @@ function playerSheet(i, tab) {
       <div class="ends${!wide && tiles.length % cols === 0 ? ' across' : ''}"><button class="add" data-act="pick">${icon('plus')}<span>Extra</span></button>
       <button class="add" data-act="out">${p.out ? icon('undo') : glyph('skull')}<span>${p.out ? 'Voltar ao jogo' : 'Eliminar'}</span></button></div></div>`;
   };
-  const active = (k, now) => k === 'day' ? !!now.day : MARKS[k] ? now.marks[k] === i : !!now.players[i][k] || pinned(i).includes(k);
+  const active = (k, now) => k === 'duo' ? hasTwo(i, now) : k === 'day' ? !!now.day : MARKS[k] ? now.marks[k] === i : !!now.players[i][k] || pinned(i).includes(k);
   const picker = now => `<div class="picker" style="--n:${wide ? 8 : 3}">${EXTRAS.map(k => {
     const on = active(k, now);
     return `<button data-add="${k}" ${on ? 'disabled' : ''}>${glyph(k === 'day' ? 'sun' : k)}<span>${EXTRA_NAME[k].name}</span></button>`;
@@ -890,24 +896,20 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
    O formato é sempre o mesmo, não importa onde a lira esteja nem quem já saiu */
 function menu() {
   const a = area(), rot = menuRot(), quarter = Math.abs(rot) === 90;
-  const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, wide = w > h, x = w / 2, y = h / 2;
-  const strips = 'repeat(4,minmax(0,1fr))', pair = 'repeat(2,minmax(0,1fr))';
-  const last = lastEvent(), plays = state.events.filter(e => !e.undone && e.type !== 'turn').length;
-  const near = ['up', 'up', 'down', 'down'];
+  const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, x = w / 2, y = h / 2;
+  const last = lastEvent();
   const tile = (k, label, note, cls = '') => `<button data-act="${k}" style="--a:${TINT[k] || 'var(--ink)'}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
-  open(`<div class="menu${wide ? ' lying' : ''}" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit});grid-template-columns:${wide ? strips : pair};grid-template-rows:${wide ? pair : strips}">
-    ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'full hot')}
-    ${tile('time', 'Linha do tempo', plays ? plays + (plays > 1 ? ' jogadas' : ' jogada') : 'Nenhuma jogada', near[0])}
-    ${tile('dice', 'Dados e moeda', 'd20, d6 ou moeda', near[1])}
-    ${tile('start', 'Quem começa', state.starter === null ? 'A definir' : name(state.starter), near[2])}
-    ${tile('gear', 'Ajustes', state.count + ' jogadores', near[3])}
-    ${tile('flag', 'Encerrar', state.events.length ? duration(Date.now() - began()) + ' de partida' : 'Partida no início', 'full')}
+  open(`<div class="menu" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit})">
+    ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'hot up')}
+    ${tile('dice', 'Dados', 'Moeda e quem começa', 'up')}
+    ${tile('gear', 'Ajustes', state.count + ' jogadores', 'down')}
+    ${tile('flag', 'Encerrar', state.events.length ? duration(Date.now() - began()) + ' de partida' : 'Partida no início', 'down')}
     <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${x}px;top:${y}px">${icon('x')}</button></div>`);
   $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
     ({ undo: () => { Som.undo(); last.undone = true; last.sealed = true; save(); update(); toTable(); flash(last); offerRedo(() => { last.undone = false; Som.turn(); save(); update(); flash(last); }); },
-      time: () => timeline(), dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
+      dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null) })[b.dataset.act]();
   };
 }
 
@@ -936,7 +938,6 @@ function toTable() {
   const draw = needsDraw && cfg.draw && !state.events.length;
   needsDraw = false;
   if (draw) drawStarter();
-  else if (cfg.turnMode !== 'off' && state.starter === null) starterPage(); // os turnos precisam de um ponto de partida
 }
 
 function lastEvent() { return state.events.filter(e => !e.undone).pop(); }
@@ -950,7 +951,8 @@ function help() {
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
     <div><b>Senta de lado?</b><p>Em Ajustes, Menu virado para, escolha o seu lugar.</p></div>
     <div><b>Pauta</b><p>Cada jogador tem uma corda e cada nota é uma mudança de vida. Dano global é uma marca branca que atravessa as cordas. Os momentos grandes viram ícones: espada é dano de comandante, explosão é uma perda grande, coração é um ganho grande e caveira é eliminação. Deslize o dedo pela Pauta para rever, corrigir, remover ou voltar.</p></div>
-    <div><b>Errou?</b><p>Toque na lira e em Desfazer. Na linha do tempo dá para desfazer ou apagar qualquer evento.</p></div></div>` }, () => {});
+    <div><b>Errou?</b><p>Toque na lira e em Desfazer. Para corrigir ou remover uma mudança de vida mais antiga, deslize pela Pauta. Taxa e extras se corrigem na faixa do painel.</p></div>
+    <div><b>Quem começa</b><p>Antes da primeira jogada, toque no 1º ao lado do nome. O sorteio fica em Dados.</p></div></div>` }, () => {});
 }
 
 /* Mudar o número de jogadores começa outra partida: confirma se já houve jogadas */
@@ -1088,41 +1090,120 @@ function historyPage(erased = null) {
   });
 }
 
-/* ---------- Jogador recorrente: o retrospecto de cada amigo ---------- */
-function playerPage(id, back, sure = false) {
+/* ---------- Jogador recorrente: o retrospecto de cada um ---------- */
+const palette = (now, attr) => `<div class="palette">${PALETTE.map((c, k) => `<button ${attr}="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === now}"></button>`).join('')}</div>`;
+function playerPage(id, back, { sure = false, colors = false, msg = '' } = {}) {
   const p = Grupo.real(id), s = Grupo.stats()[p.id] || { games: 0, wins: 0, ms: 0, best: 0, foes: {} };
+  const me = (Grupo.me() || {}).id === p.id, boss = Grupo.manages(), edits = me || boss;
   const foes = Object.entries(s.foes).map(([k, f]) => ({ ...Grupo.people[k], ...f })).filter(f => !f.gone).sort((a, b) => b.games - a.games);
   const mine = Grupo.list().filter(g => g.ids.some(x => x && (Grupo.real(x) || {}).id === p.id));
-  const el = screen({ title: 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><span class="swatch" style="--c:${p.color}"></span><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch" data-act="colors" style="--c:${p.color}" aria-label="Cor" aria-expanded="${colors}" ${edits ? '' : 'disabled'}></button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${colors ? palette(p.color, 'data-paint') : ''}${msg ? `<p role="status">${msg}</p>` : ''}
     <div class="stats"><div><b>${s.games}</b>${s.games === 1 ? 'partida' : 'partidas'}</div><div><b>${s.wins}</b>${s.wins === 1 ? 'vitória' : 'vitórias'}</div><div><b>${s.games ? Math.round(100 * s.wins / s.games) + '%' : '–'}</b>de vitórias</div>
-      <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${s.games ? duration(s.ms / s.games) : '–'}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>
+      <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${s.games ? duration(s.ms / s.games) : '–'}</b>por partida</div><div><b>${s.games ? duration(s.ms) : '–'}</b>de jogo</div></div>
     ${foes.length ? `<h2>Contra cada um</h2><div class="group">${foes.map(f => `<div class="line"><u class="dot" style="background:${f.color}"></u><span>${esc(f.name)}<small>${f.games} ${f.games > 1 ? 'partidas juntos' : 'partida juntos'}</small></span><em>venceu ${f.beat}, perdeu ${f.lost}</em></div>`).join('')}</div>` : ''}
     ${mine.length ? `<h2>Partidas</h2>${mine.map(gameRow).reverse().join('').replace(/<span class="tools">.*?<\/span>/gs, '')}` : ''}`,
-    foot: `<button class="wide dark" data-act="hide">${sure ? 'Toque de novo para tirar' : 'Tirar da lista de jogadores'}</button>` }, () => {
-    if (!sure) return playerPage(p.id, back, true);
+    foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide">${sure ? 'Toque de novo para tirar' : 'Tirar da lista'}</button>` : '' }, b => {
+    const act = b.dataset.act;
+    if (b.dataset.paint) { Grupo.edit(p.id, { color: PALETTE[+b.dataset.paint] }); return playerPage(p.id, back); }
+    if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
+    if (act === 'swap') return whoPage(() => settings());
+    if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
+    if (!sure) return playerPage(p.id, back, { sure: true });
     Grupo.edit(p.id, { gone: true }); back();
   });
   const input = $('input', el);
   input.onchange = () => {
-    const to = input.value.trim(); if (!to || to === p.name) { input.value = p.name; return; }
-    cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(p.name)) q.name = to; });
-    const q = Grupo.edit(p.id, { name: to }); saveCfg(); update(); playerPage(q.id, back);
+    const to = input.value.trim(), other = to && Grupo.find(to); if (!to || to === p.name) { input.value = p.name; return; }
+    if (other && other.id !== p.id) return boss ? mergePage([p.id, other.id], other.id, () => playerPage(p.id, back)) : playerPage(p.id, back, { msg: `Já existe ${esc(other.name)} no grupo. Se é a mesma pessoa, peça ao criador para unir os dois.` });
+    renameSeats(p.name, to); Grupo.edit(p.id, { name: to }); playerPage(p.id, back);
   };
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+}
+function renameSeats(from, to) { cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(from)) q.name = to; }); saveCfg(); update(); }
+
+/* ---------- Quem é você: ao entrar num grupo ou abrir o perfil pela primeira vez ---------- */
+function whoPage(done, { typed = '', hue = null, msg = '' } = {}) {
+  const list = Grupo.roster(), used = list.map(p => p.color);
+  hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[0];
+  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${esc(p.name)}</button>`).join('')}</div>` : '<p>Seu nome e sua cor aparecem para todos do grupo.</p>'}
+    <h2>${list.length ? 'Não estou na lista' : 'Seu nome'}</h2><div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${msg ? `<p role="status">${msg}</p>` : ''}${palette(hue, 'data-paint')}`,
+    foot: '<button class="wide" data-act="ok">Pronto</button><button class="wide dark" data-act="skip">Agora não</button>' }, b => {
+    const name = $('input', el).value.trim();
+    if (b.dataset.paint) return whoPage(done, { typed: name, hue: PALETTE[+b.dataset.paint] });
+    if (b.dataset.act === 'skip') return done();
+    if (b.dataset.am) { Grupo.setMe(b.dataset.am); return done(); }
+    if (!name || /^jogador \d$/i.test(name)) return whoPage(done, { hue, msg: 'Escreva o seu nome.' });
+    const other = Grupo.find(name);
+    if (other) return whoPage(done, { typed: name, hue, msg: `${esc(other.name)} já está na lista. Se é você, toque no nome. Se não, use outro.` });
+    const id = Grupo.byName(name, hue); Grupo.edit(id, { name, color: hue }); Grupo.setMe(id); done();
+  });
+  $('input', el).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+}
+
+/* ---------- Novo jogador: deixa a lista pronta antes de jogar ---------- */
+function addPage(back, { typed = '', hue = null, msg = '' } = {}) {
+  const list = Grupo.roster(), used = list.map(p => p.color);
+  hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[list.length % PALETTE.length];
+  const el = screen({ title: 'Novo jogador', upright: true, tint: TINT.paper, back, body: `<div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${palette(hue, 'data-paint')}${msg ? `<p role="status">${msg}</p>` : ''}
+    ${list.length ? `<h2>Já na lista</h2><div class="friends">${list.map(p => `<button data-who="${p.id}" style="--c:${p.color}">${esc(p.name)}</button>`).join('')}</div>` : ''}`,
+    foot: '<button class="wide" data-act="add">Adicionar</button>' }, b => {
+    const name = $('input', el).value.trim();
+    if (b.dataset.paint) return addPage(back, { typed: name, hue: PALETTE[+b.dataset.paint] });
+    if (b.dataset.who) return playerPage(b.dataset.who, () => addPage(back));
+    add(name);
+  });
+  const input = $('input', el), add = name => {
+    const again = o => { addPage(back, o); $('.page input', layer).focus(); }; // segue pronto para o próximo nome
+    if (!name || /^jogador \d$/i.test(name)) return again({ hue, msg: 'Escreva o nome.' });
+    const other = Grupo.find(name); if (other) return again({ typed: name, hue, msg: `${esc(other.name)} já está na lista.` });
+    const id = Grupo.byName(name, hue), p = Grupo.people[id];
+    Grupo.edit(id, p.name === name ? { color: hue } : {}); again({ msg: `${esc(p.name)} na lista.` });
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') add(input.value.trim()); };
+}
+
+/* ---------- Unir quem foi cadastrado duas vezes ---------- */
+function mergePage(pick, keep, back, undo = null) {
+  const list = Grupo.roster(), names = pick.map(id => esc(Grupo.people[id].name)), clash = pick.length > 1 && Grupo.clash(pick);
+  if (!pick.includes(keep)) keep = pick[0];
+  screen({ title: 'Unir jogadores', upright: true, tint: TINT.paper, back, body: `<p>Toque nos nomes que são da mesma pessoa. As partidas e vitórias são somadas.</p>
+    <div class="friends">${list.map(p => `<button data-pick="${p.id}" style="--c:${p.color}" aria-pressed="${pick.includes(p.id)}">${esc(p.name)}</button>`).join('')}</div>
+    ${clash ? `<p role="status">${names.slice(0, -1).join(', ')} e ${names[names.length - 1]} já jogaram a mesma partida, então não podem ser a mesma pessoa.</p>` : pick.length > 1 ? `<h2>Qual nome fica?</h2><div class="group" role="radiogroup">${pick.map((id, k) => `<button class="line" role="radio" aria-checked="${id === keep}" data-keep="${id}"><u class="dot" style="background:${Grupo.people[id].color}"></u><span>${names[k]}</span>${id === keep ? icon('check') : ''}</button>`).join('')}</div>` : ''}`,
+    foot: undo ? toast('Jogadores unidos') : `<button class="wide" data-act="merge" ${pick.length < 2 || clash ? 'disabled' : ''}>${pick.length < 2 ? 'Escolha dois ou mais' : `Unir ${pick.length} jogadores`}</button>` }, b => {
+    const d = b.dataset;
+    if (d.act === 'restore') { Grupo.undoMerge(undo); return mergePage([], null, back); }
+    if (d.pick) return mergePage(pick.includes(d.pick) ? pick.filter(x => x !== d.pick) : [...pick, d.pick], keep, back);
+    if (d.keep) return mergePage(pick, d.keep, back);
+    const others = pick.filter(x => x !== keep), to = Grupo.people[keep].name;
+    others.forEach(x => renameSeats(Grupo.people[x].name, to));
+    mergePage([], null, back, Grupo.merge(keep, others));
+  });
 }
 
 /* ---------- Grupo: os mesmos jogadores e partidas em vários aparelhos ---------- */
 const GROUP_STATE = { off: 'Só neste aparelho', wait: 'Aguardando', busy: 'Sincronizando', ok: 'Sincronizado', offline: 'Sem internet', error: 'Falhou' };
 function groupPage(msg = '', sure = false) {
-  const code = Grupo.sync.code, busy = Grupo.status === 'busy' || msg === 'wait', left = Object.keys(Grupo.sync.dirty).length;
+  const code = Grupo.sync.code, busy = Grupo.status === 'busy' || msg === 'wait', left = Object.keys(Grupo.sync.dirty).length, me = Grupo.me(), list = Grupo.roster();
   const state = { ok: 'Tudo sincronizado.', busy: 'Sincronizando…', wait: 'Aguardando.', offline: `Sem internet. ${left ? 'O que falta será enviado depois.' : ''}`, error: 'A sincronização falhou. Tente de novo.' }[Grupo.status];
+  const row = (attr, label, note = '', color = '') => `<button class="line" ${attr}>${color ? `<u class="dot" style="background:${color}"></u>` : ''}<span>${label}</span><em>${note}</em>${icon('go')}</button>`;
   const el = screen({ title: 'Grupo', upright: true, tint: TINT.paper, back: () => settings(), body: code ? `<div class="code">${Grupo.pretty(code)}</div><p class="turnLine">${msg || state}</p>
-      <p>Use este código nos outros aparelhos. Quem tem o código vê e altera os jogadores e as partidas do grupo.</p>` :
+      ${me ? '' : `<div class="group">${row('data-act="who"', 'Dizer quem sou eu')}</div>`}
+      <h2>Jogadores</h2>${list.length ? `<div class="group">${list.map(p => row(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${row('data-act="new"', 'Adicionar jogador').replace(/<svg.*<\/svg>/, icon('plus'))}</div>` : `<div class="group">${row('data-act="new"', 'Adicionar jogador').replace(/<svg.*<\/svg>/, icon('plus'))}</div>`}
+      ${Grupo.isOwner() && list.length > 1 ? `<div class="group">${row('data-act="merge"', 'Unir jogadores repetidos')}</div>` : !Grupo.hasOwner() ? `<div class="group">${row('data-act="own"', 'Fui eu que criei o grupo')}</div>` : ''}
+      <div class="group">${row(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${row('data-act="leave"', sure ? 'Toque de novo para sair' : 'Sair do grupo')}</div>
+      <p>Quem tem o código entra no grupo e vê os jogadores e as partidas.</p>` :
       `<p>Com um grupo, jogadores, partidas e vitórias ficam iguais em todos os aparelhos. O que já está neste aparelho entra junto.</p>
       <h2>Entrar num grupo</h2><div class="person"><input maxlength="16" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true">Entrar</button></div>${msg && msg !== 'wait' ? `<p role="status">${msg}</p>` : ''}`,
-    foot: code ? `<button class="wide" data-act="share">${navigator.share ? 'Enviar código' : 'Copiar código'}</button><button class="wide dark" data-act="sync" ${busy ? 'disabled' : ''}>Sincronizar agora</button>
-      <button class="wide dark" data-act="leave">${sure ? 'Toque de novo para sair' : 'Sair do grupo'}</button>` : `<button class="wide" data-act="create" ${busy ? 'disabled' : ''}>${busy ? 'Um instante…' : 'Criar um grupo'}</button>` }, async b => {
-    const act = b.dataset.act;
+    foot: code ? `<button class="wide" data-act="share">${navigator.share ? 'Enviar código' : 'Copiar código'}</button>` : `<button class="wide" data-act="create" ${busy ? 'disabled' : ''}>${busy ? 'Um instante…' : 'Criar um grupo'}</button>` }, async b => {
+    const act = b.dataset.act, home = () => groupPage();
+    if (b.dataset.who) return playerPage(b.dataset.who, home);
+    if (act === 'who') return whoPage(home);
+    if (act === 'new') return addPage(home);
+    if (act === 'merge') return mergePage([], null, home);
+    if (act === 'own') { Grupo.sync.made = true; if (me) Grupo.setMe(me.id); Grupo.store(); return groupPage(); }
     if (act === 'share') {
       const text = Grupo.pretty(code);
       try { if (navigator.share) await navigator.share({ text: `Código do nosso grupo no Bardo: ${text}` }); else { await navigator.clipboard.writeText(text); groupPage('Código copiado.'); } } catch (e) { /* a pessoa desistiu */ }
@@ -1132,9 +1213,15 @@ function groupPage(msg = '', sure = false) {
     if (act === 'leave') { if (!sure) return groupPage('', true); Grupo.leave(); return groupPage(); }
     const typed = act === 'join' ? $('input', el).value : '';
     groupPage('wait');
-    try { await (act === 'create' ? Grupo.create() : Grupo.join(typed)); groupPage(); }
+    try {
+      await (act === 'create' ? Grupo.create() : Grupo.join(typed));
+      const now = Grupo.me();
+      if (now) { Grupo.setMe(now.id); groupPage(); } else whoPage(home); // quem já tem perfil entra direto
+    }
     catch (e) { groupPage(e.status === 404 ? 'Não achei esse grupo. Confira o código.' : e.status ? 'Não deu certo. Tente de novo.' : 'Sem internet agora.'); if (typed) $('.page input', layer).value = typed; }
   });
+  const big = $('.code', el); // letras largas (M, W) não podem estourar a largura
+  if (big) for (let f = parseFloat(getComputedStyle(big).fontSize); big.scrollWidth > big.clientWidth && f > 14; f--) big.style.fontSize = f - 1 + 'px';
   const input = $('input', el); if (input) input.onkeydown = e => { if (e.key === 'Enter') $('[data-act=join]', el).click(); };
 }
 Grupo.onChange = news => {
@@ -1162,7 +1249,7 @@ function settings(where = 'lista') {
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
   const games = Grupo.list().length;
-  // Quem já jogou: um toque senta no primeiro lugar sem nome, outro toque libera o lugar
+  // A lista: um toque senta no primeiro lugar sem nome, outro toque libera o lugar
   const friends = where === 'nomes' ? Grupo.roster() : [], seatOf = p => cfg.players.findIndex((q, i) => i < state.count && Grupo.key(q.name) === Grupo.key(p.name));
   const free = cfg.players.findIndex((q, i) => i < state.count && !q.name.trim());
   const facing = [[-1, 'Não girar', ''], ...panels.map((_, i) => [i, name(i), ''])];
@@ -1173,16 +1260,15 @@ function settings(where = 'lista') {
       ['Esta mesa', 'dice', go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('vida', 'Vida inicial', cfg.life, 'heart')],
       ['Como jogamos', 'time', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('draw', 'Sortear quem começa', 'A cada nova partida', 'start') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull')],
       ['Toque e aparência', 'start', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + toggle('cord', 'Pauta na mesa', 'Uma corda por jogador, com cada jogada', 'staff') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('mais', 'Mais opções', '', 'zeros')],
-      ['Mais', 'paper', go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + go('grupo', 'Grupo', GROUP_STATE[Grupo.status], 'turn') + go('ajuda', 'Como usar', '', 'help')]
+      ['Mais', 'paper', go('perfil', 'Meu perfil', Grupo.me() ? esc(Grupo.me().name) : 'Escolher', 'people') + go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + go('grupo', 'Grupo', GROUP_STATE[Grupo.status], 'turn') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('')],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
       <h2>Formato</h2><div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
       <span class="mini" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<span style="${seatStyle(s)};--c:${color(i)}"><b style="transform:rotate(${s[4]}deg)">${state.start}</b></span>`).join('')}</span>${l.name}</button>`).join('')}</div>`],
-    nomes: () => ['Jogadores', `<p>Toque na cor para trocar. Ligue Parceiro para quem joga com dois comandantes.</p>${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>
-      <input data-name="${i}" maxlength="12" value="${esc(cfg.players[i].name)}" placeholder="Jogador ${i + 1}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done">
-      <button class="partner" data-partner="${i}" aria-pressed="${!!cfg.players[i].partner}">Parceiro</button></div>
-      ${editing === i ? `<div class="palette">${PALETTE.map((c, k) => `<button data-color="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>` : ''}`).join('')}${friends.length ? `<h2>Quem já jogou</h2><div class="friends">${friends.map(p => `<button data-friend="${p.id}" style="--c:${p.color}" aria-pressed="${seatOf(p) >= 0}" ${seatOf(p) < 0 && free < 0 ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}</div>
-      <p>${free < 0 ? 'Mesa completa. Toque em alguém para liberar o lugar.' : 'Toque para sentar no próximo lugar livre.'}</p>` : ''}`],
+    nomes: () => ['Jogadores', `<p>Toque na cor para trocar.</p>${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>
+      <input data-name="${i}" maxlength="12" value="${esc(cfg.players[i].name)}" placeholder="Jogador ${i + 1}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+      ${editing === i ? `<div class="palette">${PALETTE.map((c, k) => `<button data-color="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>` : ''}`).join('')}<h2>Escolher da lista</h2><div class="friends">${friends.map(p => `<button data-friend="${p.id}" style="--c:${p.color}" aria-pressed="${seatOf(p) >= 0}" ${seatOf(p) < 0 && free < 0 ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}<button class="fresh" data-act="new">${icon('plus')}Novo jogador</button></div>
+      ${friends.length ? `<p>${free < 0 ? 'Mesa completa. Toque em alguém para liberar o lugar.' : 'Toque para sentar no próximo lugar livre.'}</p>` : ''}`],
     vida: () => ['Vida inicial', choose('life', LIFE) + (state.events.length && state.start !== cfg.life ? `<p>Esta partida segue com ${state.start}. A mudança vale na próxima.</p>` : '')],
     turnos: () => ['Turnos e tempo', choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>Minutos por turno</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
     som: () => ['Som', `<h2>Volume</h2>${choose('sound', [[0, 'Desligado', ''], [1, 'Baixo', ''], [2, 'Normal', '']])}
@@ -1196,8 +1282,9 @@ function settings(where = 'lista') {
   const area = { mesa: 'dice', nomes: 'dice', vida: 'dice', turnos: 'time', som: 'start', mais: 'start', segurar: 'start', zeros: 'start', menu: 'start' }[where]; // a cor da seção de onde veio
   const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : () => settings(['zeros', 'menu'].includes(where) ? 'mais' : 'lista') }, b => {
     const d = b.dataset;
-    if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : d.to === 'grupo' ? groupPage() : settings(d.to);
+    if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : d.to === 'perfil' ? (Grupo.me() ? playerPage(Grupo.me().id, () => settings()) : whoPage(() => settings())) : d.to === 'grupo' ? groupPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }
+    if (d.act === 'new') return addPage(() => settings('nomes'));
     if (d.friend) {
       const p = Grupo.people[d.friend], at = seatOf(p);
       if (at >= 0) cfg.players[at].name = '';
@@ -1209,7 +1296,6 @@ function settings(where = 'lista') {
       update();
     }
     else if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }
-    else if (d.partner) { cfg.players[+d.partner].partner = !cfg.players[+d.partner].partner; update(); }
     else if (d.edit) editing = editing === +d.edit ? null : +d.edit;
     else if (d.color) {
       // Cor já usada: os dois jogadores trocam
@@ -1233,17 +1319,14 @@ function settings(where = 'lista') {
   el.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.name) e.target.blur(); };
 }
 
-/* ---------- Quem começa ---------- */
-const random = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
-function starterPage() {
-  // ✕ fecha sem insistir, mesmo com os turnos ligados
-  screen({ title: 'Quem começa', mark: 'start', exit: close, foot: '<button class="wide" data-act="draw">Sortear</button>', body: `<h2>Escolha ou sorteie</h2>
-    ${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}">${name(i)}</button>`).join('')}` }, b => {
-    needsDraw = false;
-    close();
-    if (b.dataset.i) announce(+b.dataset.i); else drawStarter();
-  });
+/* ---------- Quem começa ----------
+   Antes da primeira jogada, cada painel mostra um 1º: tocar escolhe, tocar de novo desmarca. O sorteio fica em Dados */
+function canPick() { return viewAt === null && (!state.events.length || cfg.turnMode !== 'off' && state.starter === null); } // os turnos precisam de um ponto de partida
+function pickStarter(i) {
+  state.starter = state.starter === i ? null : i;
+  Som.turn(); save(); update();
 }
+const random = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
 let drawTimer = null;
 function drawStarter() {
@@ -1303,12 +1386,15 @@ function dice(sides) {
     ? `<button class="result${now.sides === 2 ? ' coin' : ''}" data-sides="${sides}" aria-live="polite" aria-label="${label(now)}: ${say(now)}. Tocar para rolar de novo"><b>${say(now)}</b><small>${label(now)}, toque para rolar de novo</small></button>
       ${before.length ? `<p class="before">Antes: ${before.map(r => `${say(r)} <small>(${label(r)})</small>`).join(', ')}</p>` : ''}`
     : '<p class="result idle">Escolha um dado</p>',
-    foot: `<div class="seg" style="--n:4">${[4, 6, 8, 10, 12, 20, 100, 2].map(n => `<button data-sides="${n}" aria-pressed="${n === sides}">${n === 2 ? 'Moeda' : 'd' + n}</button>`).join('')}</div>` }, b => dice(+b.dataset.sides));
+    foot: `<div class="seg" style="--n:4">${[4, 6, 8, 10, 12, 20, 100, 2].map(n => `<button data-sides="${n}" aria-pressed="${n === sides}">${n === 2 ? 'Moeda' : 'd' + n}</button>`).join('')}</div><button class="wide dark" data-act="draw">Sortear quem começa</button>` }, b => {
+    if (b.dataset.act === 'draw') { close(); return drawStarter(); }
+    dice(+b.dataset.sides);
+  });
 }
 
 function describe(e) {
   const sign = e.n > 0 ? '+' : '−', abs = Math.abs(e.n), who = e.p === null || e.p === undefined ? '' : name(e.p);
-  const ab = e.type === 'cmd' && cfg.players[e.from].partner || e.type === 'tax' && cfg.players[e.p].partner ? ' ' + 'AB'[e.k || 0] : '';
+  const ab = e.type === 'cmd' && hasTwo(e.from) || e.type === 'tax' && hasTwo(e.p) ? ' ' + 'AB'[e.k || 0] : '';
   switch (e.type) {
     case 'life': return { badge: sign + abs, title: `${who} ${e.n > 0 ? 'ganhou' : 'perdeu'} ${abs} de vida` };
     case 'cmd': return { badge: (e.n > 0 ? '−' : '+') + abs, title: e.n > 0 ? `${name(e.from)} atacou ${who}` : `Correção de dano em ${who}`, kind: 'Dano de comandante' + ab };
@@ -1325,43 +1411,10 @@ function describe(e) {
 }
 const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`; };
 
-/* Desfazer anula o efeito e deixa a linha riscada; apagar anula o efeito e tira a linha.
-   erased: lista de antes da última remoção, para poder restaurar enquanto a tela está aberta */
-function timeline(erased = null) {
-  const items = state.events.map((e, k) => {
-    const d = describe(e);
-    if (e.type === 'turn') return e.undone ? '' : `<div class="turnLine">Rodada ${e.round}, vez de ${name(e.p)}</div>`;
-    return `<div class="event${e.undone ? ' undone' : ''}"><span class="badge" style="--c:${e.p === null || e.p === undefined ? '#F1EDF9' : color(e.p)}">${d.badge}</span>
-      <div><span class="title">${d.title}</span><small>${d.kind ? d.kind + ', ' : ''}${e.undone ? 'desfeito' : ago(e.t)}</small></div>
-      <span class="tools"><button class="flip" data-k="${k}" aria-label="${e.undone ? 'Refazer' : 'Desfazer'}: ${d.title}">${icon(e.undone ? 'redo' : 'undo')}</button>
-      <button class="flip" data-erase="${k}" aria-label="Apagar: ${d.title}">${icon('trash')}</button></span></div>`;
-  }).reverse().join('');
-  const turn = turnInfo(), undone = state.events.filter(e => e.undone && e.type !== 'turn').length;
-  const gone = erased ? erased.length - state.events.length : 0;
-  const erase = keep => {
-    const before = state.events;
-    state.began = began(); // a duração não muda se o primeiro evento sair
-    state.events = before.filter(keep);
-    save(); update(); timeline(before);
-  };
-  screen({ title: 'Linha do tempo', mark: 'time', note: `${turn ? `Rodada ${turn.round}, ` : ''}${duration(Date.now() - began())}`,
-    body: (undone > 1 ? `<button class="sweep" data-act="sweep">${icon('trash')}Apagar os ${undone} desfeitos</button>` : '') +
-      (items || '<p>Nada por aqui. Cada mudança na mesa aparece nesta tela.</p>'),
-    foot: gone ? toast(gone > 1 ? gone + ' eventos apagados' : 'Evento apagado') : '' }, b => {
-    const d = b.dataset;
-    if (d.act === 'restore') { state.events = erased; save(); update(); return timeline(); }
-    if (d.act === 'sweep') return erase(e => !e.undone);
-    if (d.erase) return erase((e, k) => k !== +d.erase);
-    const e = state.events[+d.k];
-    e.undone = !e.undone; e.sealed = true; // não volta a se fundir com toques novos
-    save(); update(); timeline();
-  });
-}
-
 /* ---------- Pauta: a partida entre os painéis ----------
    Uma corda por jogador, do lado em que ele está sentado. Cada nota é uma mudança de vida; os momentos
    grandes viram ícones, e a corda de quem é eliminado termina na caveira. Ao toque, a lupa abre as
-   jogadas vizinhas e a mesa volta àquele momento. O resto fica na linha do tempo completa. */
+   jogadas vizinhas e a mesa volta àquele momento. */
 let path = null, scrub = null, cordSize = 0;
 const ON_CORD = ['life', 'cmd', 'group', 'out'];
 const laneGap = () => state.count > 4 ? 8 : 10;
@@ -1684,5 +1737,8 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 tune();
 build();
+// Quem tinha Parceiro ligado nos Ajustes segue com o 2º comandante na partida em andamento
+cfg.players.forEach((p, i) => { if (p.partner && i < state.count && !pinned(i).includes('duo')) pin(i, 'duo', true); delete p.partner; });
+saveCfg();
 keepAwake();
 Grupo.fresh();

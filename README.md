@@ -5,14 +5,20 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 ## Como usar
 
 - **Vida:** toque no lado + ou − do seu painel. Segure para mudar de 5 em 5 ou de 10 em 10.
+- **Quem começa:** antes da primeira jogada, toque no 1º ao lado do nome. O sorteio fica em Dados.
+- **Corrigir jogadas antigas:** deslize pela Pauta para corrigir, remover ou voltar até uma jogada.
 - **Dano de comandante:** arraste do painel do atacante até o de quem levou.
+- **Dois comandantes:** ao atacar, toque em "+ 2º comandante". Vale até o fim da partida. A taxa dele também entra por "+ Extra".
 - **Dano na mesa inteira e dreno:** arraste do seu painel até a lira.
 - **Dano e taxa:** toque na faixa do painel. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
-- **Lira (botão central):** desfazer, linha do tempo, dados e moeda, quem começa, encerrar e ajustes. O histórico fica em Ajustes.
-- **Ajustes:** jogadores, formato da mesa, nomes, cores, parceiros, vida inicial, turnos e cronômetro, contadores e o lado para onde o menu abre.
+- **Lira (botão central):** desfazer, dados, ajustes e encerrar. O histórico fica em Ajustes.
+- **Ajustes:** jogadores, formato da mesa, nomes, cores, vida inicial, turnos e cronômetro, contadores e o lado para onde o menu abre.
 
 - **Jogadores recorrentes:** em Ajustes → Jogadores, toque em quem já jogou para sentar a pessoa. O retrospecto de cada um fica no Histórico.
+- **Novo jogador:** em Ajustes → Jogadores ou no Grupo, cadastre amigos antes mesmo da primeira partida.
+- **Meu perfil:** em Ajustes, diga quem você é, com nome e cor. Ao entrar num grupo, o app pergunta isso.
+- **Jogadores repetidos:** o criador do grupo une os cadastros em Ajustes → Grupo.
 - **Grupo:** em Ajustes → Grupo, crie um grupo e use o código nos outros aparelhos. Jogadores, partidas e estatísticas ficam iguais em todos; a partida em andamento fica só no aparelho em que está sendo jogada.
 
 Sem grupo, tudo fica salvo só no aparelho. Com grupo, os dados vão para o Firestore (projeto `bardo-e937b`) e quem tem o código pode ver e alterar.
