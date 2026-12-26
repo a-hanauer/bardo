@@ -71,7 +71,7 @@ const table = $('#table'), layer = $('#layer'), menuBtn = $('#menuBtn'), arrow =
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
 const DEFAULTS = {
-  life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, turnMode: 'off', turnMin: 5, bracket: 0,
+  life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
   players: [0, 1, 2, 3, 4, 5].map(i => ({ name: '', color: PALETTE[i], partner: false }))
 };
@@ -202,7 +202,12 @@ function layout() {
     const gap = Math.hypot(hx - cx, hy - y), pad = gap < 130 ? 34 : 10;
     $('.head', el).style.maxWidth = (pad === 34 ? w - 20 : Math.min(w - 20, 2 * (gap - 46))) + 'px';
     Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
-    el.style.setProperty('--life', Math.max(44, Math.min(pad === 34 && turned ? (h - pad - 78) / 0.72 : (h - pad - 78) * 1.3, w * 0.4, 180)) + 'px');
+// O número cabe entre o − e o +, já contando a batida de quem está perto da morte (cresce 10%)
+    const edge = w < 250 ? 12 : w * 0.09, sign = w < 170 ? 28 : 40;
+    const byWidth = (w - 2 * (edge + sign * 0.62 + 6)) / 1.42, byHeight = pad === 34 && turned ? (h - pad - 78) / 0.72 : (h - pad - 78) * 1.3;
+    el.style.setProperty('--life', Math.max(30, Math.min(byWidth, byHeight, 180)) + 'px');
+    el.style.setProperty('--edge', edge + 'px');
+    el.style.setProperty('--sign', sign + 'px');
     el.classList.toggle('narrow', w < 250);
   });
 }
@@ -222,7 +227,7 @@ function pulse(el, p) {
     if (level) { el.dataset.danger = level; el.style.setProperty('--phase', phase); el.style.setProperty('--beat', BEAT[level] + 'ms'); }
     else delete el.dataset.danger;
   }
-  el.classList.toggle('low', !!low);
+  el.classList.toggle('dying', !!low);
   $('.strip', el).style.setProperty('--phase', phase); // a faixa é redesenhada: reentra no mesmo compasso
 }
 
@@ -472,7 +477,7 @@ function sheet(i) {
 const topBar = title => `<div class="top"><h2>${title}</h2><button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>`;
 
 function damageSheet(from, to) {
-  const box = sheet(to), two = cfg.players[from].partner;
+  const box = sheet(from), two = cfg.players[from].partner; // virada para quem atacou
   // Sugere o último dano causado por esse comandante
   const past = k => state.events.filter(e => e.type === 'cmd' && e.from === from && !e.undone && e.n > 0 && (k === undefined || (e.k || 0) === k)).pop();
   const suggest = k => { const e = past(k); return e ? e.n : 1; };
@@ -485,7 +490,7 @@ function damageSheet(from, to) {
     box.innerHTML = `${topBar(`${glyph('sword')}${name(from)} atacou ${name(to)}`)}<div class="body">
       ${two ? `<div class="tabs">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">Comandante ${'AB'[j]}</button>`).join('')}</div>` : ''}
       <div class="dial" style="--c:${color(from)}">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
-      <button class="pillBtn go" data-act="ok">Confirmar: vida ${after(life)} → ${after(life - n)}</button></div>`;
+      <button class="pillBtn go" data-act="ok">${name(to)}: vida ${after(life)} → ${after(life - n)}</button></div>`;
   };
   paint();
   box.onclick = e => {
@@ -622,15 +627,24 @@ const ICONS = {
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-function screen({ title, note, body, foot = '', mark, back, exit = toTable }, onClick) {
+// O menu pode ficar virado para o lugar de um jogador; -1 = vertical do celular
+const menuRot = () => cfg.menuTo >= 0 && cfg.menuTo < state.count ? +panels[cfg.menuTo].dataset.rot : 0;
+
+function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright }, onClick) {
   const old = $('.page', layer), key = title;
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
   open(`<div class="page" role="dialog" aria-label="${title}">
     <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
       <button class="nav exit" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></header>
-    <div class="list">${body}</div>${foot}</div>`);
-  const el = $('.page', layer);
+    <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`);
+  const el = $('.page', layer), rot = upright ? 0 : menuRot();
+  if (rot) {
+    const a = area(), side = Math.abs(rot) === 90;
+    el.classList.add('turned'); if (side) el.classList.add('side');
+    el.style.setProperty('--back', -rot + 'deg'); // as miniaturas seguem a posição real do celular
+    Object.assign(el.style, { inset: 'auto', left: a.cx + 'px', top: a.cy + 'px', width: (side ? a.h : a.w) + 'px', height: (side ? a.w : a.h) + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
+  }
   el.dataset.key = key;
   $('.list', el).scrollTop = scroll;
   el.onclick = e => {
@@ -648,12 +662,13 @@ const RING = [ // em sentido horário, a partir do topo
 ];
 function ring(animate = true) {
   const r = menuBtn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const last = lastEvent(), above = cy > 288;
+  const last = lastEvent(), rot = menuRot(), t = rot * Math.PI / 180;
   open(`<div class="ring${animate ? ' enter' : ''}" role="dialog" aria-label="Menu">
-    <div class="lastMove" style="top:${cy + (above ? -222 : 224)}px"><span>${last ? describe(last).title : 'Nada para desfazer'}</span></div>
     ${RING.map(([k, label], i) => {
-      const a = (i * 60 - 90) * Math.PI / 180, dx = Math.round(Math.cos(a) * 139), dy = Math.round(Math.sin(a) * 134);
-      return `<button data-act="${k}" class="${k === 'undo' ? 'hot' : ''}" style="left:${cx + dx}px;top:${cy + dy}px;--dx:${-dx}px;--dy:${-dy}px" ${k === 'undo' && !last ? 'disabled' : ''}><i>${icon(k)}</i>${label}</button>`;
+      const a = (i * 60 - 90) * Math.PI / 180, bx = Math.cos(a) * 139, by = Math.sin(a) * 134;
+      const x = cx + bx * Math.cos(t) - by * Math.sin(t), y = cy + bx * Math.sin(t) + by * Math.cos(t);
+      const note = k === 'undo' ? `<small>${last ? describe(last).title : 'Nada para desfazer'}</small>` : '';
+      return `<button data-act="${k}" class="${k === 'undo' ? 'hot' : ''}" style="left:${x}px;top:${y}px;rotate:${rot}deg;--dx:${-bx}px;--dy:${-by}px" ${k === 'undo' && !last ? 'disabled' : ''}><i>${icon(k)}</i>${label}${note}</button>`;
     }).join('')}
     <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${cx}px;top:${cy}px">${icon('x')}</button></div>`);
   $('.ring', layer).onclick = e => {
@@ -683,6 +698,7 @@ function help() {
     <div><b>Taxa e extras</b><p>Toque na faixa na borda do seu painel. Em + Extra você coloca veneno, energia, monarca, Anel, dia e noite e outros, um a um.</p></div>
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
+    <div><b>Senta de lado?</b><p>Em Ajustes, Menu virado para, escolha o seu lugar.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Na linha do tempo dá para desfazer ou apagar qualquer evento.</p></div></div>` }, () => {});
 }
 
@@ -763,19 +779,22 @@ function settings(where = 'lista') {
   const go = (to, label, value) => `<button class="line" data-to="${to}"><span>${label}</span><em>${value}</em>${icon('go')}</button>`;
   const toggle = (key, label, note) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}"><span>${label}<small>${note}</small></span><i class="switch"></i></button>`;
   const choose = (key, list) => `<div class="group" role="radiogroup">${list.map(([v, t, n]) =>
-    `<button class="line" role="radio" aria-checked="${cfg[key] === v}" data-set="${key}" data-v="${v}"><span>${t}${n ? `<small>${n}</small>` : ''}</span>${cfg[key] === v ? icon('check') : ''}</button>`).join('')}</div>`;
+    `<button class="line" role="radio" aria-checked="${cfg[key] === v || (key === 'menuTo' && faced[0] === v)}" data-set="${key}" data-v="${v}"><span>${t}${n ? `<small>${n}</small>` : ''}</span>${cfg[key] === v || (key === 'menuTo' && faced[0] === v) ? icon('check') : ''}</button>`).join('')}</div>`;
   const seg = (attr, list, on) => `<div class="seg" style="--n:${list.length}">${list.map(n => `<button ${attr} data-v="${n}" aria-pressed="${n === on}">${n}</button>`).join('')}</div>`;
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
   const games = (read(HIST_KEY) || []).length;
+  const facing = [[-1, 'Vertical do celular', ''], ...panels.map((_, i) => [i, name(i), ''])];
+  const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
+    menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
     lista: () => ['Ajustes', `<h2>Esta mesa</h2><div class="group">
       ${go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`)}
       ${go('nomes', 'Jogadores', dots)}${go('vida', 'Vida inicial', cfg.life)}</div>
       <h2>Como jogamos</h2><div class="group">${go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode))}
       ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}${toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante')}</div>
       <h2>Toque e aparência</h2><div class="group">${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
-      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}</div>
+      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('menu', 'Menu virado para', faced[0] < 0 ? 'Vertical' : faced[1])}</div>
       <h2>Mais</h2><div class="group">${go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio')}${go('ajuda', 'Como usar', '')}</div>`],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
       <h2>Formato</h2><div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
@@ -790,7 +809,7 @@ function settings(where = 'lista') {
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const el = screen({ title, body, mark: 'gear', back: root ? null : () => settings() }, b => {
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', back: root ? null : () => settings() }, b => {
     const d = b.dataset;
     if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }

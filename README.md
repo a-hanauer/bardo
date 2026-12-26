@@ -10,7 +10,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Dano e taxa:** toque na faixa do painel. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
 - **Lira (botão central):** desfazer, linha do tempo, dados e moeda, quem começa, encerrar e ajustes. O histórico fica em Ajustes.
-- **Ajustes:** jogadores, formato da mesa, nomes, cores, parceiros, vida inicial, turnos e cronômetro, contadores.
+- **Ajustes:** jogadores, formato da mesa, nomes, cores, parceiros, vida inicial, turnos e cronômetro, contadores e o lado para onde o menu abre.
 
 O histórico e a partida ficam salvos só no aparelho.
 
