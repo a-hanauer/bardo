@@ -1,5 +1,7 @@
 @font-face{font-family:Bricolage;font-weight:600;font-display:swap;src:url(fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Bricolage;font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin-800-normal.woff2) format("woff2")}
+/* Só os algarismos: Fraunces no corte mais robusto (opsz 18), que se lê de longe, centrada na linha */
+@font-face{font-family:Numeros;font-weight:800;font-display:swap;size-adjust:94%;ascent-override:89%;descent-override:20%;line-gap-override:0%;src:url(fonts/fraunces-numeros-900.woff2) format("woff2")}
 
 /* --sat/--sab: áreas da barra de status e do indicador inferior */
 :root{--u:1;--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--bg:#0E0C13;--ink:#14121A;--card:#1B1824;--muted:#B4AFC2}
@@ -37,18 +39,21 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .clock{font-variant-numeric:tabular-nums}
 .tag.late{background:#C4122F;color:#fff}
 .tag.idle{background:transparent;color:var(--ink);padding:3px 0}
-.mark{width:28px;height:24px;border-radius:12px;background:var(--ink);color:#FFC23D;display:flex;align-items:center;justify-content:center}
+.mark{width:28px;height:24px;border-radius:12px;background:var(--ink);color:#EFA91E;display:flex;align-items:center;justify-content:center}
 .mark .gl{width:16px;height:16px}
 .mark[data-mark=initiative]{color:#fff}
 .tag{background:var(--ink);color:#fff;border-radius:12px;padding:3px 10px;font-weight:800;font-size:12px;letter-spacing:.03em}
 .tag.first{background:#fff;color:var(--ink)}
+.pale .tag.pass,.pale .tag.first{background:var(--ink);color:#fff}
 .tag.delta{font-size:16px;padding:1px 10px;letter-spacing:0}
-.life{font-weight:800;font-variant-numeric:tabular-nums;font-size:var(--life);line-height:.72}
+.life,.tile output,.dial output,.starts b,.result b,.mini b{font-family:Numeros,Bricolage,serif}
+.result.coin b{font-family:inherit}
+.life{font-weight:800;font-size:var(--life);line-height:.72}
 .life.long{font-size:calc(var(--life)*.69)}
 .strip{flex:none;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:var(--gap);height:44px;font-weight:800;font-size:calc(var(--chip)*.46);padding:0 8px;min-width:150px}
 .chip{height:var(--chip);min-width:var(--chip);border-radius:calc(var(--chip)*.3);display:flex;align-items:center;justify-content:center;gap:3px;background:var(--from,transparent);box-shadow:inset 0 0 0 2px var(--ink)}
 .chip.on{background:var(--ink);color:var(--from,#fff)}
-.chip.warn{outline:3px solid #fff;outline-offset:1px}
+.chip.warn{outline:3px solid var(--ring,#fff);outline-offset:1px}
 .chip.pill{border-radius:99px;padding:0 calc(var(--chip)*.22)}
 .chip.two{padding:0 calc(var(--chip)*.18)}
 .strip.full .quiet{display:none}
@@ -66,8 +71,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .panel.out .half,.panel.out .strip{visibility:hidden}
 .panel.out .life{opacity:.35}
 .panel.out .tag:not(.delta){background:var(--c);color:var(--ink)}
-.panel.active{box-shadow:inset 0 0 0 5px #fff}
-.panel.target::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 7px #fff;pointer-events:none}
+.panel{--ring:#fff}
+.panel.pale{--ring:var(--ink)}
+.panel.active{box-shadow:inset 0 0 0 5px var(--ring)}
+.panel.pale.active{box-shadow:inset 0 0 0 5px var(--c),inset 0 0 0 10px var(--ink)}
+.panel.target::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 7px var(--ring);pointer-events:none}
 .panel.aside{opacity:.28}
 
 .panel.undid::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff;pointer-events:none;animation:undid .9s ease-out both}
@@ -76,7 +84,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #menuBtn{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:#fff;border:4px solid var(--bg);display:flex;align-items:center;justify-content:center;z-index:2;scale:var(--u)}
 #menuBtn svg{width:38px;height:38px;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round}
 #menuBtn[data-day="night"]{background:#2B2F77;color:#fff}
-#menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#FFC23D;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
+#menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#EFA91E;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
 #menuBtn[data-day="night"]::after{content:"☾\FE0E";background:#fff}
 body:has(.menu) #menuBtn{visibility:hidden}
 #menuBtn.aim{transform:scale(1.25);z-index:4}
@@ -260,7 +268,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .palette button[aria-pressed="true"]{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 7px var(--ink)}
 .switch{flex:none;width:52px;height:32px;border-radius:16px;background:#4A4558;position:relative}
 .switch::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#fff}
-[aria-checked="true"] .switch{background:#35D6B5}
+[aria-checked="true"] .switch{background:#2E9E8E}
 [aria-checked="true"] .switch::after{left:24px}
 
 /* Sorteio de quem começa */
@@ -268,7 +276,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .drawing .panel{filter:brightness(.2) saturate(.7)}
 .drawing .panel.lit{filter:none}
 .panel.winner .inner>:not(.starts){visibility:hidden}
-.panel.winner{box-shadow:inset 0 0 0 8px #fff}
+.panel.winner{box-shadow:inset 0 0 0 8px var(--ring)}
 .starts{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:22px;text-align:center}
 .starts b{font-weight:800;font-size:min(64px,calc(var(--life)*.62 + 4px));line-height:1}
 .starts small{font-size:14px}
@@ -299,7 +307,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .line em{font-style:normal;font-size:15px;color:var(--muted);display:flex;gap:5px}
 .line em u{width:14px;height:14px;border-radius:7px}
 .line .ic{width:18px;height:18px;color:var(--muted)}
-.line[role=radio] .ic{width:24px;height:24px;color:#35D6B5}
+.line[role=radio] .ic{width:24px;height:24px;color:#2E9E8E}
 .tools{flex:none;display:flex;margin-right:-6px}
 .event{padding-right:8px}
 .event .flip{color:var(--muted)}

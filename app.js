@@ -1,7 +1,9 @@
 'use strict';
 
-const PALETTE = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF9ED2', '#B8E04A', '#FF9345', '#F1EDF9', '#A9B4C8'];
-const COLOR_NAMES = ['Amarelo', 'Lilás', 'Verde-água', 'Coral', 'Azul', 'Rosa', 'Limão', 'Laranja', 'Branco', 'Cinza'];
+// Iluminura: pigmentos de manuscrito. As seis primeiras se distinguem também por quem é daltônico
+const PALETTE = ['#EFA91E', '#5990FE', '#2E9E8E', '#E2603C', '#EDEFD6', '#D2A2D2', '#BBDD64', '#A2A774', '#FFAA9A', '#8D94C0'];
+const COLOR_NAMES = ['Ocre', 'Azul', 'Verdete', 'Vermelhão', 'Pergaminho', 'Malva', 'Limão', 'Oliva', 'Salmão', 'Ardósia'];
+const OLD_PALETTE = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF9ED2', '#B8E04A', '#FF9345', '#F1EDF9', '#A9B4C8'];
 const KEY = 'bardo.v1', HIST_KEY = 'bardo.history', CFG_KEY = 'bardo.cfg', MERGE_MS = 2500;
 /* Desenhos cheios, em grade de 24 x 24: usados na mesa e na área do jogador */
 const GLYPHS = {
@@ -79,6 +81,8 @@ function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch
 const stored = read(CFG_KEY) || {};
 const cfg = { ...DEFAULTS, ...stored, layout: { ...DEFAULTS.layout, ...stored.layout } };
 if (!Array.isArray(cfg.players) || cfg.players.length !== 6) cfg.players = DEFAULTS.players;
+// Quem já tinha cores salvas passa para as equivalentes da paleta nova
+cfg.players.forEach(p => { const k = OLD_PALETTE.indexOf(p.color); if (k >= 0) p.color = PALETTE[k]; });
 function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* segue sem salvar */ } }
 
 function fresh(count) { return { count, start: cfg.life, starter: null, startedAt: Date.now(), events: [] }; }
@@ -135,6 +139,7 @@ const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const rawName = i => cfg.players[i].name.trim() || 'Jogador ' + (i + 1);
 const name = i => esc(rawName(i));
 const color = i => cfg.players[i].color;
+const pale = c => c === '#EDEFD6'; // sobre o pergaminho, os destaques brancos viram tinta
 const currentLayout = () => LAYOUTS[state.count][cfg.layout[state.count]] || LAYOUTS[state.count][0];
 
 // Toques seguidos no mesmo contador viram um acontecimento só,
@@ -194,6 +199,7 @@ function build() {
     const el = document.createElement('section');
     const rows = Math.max(...lay.seats.map(x => x[0] + x[2])), low = seat[0] + seat[2] === rows;
     el.className = 'panel' + (!turnedBy && low && seat[1] === 1 ? ' bl' : '') + (!turnedBy && low && seat[1] + seat[3] === 3 ? ' br' : '');
+    el.classList.toggle('pale', pale(color(i)));
     el.dataset.i = i; el.dataset.rot = seat[4];
     el.style.cssText = seatStyle(seat) + `;--c:${color(i)}`;
     el.innerHTML = `<div class="inner">
