@@ -435,8 +435,8 @@ function showDelta(i, n) {
 }
 function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); }
 
-/* O golpe: um traço na cor de quem ataca, que engrossa até a ponta. Sobre um alvo válido a ponta
-   salta para o centro dele, e só quem participa continua aceso */
+/* O golpe: pontos que correm até a espada. Sobre um alvo válido a espada salta para o centro dele,
+   e só quem participa continua aceso */
 const strike = {
   start(i, x, y) {
     Object.assign(this, { i, x0: x, y0: y, x, y, tx: x, ty: y, target: null, size: 15, on: true });
@@ -466,15 +466,18 @@ const strike = {
     const ease = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .38, u = unit, lock = this.target && this.target !== menuBtn;
     this.x += (this.tx - this.x) * ease; this.y += (this.ty - this.y) * ease;
     this.size += ((this.target === menuBtn ? 0 : lock ? 34 : 17) - this.size) * ease;
-    const { x0, y0, x, y } = this, dx = x - x0, dy = y - y0, len = Math.hypot(dx, dy) || 1, bow = Math.min(46 * u, len * .16);
-    const qx = (x0 + x) / 2 - dy / len * bow, qy = (y0 + y) / 2 + dx / len * bow, left = [], right = [], N = 22;
-    for (let n = 0; n <= N; n++) {
-      const t = n / N, m = 1 - t, px = m * m * x0 + 2 * m * t * qx + t * t * x, py = m * m * y0 + 2 * m * t * qy + t * t * y;
-      const vx = 2 * m * (qx - x0) + 2 * t * (x - qx), vy = 2 * m * (qy - y0) + 2 * t * (y - qy), v = Math.hypot(vx, vy) || 1, w = (2 + 7 * t) * u;
-      left.push(`${(px - vy / v * w).toFixed(1)} ${(py + vx / v * w).toFixed(1)}`); right.unshift(`${(px + vy / v * w).toFixed(1)} ${(py - vx / v * w).toFixed(1)}`);
+    // A linha para antes da espada, com uma folga, e os pontos nunca aparecem cortados
+    const { x0, y0, x, y } = this, dx = x - x0, dy = y - y0, len = Math.hypot(dx, dy) || 1, gap = 18 * u;
+    const room = len - (this.target === menuBtn ? 46 * u : this.size * u + 9 * u), n = Math.floor(room / gap), run = (performance.now() / 700 * gap) % gap;
+    let dots = '';
+    for (let k = 0; k <= n; k++) {
+      const d = k * gap + (ease === 1 ? 0 : run); if (d > room) break;
+      const near = Math.min(1, d / (gap * .8), (room - d) / (gap * .8)); // nasce e some crescendo
+      dots += `M${(x0 + dx / len * d).toFixed(1)} ${(y0 + dy / len * d).toFixed(1)}h0`;
+      if (near < .35) dots = dots.slice(0, dots.lastIndexOf('M'));
     }
-    $('path', arrow).setAttribute('d', `M${left.join('L')}L${right.join('L')}Z`);
-    $('.tail', arrow).setAttribute('transform', `translate(${x0} ${y0}) scale(${u})`);
+    arrow.querySelectorAll('.dots').forEach(p => p.setAttribute('d', dots || 'M0 0'));
+    arrow.classList.toggle('short', !dots);
     $('.head', arrow).setAttribute('transform', `translate(${x} ${y}) scale(${Math.max(.01, this.size / 34 * u)})`);
     requestAnimationFrame(() => this.frame());
   },
