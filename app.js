@@ -19,6 +19,7 @@ const GLYPHS = {
   speed: 'M12 4A10.500 10.500 0 001.500 14.500c0 1.800.4 3.300 1.200 4.800h3.500a7.300 7.300 0 1111.600 0h3.500c.8-1.500 1.200-3 1.200-4.800A10.500 10.500 0 0012 4zM17.500 9l-6.800 5.200a2.200 2.200 0 102.900 3.100z',
   room: 'M6.500 1.500h11A1.500 1.500 0 0119 3v19.500H5V3a1.500 1.500 0 011.500-1.500zM15.300 11a1.500 1.500 0 100 3 1.500 1.500 0 000-3z',
   dungeon: 'M3.500 22.500V2H7v3.500h3.200V2h3.600v3.500H17V2h3.500v20.500H15V17a3 3 0 00-6 0v5.500z',
+  heart: 'M12 21.500C6.500 17 1.500 13 1.500 8.200A5.700 5.700 0 0112 5a5.700 5.700 0 0110.500 3.200C22.500 13 17.500 17 12 21.500z',
   blessing: 'M5 17a7 7 0 0114 0zM1.500 19h21v3h-21zM10.700 1.500h2.600v6h-2.600zM3 7.300l1.900-1.800 3.700 4-1.900 1.700zM21 7.300l-1.900-1.800-3.700 4 1.900 1.700z',
   monarch: 'M1.500 5.500l5.600 4.700L12 2.500l4.900 7.700 5.600-4.700L20 19.500H4z',
   initiative: 'M12.300.500C12.800 4.500 17.500 6 17.500 11a5.500 5.500 0 01-11 0C6.500 8.200 8.600 7.400 9.200 4.600c1.200.9 1.700 1.700 1.900 2.900 1.200-1.700 1.700-4 1.200-7zM9 18h6l-1.200 5.500h-3.600z',
@@ -95,7 +96,7 @@ function load() {
 let state = load();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } }
 
-// Enquanto a Corda é tocada, a mesa mostra a partida como estava neste acontecimento
+// Enquanto a Pauta é tocada, a mesa mostra a partida como estava neste acontecimento
 let viewAt = null;
 
 /* Percorre os acontecimentos válidos e devolve a situação da mesa */
@@ -224,8 +225,8 @@ function area() {
 function layout() {
   readUnit();
   const lay = currentLayout(), k = unit;
-  // A Corda pede mais espaço entre as colunas (ou entre os dois jogadores, frente a frente)
-  const faceOff = lay.seats.every(s => s[3] === 2), wideCols = !!turnedBy === faceOff, seam = (cfg.cord ? 20 : 8) * k;
+  // A Pauta ocupa o vão entre as colunas (ou entre os dois jogadores, frente a frente)
+  const faceOff = lay.seats.every(s => s[3] === 2), wideCols = !!turnedBy === faceOff, seam = (cfg.cord ? staffWidth() + 12 : 8) * k;
   table.style.columnGap = (wideCols ? seam : 8 * k) + 'px';
   table.style.rowGap = (wideCols ? 8 * k : seam) + 'px';
   const mid = area();
@@ -244,12 +245,14 @@ function layout() {
     const r = el.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
     const hx = rot === 90 ? r.right : rot === -90 ? r.left : mx;
     const hy = Math.abs(rot) === 180 ? r.bottom : rot === 0 ? r.top : my;
-    const gap = Math.hypot(hx - cx, hy - cy) / k, pad = gap < 130 ? 34 : 10;
+    const gap = Math.hypot(hx - cx, hy - cy) / k, tight = h < 176, pad = gap < 130 ? 34 : tight ? 6 : 10;
+    const rest = tight ? 78 : 94; // nome, faixa e respiros; em painel baixo tudo aperta para o número não encolher
+    el.classList.toggle('tight', tight);
     $('.head', el).style.maxWidth = (pad === 34 ? w - 20 : Math.min(w - 20, 2 * (gap - 46))) + 'px';
     Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${k})` });
     // O número cabe entre o − e o +, já contando a batida de quem está perto da morte (cresce 10%)
     const edge = w < 250 ? 12 : w * 0.09, sign = w < 170 ? 28 : 40;
-    const byWidth = (w - 2 * (edge + sign * 0.62 + 6)) / 1.42, byHeight = Math.min((h - pad - 94) / 0.72, pad === 34 && h < 220 ? 999 : (h - pad - 78) * 1.3);
+    const byWidth = (w - 2 * (edge + sign * 0.62 + 6)) / 1.42, byHeight = Math.min((h - pad - rest) / 0.72, pad === 34 && h < 220 || tight ? 999 : (h - pad - 78) * 1.3);
     el.style.setProperty('--life', Math.max(30, Math.min(byWidth, byHeight, 180)) + 'px');
     el.style.setProperty('--edge', edge + 'px');
     el.style.setProperty('--sign', sign + 'px');
@@ -822,7 +825,7 @@ function help() {
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
     <div><b>Senta de lado?</b><p>Em Ajustes, Menu virado para, escolha o seu lugar.</p></div>
-    <div><b>Corda</b><p>A linha entre os painéis é a partida: cada traço é uma mudança de vida, na cor de quem mudou. Os mais largos são golpes grandes e o ponto branco é uma eliminação. Deslize o dedo por ela para rever, corrigir, remover ou voltar.</p></div>
+    <div><b>Pauta</b><p>Cada jogador tem uma corda e cada nota é uma mudança de vida. Os momentos grandes viram ícones: espada é dano de comandante, explosão é uma perda grande, coração é um ganho grande e caveira é eliminação. Deslize o dedo pela Pauta para rever, corrigir, remover ou voltar.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Na linha do tempo dá para desfazer ou apagar qualquer evento.</p></div></div>` }, () => {});
 }
 
@@ -917,7 +920,7 @@ function settings(where = 'lista') {
       ${go('nomes', 'Jogadores', dots)}${go('vida', 'Vida inicial', cfg.life)}</div>
       <h2>Como jogamos</h2><div class="group">${go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode))}
       ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}${toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante')}</div>
-      <h2>Toque e aparência</h2><div class="group">${toggle('cord', 'Corda na mesa', 'A linha do tempo entre os painéis')}
+      <h2>Toque e aparência</h2><div class="group">${toggle('cord', 'Pauta na mesa', 'A partida entre os painéis, uma corda por jogador')}
       ${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
       ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('menu', 'Menu virado para', faced[1])}</div>
       <h2>Mais</h2><div class="group">${go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio')}${go('ajuda', 'Como usar', '')}</div>`],
@@ -1090,11 +1093,15 @@ function timeline(erased = null) {
   });
 }
 
-/* ---------- Corda: a partida entre os painéis ----------
-   Em repouso mostra só o ritmo. Ao toque, a lupa abre as jogadas vizinhas e a mesa volta àquele momento.
-   Entram as mudanças de vida e as eliminações; o resto fica na linha do tempo completa. */
+/* ---------- Pauta: a partida entre os painéis ----------
+   Uma corda por jogador, do lado em que ele está sentado. Cada nota é uma mudança de vida; os momentos
+   grandes viram ícones, e a corda de quem é eliminado termina na caveira. Ao toque, a lupa abre as
+   jogadas vizinhas e a mesa volta àquele momento. O resto fica na linha do tempo completa. */
 let path = null, scrub = null, cordSize = 0;
 const ON_CORD = ['life', 'cmd', 'group', 'out'];
+const laneGap = () => state.count > 4 ? 8 : 10;
+const staffWidth = () => (state.count - 1) * laneGap() + 20;
+const reach = () => Math.max(44, staffWidth() + 8) / 2; // metade da área de toque
 
 function stretchCord(a, cx, cy, faceOff) {
   cord.hidden = !cfg.cord;
@@ -1104,15 +1111,17 @@ function stretchCord(a, cx, cy, faceOff) {
   const pairs = faceOff ? rs : rs.filter(r => axis === 'y' ? r.width < a.w * .75 : r.height < a.h * .75);
   const from = Math.min(...pairs.map(r => axis === 'y' ? r.top : r.left)), to = Math.max(...pairs.map(r => axis === 'y' ? r.bottom : r.right));
   const lyre = axis === 'y' ? cy : cx;
+  const mid = r => axis === 'y' ? [r.left + r.width / 2, r.top] : [r.top + r.height / 2, r.left];
+  const order = rs.map((r, i) => [i, ...mid(r)]).sort((p, q) => Math.abs(p[1] - q[1]) > 4 ? p[1] - q[1] : p[2] - q[2]).map(p => p[0]);
   const parts = [[from + 14 * u, Math.min(to - 14 * u, lyre - 44 * u)], [Math.max(from + 14 * u, lyre + 44 * u), to - 14 * u]].filter(p => p[1] - p[0] > 12 * u);
   // Com a tela deitada, o começo continua na mesma ponta física do aparelho
-  path = { axis, from, to, cross: axis === 'y' ? cx : cy, parts, len: parts.reduce((n, p) => n + p[1] - p[0], 0), back: faceOff ? turnedBy < 0 : turnedBy > 0 };
+  path = { lyre, order, axis, from, to, cross: axis === 'y' ? cx : cy, parts, len: parts.reduce((n, p) => n + p[1] - p[0], 0), back: faceOff ? turnedBy < 0 : turnedBy > 0 };
   Object.assign(cord.style, axis === 'y'
-    ? { left: cx - 20 * u + 'px', top: from + 'px', width: 40 * u + 'px', height: to - from + 'px' }
-    : { left: from + 'px', top: cy - 20 * u + 'px', width: to - from + 'px', height: 40 * u + 'px' });
+    ? { left: cx - reach() * u + 'px', top: from + 'px', width: 2 * reach() * u + 'px', height: to - from + 'px' }
+    : { left: from + 'px', top: cy - reach() * u + 'px', width: to - from + 'px', height: 2 * reach() * u + 'px' });
   drawCord();
 }
-// Distância percorrida na Corda -> posição na tela, pulando a lira
+// Distância percorrida na Pauta -> posição na tela, pulando a lira
 function along(d) {
   let rest = path.back ? path.len - d : d;
   for (const [a, b] of path.parts) { if (rest <= b - a) return a + rest; rest -= b - a; }
@@ -1127,7 +1136,11 @@ function cordEvents() {
 }
 const loss = e => e.type === 'cmd' || e.type === 'group' ? e.n : e.type === 'life' ? -e.n : 0;
 const isOut = e => e.type === 'out' && e.v;
-const isBig = e => loss(e) >= (e.type === 'cmd' ? 6 : 7);
+// O que a jogada fez com a vida de cada um
+const effects = e => e.type === 'life' ? [[e.p, e.n]] : e.type === 'cmd' ? [[e.p, -e.n]]
+  : e.type === 'group' ? [...e.targets.map(t => [t, -e.n]), ...(e.gain ? [[e.p, e.gain]] : [])] : [[e.p, 0]];
+const keyIcon = (e, n) => isOut(e) ? 'skull' : e.type === 'cmd' && n <= -6 ? 'sword' : n <= -7 ? 'burst' : n >= 6 ? 'heart' : '';
+const weight = e => isOut(e) ? 999 : Math.max(...effects(e).map(x => Math.abs(x[1])));
 const hue = e => e.type === 'group' ? '#CFC9DE' : color(e.p);
 
 /* As últimas jogadas ficam uma a uma; quando falta espaço, as antigas se juntam em grupos,
@@ -1138,31 +1151,59 @@ function cordMarks() {
   const old = list.length - solo, size = Math.max(1, Math.ceil(old / (cap - solo || 1))), bins = [];
   for (let k = 0; k < old; k += size) bins.push([k, Math.min(old, k + size) - 1]);
   for (let k = old; k < list.length; k++) bins.push([k, k]);
-  const step = Math.min(14 * u, path.len / Math.max(1, bins.length));
-  return { list, step, marks: bins.map(([a, b], g) => {
+  const marks = bins.map(([a, b]) => {
     let top = a;
-    for (let j = a + 1; j <= b; j++) {
-      const x = ev[list[j]], y = ev[list[top]];
-      if (!isOut(y) && (isOut(x) || Math.abs(x.n) > Math.abs(y.n))) top = j;
-    }
-    return { a, b, top, at: along((g + .5) * step) };
-  }) };
+    for (let j = a + 1; j <= b; j++) if (weight(ev[list[j]]) > weight(ev[list[top]])) top = j;
+    const e = ev[list[top]];
+    return { a, b, top, key: !e.undone && effects(e).some(x => keyIcon(e, x[1])) };
+  });
+  // Ícones demais viram ruído: ficam os maiores
+  const most = Math.max(3, Math.min(12, Math.round(path.len / (60 * u))));
+  marks.filter(m => m.key).sort((x, z) => weight(ev[list[z.top]]) - weight(ev[list[x.top]])).slice(most).forEach(m => { m.key = false; });
+  const keys = marks.filter(m => m.key).length, slot = 24 * u, step = Math.min(12 * u, (path.len - keys * slot) / Math.max(1, marks.length - keys));
+  let d = 0;
+  marks.forEach(m => { const s = m.key ? slot : step; m.at = along(d + s / 2); m.size = s; d += s; });
+  return { list, marks };
 }
 function drawCord() {
   if (!path) return;
-  const { list, step, marks } = cordMarks(), u = unit, y = path.axis === 'y';
-  cord.innerHTML = marks.map((m, g) => {
-    const e = state.events[list[m.top]], out = isOut(e) && !e.undone;
-    const thick = (e.undone ? 3 : out ? 12 : isBig(e) ? 11 : loss(e) > 0 ? 5 : 3) * u, long = e.undone ? 3 * u : out ? 12 * u : Math.max(3 * u, step - 3 * u);
-    const p = m.at - path.from - long / 2, c = 20 * u - thick / 2;
-    return `<i style="${y ? `top:${p}px;left:${c}px;height:${long}px;width:${thick}px` : `left:${p}px;top:${c}px;width:${long}px;height:${thick}px`};background:${e.undone ? '#5A5370' : out ? '#fff' : hue(e)}"${g === marks.length - 1 && list.length > cordSize && viewAt === null ? ' class="new"' : ''}></i>`;
+  const { list, marks } = cordMarks(), u = unit, y = path.axis === 'y', ev = state.events, W = staffWidth(), R = reach();
+  const lane = p => (R - W / 2 + 10 + path.order.indexOf(p) * laneGap()) * u, long = path.to - path.from;
+  const put = (at, c, l, t) => y ? `top:${at - l / 2}px;left:${c - t / 2}px;height:${l}px;width:${t}px` : `left:${at - l / 2}px;top:${c - t / 2}px;width:${l}px;height:${t}px`;
+  const grew = list.length > cordSize && viewAt === null, last = marks[marks.length - 1], hit = grew && last ? effects(ev[list[last.b]]).map(x => x[0]) : [];
+  const out = situation().players.map(p => p.out);
+  let notes = '';
+  const ends = {};
+  marks.forEach(m => {
+    const at = m.at - path.from, seen = {}, isNew = grew && m === last ? ' new' : '';
+    for (let j = m.a; j <= m.b; j++) {
+      const e = ev[list[j]];
+      if (isOut(e) && !e.undone) ends[e.p] = m.at;
+      effects(e).forEach(([p, n]) => { if (!seen[p] || Math.abs(n) > Math.abs(seen[p][1]) || isOut(e)) seen[p] = [e, n, j]; });
+    }
+    for (const p in seen) {
+      const [e, n, j] = seen[p], k = m.key && j === m.top ? keyIcon(e, n) : '', c = lane(+p);
+      if (e.type === 'out' && !k) continue;
+      if (k) notes += `<i class="key${isNew}" style="${put(at, c, 21 * u, 21 * u)};background:${k === 'skull' ? '#fff' : color(+p)}">${glyph(k)}</i>`;
+      else {
+        const t = (e.undone ? 3 : Math.abs(n) >= 4 ? 8 : 6) * u;
+        notes += `<i class="${isNew}" style="${put(at, c, e.undone ? t : Math.min(t, Math.max(4 * u, m.size)), t)};background:${e.undone ? '#6F6884' : color(+p)}${n > 0 ? ';opacity:.7' : ''}"></i>`;
+      }
+    }
+  });
+  const strings = path.order.map(p => {
+    const end = out[p] && ends[p] !== undefined ? ends[p] - path.from : null, a = 10 * u, z = long - 10 * u;
+    const from = end !== null && path.back ? end : a, to = end !== null && !path.back ? end : z;
+    return `<u class="${hit.includes(p) ? 'hum' : ''}" style="${put((from + to) / 2, lane(p), Math.max(0, to - from), 2 * u)};background:${color(p)}"></u>`;
   }).join('');
+  cord.className = y ? '' : 'flat';
+  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${strings}${notes}`;
   cordSize = list.length;
   cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? 'jogadas' : 'jogada'}` : 'Nenhuma jogada');
 }
 
 /* scrub: { pos: índice em cordEvents, drag, hold: ponto do toque na lupa, removed: lista antes de remover } */
-function lensRange(n) { const size = Math.min(7, n); return { size, start: Math.max(0, Math.min(n - size, scrub.pos - 3)) }; }
+function lensRange(n) { const size = Math.min(scrub.size || 7, n); return { size, start: Math.max(0, Math.min(n - size, scrub.pos - 3)) }; }
 function showReplay() {
   if (!$('.replay', layer)) {
     open('<div class="replay"><div class="lens"></div><div class="card" role="dialog" aria-label="Jogada"></div></div>');
@@ -1186,8 +1227,17 @@ function showReplay() {
   const hit = e.type === 'group' ? [...e.targets, ...(e.gain ? [e.p] : [])] : e.type === 'cmd' ? [e.p, e.from] : [e.p];
   panels.forEach((p, i) => p.classList.toggle('dimmed', !hit.includes(i)));
   // Lupa
-  const { size, start } = lensRange(list.length), y = path.axis === 'y', flip = path.back;
+  const y = path.axis === 'y', flip = path.back, A0 = y ? a.top : a.left, L = y ? a.h : a.w, faceOff = !!turnedBy === y && state.count === 2, quarter = Math.abs(rot) === 90;
+  const bw = 350 * u, bh = 220 * u, C = y !== quarter ? bh : bw, mark = marks.find(m => scrub.pos <= m.b).at, second = mark > A0 + L / 2;
+  // Espaço da lupa: fora do cartão e, se couberem ao menos 5 jogadas, sem cobrir a lira
+  let lo = A0, hi = A0 + L;
+  if (!faceOff) { if (second) lo += C + 16 * u; else hi -= C + 16 * u; }
+  const lo2 = mark > path.lyre ? Math.max(lo, path.lyre + 38 * u) : lo, hi2 = mark > path.lyre ? hi : Math.min(hi, path.lyre - 38 * u), fits = Math.floor(((hi2 - lo2) / u - 10) / 34);
+  if (fits >= Math.min(5, list.length)) { lo = lo2; hi = hi2; }
+  scrub.size = Math.min(7, Math.max(3, Math.floor(((hi - lo) / u - 10) / 34)));
+  const { size, start } = lensRange(list.length);
   glass.hidden = false;
+  glass.style.setProperty('--w', Math.max(44, staffWidth() + 2) + 'px');
   glass.className = 'lens' + (y ? '' : ' flat') + (flip ? ' flip' : '');
   glass.innerHTML = list.slice(start, start + size).map((n, j) => {
     const x = ev[n], v = x.type === 'out' ? (x.v ? glyph('skull') : '↩') : (loss(x) > 0 ? '−' : '+') + Math.abs(x.n);
@@ -1206,18 +1256,15 @@ function showReplay() {
     <div class="acts"><button data-act="remove">Remover</button>
       ${e.undone ? '<button class="main" data-act="redo">Refazer até aqui</button>' : `<button class="main" data-act="rewind" ${later ? '' : 'disabled'}>Voltar até aqui</button>`}</div>`;
   // Lugar: a lupa acompanha o dedo e o cartão fica na outra metade da mesa
-  const A0 = y ? a.top : a.left, L = y ? a.h : a.w, faceOff = !!turnedBy === y && state.count === 2, quarter = Math.abs(rot) === 90;
-  const bw = box.offsetWidth * u, bh = box.offsetHeight * u, C = y !== quarter ? bh : bw, len = (size * 34 + 10) * u;
-  const mark = marks.find(m => scrub.pos <= m.b).at, slot = flip ? size - 1 - (scrub.pos - start) : scrub.pos - start;
-  const second = mark > A0 + L / 2;
-  let l0 = mark - (22 + slot * 34) * u, lo = A0, hi = A0 + L - len;
-  if (!faceOff) { if (second) lo = Math.min(hi, A0 + C + 16 * u); else hi = Math.max(lo, A0 + L - C - 16 * u - len); }
+  const len = (size * 34 + 10) * u, slot = flip ? size - 1 - (scrub.pos - start) : scrub.pos - start;
+  let l0 = mark - (22 + slot * 34) * u;
+  hi -= len;
   l0 = Math.max(lo, Math.min(hi, l0));
   scrub.lens = { at: l0, len };
   Object.assign(glass.style, y ? { left: path.cross + 'px', top: l0 + len / 2 + 'px' } : { left: l0 + len / 2 + 'px', top: path.cross + 'px' });
   let bx = a.cx, by = a.cy, fitTo = 1;
   if (faceOff) {
-    const half = (y ? a.w : a.h) / 2, gap = 30 * u, size = y !== quarter ? bw : bh; // metade livre, depois da lupa
+    const half = (y ? a.w : a.h) / 2, gap = (Math.max(44, staffWidth() + 2) / 2 + 8) * u, size = y !== quarter ? bw : bh; // metade livre, depois da lupa
     fitTo = Math.min(1, (half - gap) / size);
     const r = panels[e.p].getBoundingClientRect();
     const off = (half + gap) / 2 * ((y ? r.left > a.cx - 1 : r.top > a.cy - 1) ? -1 : 1);
@@ -1233,7 +1280,7 @@ function pickAt(e, first) {
   if (!list.length) return;
   if (first) {
     const l = scrub && !scrub.removed && scrub.lens;
-    if (l && at >= l.at && at <= l.at + l.len) { // toque na lupa escolhe a jogada, sem saltar pela Corda
+    if (l && at >= l.at && at <= l.at + l.len) { // toque na lupa escolhe a jogada, sem saltar pela Pauta
       const { size, start } = lensRange(list.length), slot = Math.max(0, Math.min(size - 1, Math.floor(((at - l.at) / unit - 5) / 34)));
       scrub = { ...scrub, pos: start + (path.back ? size - 1 - slot : slot), drag: true, hold: at };
       return showReplay();
@@ -1247,7 +1294,7 @@ function pickAt(e, first) {
 }
 function bindScrub(el) {
   let id = null;
-  const inside = e => Math.abs((path.axis === 'y' ? e.clientX : e.clientY) - path.cross) <= 22 * unit;
+  const inside = e => Math.abs((path.axis === 'y' ? e.clientX : e.clientY) - path.cross) <= reach() * unit;
   el.addEventListener('pointerdown', e => {
     if (id !== null || !path || e.target.closest('.card')) return;
     const at = path.axis === 'y' ? e.clientY : e.clientX;

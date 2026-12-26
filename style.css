@@ -323,17 +323,23 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .toast button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:#fff;font-weight:800}
 .event .title{display:block}.event .title,.event small{text-wrap:balance}
 
-/* Perto da morte: a borda do painel escurece e a causa (vida, veneno ou dano) bate como um coração */
-.panel[data-danger]::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 44px 10px var(--ink);opacity:.45;pointer-events:none}
-.panel[data-danger="2"]::before{box-shadow:inset 0 0 64px 18px var(--ink)}
-.panel.active[data-danger]::before{inset:5px;border-radius:23px}
+/* Perto da morte: a borda do painel ganha textura e a causa (vida, veneno ou dano) bate como um coração */
+/* Hachura de gravura na borda: plana, na cor da tinta. A faixa engrossa a cada batida */
+@property --band{syntax:"<length>";inherits:false;initial-value:7px}
+.panel[data-danger]::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-sizing:border-box;
+  --lo:calc(5px*var(--u));--hi:calc(9px*var(--u));--band:var(--hi);border:var(--band) solid transparent;
+  background:repeating-linear-gradient(135deg,var(--ink) 0 calc(2.500px*var(--u)),transparent 0 calc(7px*var(--u))) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0) border-box;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0) border-box}
+.panel[data-danger="2"]::before{--lo:calc(6px*var(--u));--hi:calc(12px*var(--u));background:repeating-linear-gradient(135deg,var(--ink) 0 calc(3.500px*var(--u)),transparent 0 calc(7px*var(--u))) border-box}
+.panel[data-danger] .who{background:var(--c);padding:0 6px;border-radius:6px}
+.panel.active[data-danger]::before{inset:5px;border-radius:calc(23px*var(--u))}
+.panel.pale.active[data-danger]{box-shadow:inset 0 0 0 5px var(--ink)}
 .drawing .panel::before{display:none}
 @media (prefers-reduced-motion:no-preference){
-  .panel[data-danger]::before{animation:fade var(--beat) ease-in-out var(--phase) infinite}
+  .panel[data-danger]::before{animation:band var(--beat) ease-in-out var(--phase) infinite}
   .panel[data-danger].dying .life,.panel[data-danger] .chip.warn{animation:heart var(--beat) ease-in-out var(--phase) infinite}
 }
-@keyframes fade{0%,60%,100%{opacity:.12}14%{opacity:.75}26%{opacity:.4}38%{opacity:.65}}
-@keyframes heart{0%,60%,100%{transform:none}14%{transform:scale(1.1)}26%{transform:scale(1.01)}38%{transform:scale(1.06)}}
+@keyframes band{0%,100%{--band:var(--lo)}14%{--band:var(--hi)}28%{--band:var(--lo)}42%{--band:var(--hi)}70%{--band:var(--lo)}}
 
 .flow{display:flex;flex-direction:column;gap:10px;min-height:100%}
 .foot{display:contents}
@@ -360,18 +366,34 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .result{align-self:center;min-height:240px}
 .side .foot .wide{font-size:16px;padding:0 12px}
 
-/* Corda: linha do tempo entre os painéis */
+/* Painel baixo: aperta as margens para o número não encolher */
+.tight .inner{padding-bottom:8px}
+.tight .strip:not(.wrap){height:36px}
+.tight .strip::before{content:"";position:absolute;inset:-6px 0}
+
+/* Pauta: a partida entre os painéis */
 #cord{position:fixed;z-index:1;touch-action:none;cursor:pointer;outline-offset:-4px}
-#cord i{position:absolute;border-radius:99px}
-@media (prefers-reduced-motion:no-preference){#cord .new{animation:pluck .45s ease-out}}
-@keyframes pluck{0%{scale:0}55%{scale:2.2 1.4}100%{scale:1}}
+#cord s,#cord u,#cord i{position:absolute;display:block}
+#cord s{border-radius:calc(20px*var(--u));background:#1F1B29}
+#cord u{border-radius:2px;opacity:.42}
+#cord i{border-radius:99px}
+#cord .key{display:flex;align-items:center;justify-content:center;color:var(--ink);box-shadow:0 0 0 calc(2px*var(--u)) #1F1B29;z-index:1}
+#cord .key .gl{width:66%;height:66%}
+@media (prefers-reduced-motion:no-preference){
+  #cord .new{animation:pluck .45s ease-out}
+  #cord .hum{animation:hum .7s ease-out}
+  #cord.flat .hum{animation-name:humFlat}
+}
+@keyframes hum{0%{opacity:1;translate:-2px}15%{translate:2px}30%{translate:-1.500px}45%{translate:1.500px}60%{translate:-1px}75%{translate:.500px}100%{translate:0}}
+@keyframes humFlat{0%{opacity:1;translate:0 -2px}15%{translate:0 2px}30%{translate:0 -1.500px}45%{translate:0 1.500px}60%{translate:0 -1px}75%{translate:0 .500px}100%{translate:0}}
+@keyframes pluck{0%{scale:0}55%{scale:1.6}100%{scale:1}}
 .panel{transition:opacity .15s}
 .panel.dimmed{opacity:.28}
 .panel.dimmed::before,.panel.dimmed .life{animation:none}
 #layer:has(.replay){background:none}
 .replay{position:absolute;inset:0;touch-action:none}
-.replay .lens{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;width:44px;padding:7px 0;border-radius:22px;background:var(--bg);transform:translate(-50%,-50%) scale(var(--u));cursor:pointer}
-.lens.flat{flex-direction:row;width:auto;height:44px;padding:0 7px}
+.replay .lens{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;width:var(--w);padding:7px 0;border-radius:22px;background:var(--bg);transform:translate(-50%,-50%) scale(var(--u));cursor:pointer}
+.lens.flat{flex-direction:row;width:auto;height:var(--w);padding:0 7px}
 .lens.flip{flex-direction:column-reverse}
 .lens.flat.flip{flex-direction:row-reverse}
 .lens span{width:30px;height:30px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 58%,var(--bg));color:var(--ink);font-size:13px}
