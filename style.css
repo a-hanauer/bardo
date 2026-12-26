@@ -214,11 +214,9 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .menu .up{padding-bottom:22px}
 .menu .down{padding-top:22px}
 .menu .full{grid-column:1/-1}
-.menu .hot.seam{padding-bottom:32px}.menu .seam:not(.hot){padding-top:32px}
 .menu.lying{grid-auto-flow:column}
 .menu.lying .full{grid-column:auto;grid-row:1/-1}
 .menu.lying [data-act=time]{order:1}.menu.lying [data-act=start]{order:2}.menu.lying [data-act=dice]{order:3}.menu.lying [data-act=gear]{order:4}.menu.lying [data-act=flag]{order:5}
-.menu.lying .hot.seam{padding:0 44px 0 16px}.menu.lying .seam:not(.hot){padding:0 16px 0 44px}
 .menu .hot{background:var(--paper);color:var(--ink)}
 .menu .hot small{color:#4A4558}
 .menu .hot:active{background:#DAD6E4}

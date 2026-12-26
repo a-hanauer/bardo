@@ -886,27 +886,23 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
   return el;
 }
 
-/* O menu é uma mesa: os botões ocupam a tela como painéis e o ✕ fica exatamente onde estava a lira.
-   A lira pode estar no meio ou a um terço da tela; a divisão dos botões acompanha */
+/* O menu é uma mesa: os botões ocupam a tela como painéis, com o ✕ no centro.
+   O formato é sempre o mesmo, não importa onde a lira esteja nem quem já saiu */
 function menu() {
   Som.open();
-  const a = area(), r = menuBtn.getBoundingClientRect(), rot = menuRot(), t = -rot * Math.PI / 180, quarter = Math.abs(rot) === 90;
-  const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, wide = w > h;
-  const dx = (r.left + r.width / 2 - a.cx) / unit, dy = (r.top + r.height / 2 - a.cy) / unit;
-  const x = w / 2 + dx * Math.cos(t) - dy * Math.sin(t), y = h / 2 + dx * Math.sin(t) + dy * Math.cos(t);
-  const [long, at] = wide ? [w, x] : [h, y], first = at < long * .4 ? 1 : at > long * .6 ? 3 : 2; // faixas antes da lira
-  const part = (size, n) => Array(n).fill((size - 4 - 8 * (n - 1)) / n + 'px').join(' ');
-  const strips = part(at, first) + ' ' + part(long - at, 4 - first), pair = wide ? part(y, 1) + ' ' + part(h - y, 1) : part(x, 1) + ' ' + part(w - x, 1);
+  const a = area(), rot = menuRot(), quarter = Math.abs(rot) === 90;
+  const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, wide = w > h, x = w / 2, y = h / 2;
+  const strips = 'repeat(4,minmax(0,1fr))', pair = 'repeat(2,minmax(0,1fr))';
   const last = lastEvent(), plays = state.events.filter(e => !e.undone && e.type !== 'turn').length;
-  const near = wide ? ['up', 'up', 'down', 'down'] : first === 1 ? ['down', 'down', '', ''] : first === 2 ? ['up', 'up', 'down', 'down'] : ['', '', 'up', 'up'];
+  const near = ['up', 'up', 'down', 'down'];
   const tile = (k, label, note, cls = '') => `<button data-act="${k}" style="--a:${TINT[k] || 'var(--ink)'}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
   open(`<div class="menu${wide ? ' lying' : ''}" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit});grid-template-columns:${wide ? strips : pair};grid-template-rows:${wide ? pair : strips}">
-    ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'full hot' + (first === 1 ? ' seam' : ''))}
+    ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'full hot')}
     ${tile('time', 'Linha do tempo', plays ? plays + (plays > 1 ? ' jogadas' : ' jogada') : 'Nenhuma jogada', near[0])}
     ${tile('dice', 'Dados e moeda', 'd20, d6 ou moeda', near[1])}
     ${tile('start', 'Quem começa', state.starter === null ? 'A definir' : name(state.starter), near[2])}
     ${tile('gear', 'Ajustes', state.count + ' jogadores', near[3])}
-    ${tile('flag', 'Encerrar', state.events.length ? duration(Date.now() - began()) + ' de partida' : 'Partida no início', 'full' + (first === 3 ? ' seam' : ''))}
+    ${tile('flag', 'Encerrar', state.events.length ? duration(Date.now() - began()) + ' de partida' : 'Partida no início', 'full')}
     <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${x}px;top:${y}px">${icon('x')}</button></div>`);
   $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
