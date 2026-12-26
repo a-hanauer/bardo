@@ -250,9 +250,9 @@ function strip(p, i) {
   const two = cfg.players[i].partner || p.tax[1];
   const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, 'Taxa', glyph('tax'))
     : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, 'Taxa ' + 'AB'[k], `${glyph('tax')}<small>${'AB'[k]}</small>`)).join('');
-  const extras = Object.keys(COUNTERS).filter(k => k !== 'poison' && (p[k] || pinned(i).includes(k))).map(k =>
-    COUNTERS[k].max === 1 ? `<span class="chip pill on" aria-label="${COUNTERS[k].name}">${glyph(k)}</span>` : chip(p[k], 'pill', false, COUNTERS[k].name, glyph(k))).join('');
-  return cmd + chip(p.poison, 'pill', p.poison >= 8, 'Veneno', glyph('poison')) + tax + extras;
+  const extras = Object.keys(COUNTERS).filter(k => p[k] || pinned(i).includes(k)).map(k =>
+    COUNTERS[k].max === 1 ? `<span class="chip pill on" aria-label="${COUNTERS[k].name}">${glyph(k)}</span>` : chip(p[k], 'pill', k === 'poison' && p[k] >= 8, COUNTERS[k].name, glyph(k))).join('');
+  return cmd + tax + extras;
 }
 // Encolhe as fichas até a faixa caber no painel; em último caso, esconde as zeradas
 function fit(el) {
@@ -468,8 +468,8 @@ function damageSheet(from, to) {
   };
 }
 
-/* Área do jogador. Dano: um cartão por oponente, veneno, taxa e os extras que ele colocar. Mesa: efeitos em grupo. */
-const EXTRAS = ['energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
+/* Área do jogador. Dano: um cartão por oponente, taxa e os extras que ele colocar. Mesa: efeitos em grupo. */
+const EXTRAS = ['poison', 'energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
 const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: 'Dia e noite' } };
 function playerSheet(i, tab) {
   const box = sheet(i), wide = box.classList.contains('wideSheet');
@@ -492,12 +492,11 @@ function playerSheet(i, tab) {
     const pair = (values, two, make) => two || values[1] ? values.forEach((v, k) => tiles.push(make(v, k, ' ' + 'AB'[k]))) : tiles.push(make(values[0], 0, ''));
     p.cmd.forEach((v, j) => j === i || pair(v, cfg.players[j].partner, (n, k, ab) =>
       tile({ c: color(j), head: `<span>${name(j)}</span>${ab ? `<b>${ab}</b>` : ''}`, label: name(j) + ab, value: n, type: 'cmd', from: j, k, warn: n >= 15 })));
-    tiles.push(tile({ head: glyph('poison') + '<span>Veneno</span>', label: 'Veneno', value: p.poison, type: 'poison', warn: p.poison >= 8 }));
     pair(p.tax, cfg.players[i].partner, (n, k, ab) => tile({ head: glyph('tax') + `<span>Taxa${ab}</span>`, label: 'Taxa' + ab, value: n, type: 'tax', k, step: 2 }));
     EXTRAS.filter(k => active(k, now)).forEach(k => {
       if (k === 'day') tiles.push(badge(k, now.day === 'day' ? 'sun' : 'moon', now.day === 'day' ? 'Dia' : 'Noite'));
       else if (MARKS[k] || k === 'blessing') tiles.push(badge(k, k, EXTRA_NAME[k].name));
-      else tiles.push(tile({ head: glyph(k) + `<span>${COUNTERS[k].name}</span>`, label: COUNTERS[k].name, value: p[k], type: k, extra: true }));
+      else tiles.push(tile({ head: glyph(k) + `<span>${COUNTERS[k].name}</span>`, label: COUNTERS[k].name, value: p[k], type: k, extra: true, warn: k === 'poison' && p[k] >= 8 }));
     });
     // De lado: uma fileira de cartões altos, ou duas de cartões baixos. De frente: duas ou três colunas
     const n = tiles.length + 1, tallTiles = wide && n <= 9;
@@ -506,7 +505,7 @@ function playerSheet(i, tab) {
       <button class="add" data-act="pick">${icon('plus')}<span>Extra</span></button></div>`;
   };
   const active = (k, now) => k === 'day' ? !!now.day : MARKS[k] ? now.marks[k] === i : !!now.players[i][k] || pinned(i).includes(k);
-  const picker = now => `<div class="picker" style="--n:${wide ? 7 : 3}">${EXTRAS.map(k => {
+  const picker = now => `<div class="picker" style="--n:${wide ? 8 : 3}">${EXTRAS.map(k => {
     const on = active(k, now);
     return `<button data-add="${k}" ${on ? 'disabled' : ''}>${glyph(k === 'day' ? 'sun' : k)}<span>${EXTRA_NAME[k].name}</span></button>`;
   }).join('')}</div>`;
@@ -652,7 +651,7 @@ function help() {
     <div><b>Vida</b><p>Toque em + ou −. Segure para mudar mais rápido.</p></div>
     <div><b>Dano de comandante</b><p>Arraste do painel de quem atacou até o de quem levou. A vida desce junto.</p></div>
     <div><b>Dano na mesa inteira</b><p>Arraste do seu painel até a lira. Serve para dano em grupo e dreno.</p></div>
-    <div><b>Veneno, taxa e extras</b><p>Toque na faixa na borda do seu painel. Em + Extra você coloca energia, monarca, Anel, dia e noite e outros, um a um.</p></div>
+    <div><b>Taxa e extras</b><p>Toque na faixa na borda do seu painel. Em + Extra você coloca veneno, energia, monarca, Anel, dia e noite e outros, um a um.</p></div>
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Para algo mais antigo, use a linha do tempo.</p></div></div>` }, () => {});
