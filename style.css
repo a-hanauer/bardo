@@ -1,16 +1,23 @@
 @font-face{font-family:Bricolage;font-weight:600;font-display:swap;src:url(fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Bricolage;font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin-800-normal.woff2) format("woff2")}
 
-:root{--bg:#0E0C13;--ink:#14121A;--card:#1B1824;--muted:#B4AFC2}
+/* --sat/--sab: áreas da barra de status e do indicador inferior */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--bg:#0E0C13;--ink:#14121A;--card:#1B1824;--muted:#B4AFC2}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+/* iOS 26/27: o app instalado abre uma barra de status mais curto que a tela (WebKit 301108).
+   Com a página da altura da tela, o iOS libera o espaço todo. Aqui o overflow precisa ficar livre. */
+@media (display-mode:standalone){
+  html,body{height:auto;overflow:visible;touch-action:none}
+  html{min-height:min(100lvh,calc(100% + var(--sat)))}
+}
 body{font-family:Bricolage,system-ui,sans-serif;font-weight:600;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 [hidden]{display:none!important}
 
 /* Mesa */
 #table{position:fixed;inset:0;display:grid;gap:8px;
-  padding:max(6px,env(safe-area-inset-top)) 6px max(6px,env(safe-area-inset-bottom))}
+  padding:max(6px,var(--sat)) 6px 6px}
 .panel{position:relative;overflow:hidden;border-radius:28px;background:var(--c);touch-action:none;min-width:0;min-height:0}
 .inner{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 0}
 .half{position:absolute;top:0;bottom:0;width:50%;display:flex;align-items:center;font-size:40px;touch-action:none}
@@ -31,7 +38,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .tag.late{background:#C4122F;color:#fff}
 .tag.idle{background:transparent;color:var(--ink);padding:3px 0}
 .mark{width:28px;height:24px;border-radius:12px;background:var(--ink);color:#FFC23D;display:flex;align-items:center;justify-content:center}
-.mark svg{width:16px;height:13px;fill:currentColor}
+.mark .gl{width:16px;height:16px}
 .mark[data-mark=initiative]{color:#fff}
 .tag{background:var(--ink);color:#fff;border-radius:12px;padding:3px 10px;font-weight:800;font-size:12px;letter-spacing:.03em}
 .tag.first{background:#fff;color:var(--ink)}
@@ -49,10 +56,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .strip{white-space:nowrap}
 .chip{flex:none}
 .chip small{font-size:.68em}
-.chip.quiet{box-shadow:none;background:none;min-width:0;opacity:.62;padding:0 3px}
+.chip.quiet{box-shadow:none;background:none;min-width:0;opacity:.55;padding:0 2px;font-size:15px}
 .chip.quiet.cmd{width:14px;height:14px;border-radius:7px;margin:0 2px;padding:0;opacity:1;background:var(--from);box-shadow:0 0 0 2px var(--ink)}
 .more{opacity:.6;letter-spacing:2px;font-size:14px}
-.chip svg{width:.7em;height:.95em;fill:currentColor}
+.gl{flex:none;width:1em;height:1em;fill:currentColor}
+.chip .gl{width:1.15em;height:1.15em}
 .panel.out{filter:saturate(.25) brightness(.62)}
 .panel.active{box-shadow:inset 0 0 0 5px #fff}
 .panel.source{box-shadow:inset 0 0 0 6px #fff}
@@ -63,6 +71,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #menuBtn[data-day="night"]{background:#2B2F77;color:#fff}
 #menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#FFC23D;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
 #menuBtn[data-day="night"]::after{content:"☾\FE0E";background:#fff}
+body:has(.ring) #menuBtn{visibility:hidden}
 #menuBtn.aim{transform:scale(1.25)}
 
 #arrow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none}
@@ -72,39 +81,68 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 /* Camadas: folhas viradas para o jogador, menu e linha do tempo */
 #layer{position:fixed;inset:0;z-index:5;background:rgba(14,12,19,.82)}
 .sheet{position:absolute;left:50%;top:50%;background:var(--c);border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
-.sheet h2{font-size:18px;font-weight:600;text-align:center}
-.big{display:flex;align-items:center;gap:14px}
-.big output{width:150px;text-align:center;font-size:104px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.round{width:72px;height:72px;border-radius:36px;border:3px solid var(--ink);font-size:34px}
+.sheet h2{font-size:20px;font-weight:600;text-align:center;display:flex;align-items:center;gap:8px}
+.round{width:88px;height:88px;border-radius:44px;border:3px solid var(--ink);font-size:44px;line-height:1;flex:none}
+.round.five{font-size:28px;font-weight:800}
+.hit{display:flex;align-items:center;justify-content:center;gap:14px}
+.hit output{width:170px;text-align:center;font-size:124px;font-weight:800;line-height:.95;font-variant-numeric:tabular-nums}
+.body .hit .round{width:80px;height:80px;border-radius:40px}
+.body .hit output{font-size:108px}
+.tall .hit{flex-wrap:wrap;max-width:330px}
+.tall .hit output{width:120px;font-size:100px}
+.tall .hit .five{order:1;width:120px;height:64px;border-radius:32px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.pillBtn{min-height:48px;padding:0 22px;border-radius:24px;background:var(--ink);color:#fff;font-weight:800;font-size:17px}
+.pillBtn{min-height:54px;padding:0 24px;border-radius:27px;background:var(--ink);color:#fff;font-weight:800;font-size:17px}
 .pillBtn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink)}
 .sheet.tabbed{justify-content:flex-start}
 .tabs{flex:none;display:flex;gap:8px;width:100%;max-width:560px}
-.tabs button{flex:1;height:44px;border-radius:22px;font-size:15px;font-weight:800;box-shadow:inset 0 0 0 2px var(--ink)}
+.tabs button{flex:1;height:48px;border-radius:24px;font-size:16px;font-weight:800;box-shadow:inset 0 0 0 2px var(--ink);display:flex;align-items:center;justify-content:center;gap:7px}
 .tabs button[aria-pressed="true"]{background:var(--ink);color:#fff}
-.tabs .x{flex:0 0 44px;box-shadow:none;background:rgba(20,18,26,.14);font-size:17px}
-.body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-.big.small{gap:10px}.big.small output{width:110px;font-size:72px}.big.small .round{width:60px;height:60px;border-radius:30px}
+.tabs .x{flex:0 0 48px;box-shadow:none;background:rgba(20,18,26,.16)}
+.body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 .effects{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px;width:100%;max-width:680px}
-.effects .pillBtn{padding:0 14px;font-size:15px;min-height:46px}
+.effects .pillBtn{padding:0 14px;font-size:15px;min-height:52px}
 .link{min-height:44px;padding:0 16px;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 .pillBtn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.pillBtn svg{width:18px;height:15px;fill:currentColor}
 .sheet .pillBtn[aria-pressed="true"]{background:var(--ink);color:#fff}
 .sheet .pillBtn.who{background:var(--c);color:var(--ink);box-shadow:0 0 0 3px var(--ink)}
 .ask{font-size:34px;font-weight:800;line-height:1.1;text-align:center}
-.counters{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;max-width:100%}
-.counter{width:66px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;text-align:center}
-.label{display:flex;gap:3px;max-width:100%}
+.label{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;min-width:0;font-size:14px;line-height:18px}
 .label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .label b{font-weight:800}
-.counter.slim{width:48px}.counter.slim button,.counter.slim output{width:48px}
-.counter button{width:52px;height:44px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--ink);font-size:24px}
-.counter output{width:52px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;background:var(--from,transparent);box-shadow:inset 0 0 0 2px var(--ink)}
+/* Dano: colunas altas nos painéis de lado; linhas largas nos de frente */
+.hurts{flex:1;min-height:0;width:100%;display:flex;justify-content:center;gap:8px}
+.hurt{flex:1;min-width:0;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:22px;padding:8px 6px 6px;background:rgba(20,18,26,.1)}
+.hurt.foe{background:var(--from);box-shadow:inset 0 0 0 3px var(--ink)}
+.hurt button{flex:1;width:100%;min-height:44px;border-radius:16px;background:var(--ink);color:#fff;font-size:38px;line-height:1}
+.hurt .label{font-size:16px;line-height:20px}
+.hurt output{font-size:72px;line-height:70px;font-weight:800;font-variant-numeric:tabular-nums}
+.many{gap:4px}.many .hurt{padding:6px 3px 3px;border-radius:14px}.many .hurt button{border-radius:11px;font-size:30px}.many .hurt output{font-size:34px;line-height:44px}.many .hurt .label{font-size:11px;gap:2px}.many .label .gl{display:none}
+.tall .hurts{flex-direction:column;gap:8px}
+.tall .hurt{max-width:none;max-height:92px;flex-direction:row;gap:6px;padding:6px 6px 6px 12px}
+.tall .hurt .label{flex:1;justify-content:flex-start;font-size:16px}
+.tall .hurt button{flex:0 0 74px;height:100%;min-height:36px}
+.tall .hurt output{order:1;width:66px;text-align:center;font-size:52px;line-height:1}
+.tall .hurt button:last-child{order:0}.tall .hurt button:nth-child(2){order:2}
+.tall .many{gap:4px}.tall .many .hurt{padding:3px 3px 3px 12px}.tall .many .hurt output{font-size:28px}.tall .many .hurt .label{font-size:14px}.tall .many .label .gl{display:block}
+
+/* Extras: marcas em cima, contadores embaixo */
+.marks{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.mk{min-height:48px;border-radius:16px;box-shadow:inset 0 0 0 2px var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:800}
+.mk .gl{width:20px;height:20px}
+.mk[aria-pressed="true"]{background:var(--ink);color:#fff}
+.extras{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px}
+.extra{min-width:0;border-radius:18px;background:rgba(20,18,26,.1);padding:8px 6px 6px;display:grid;grid-template:auto minmax(0,1fr)/1fr 1fr 1fr;align-items:center;justify-items:center;gap:4px}
+.extra .label{grid-column:1/-1}
+.extra .label .gl{width:18px;height:18px}
+.extra button{width:100%;height:100%;max-height:64px;min-height:44px;border-radius:14px;background:var(--ink);color:#fff;font-size:26px;line-height:1}
+.extra output{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;grid-area:2/2}
+.extra button:last-child{grid-area:2/1}.extra button:nth-child(2){grid-area:2/3}
+.tall .marks{grid-template-columns:1fr 1fr}
+.tall .extras{grid-template-columns:1fr 1fr}
 
 .page{position:absolute;inset:0;background:var(--bg);color:#fff;display:flex;flex-direction:column;gap:16px;
-  padding:max(24px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+  padding:max(24px,calc(var(--sat) + 10px)) 16px max(16px,var(--sab))}
 .page header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px}
 .page header div{flex:1;min-width:0}
 .page h1{font-size:30px;font-weight:800;line-height:1.1}
@@ -112,11 +150,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .nav{flex:none;width:44px;height:44px;border-radius:22px;background:var(--card);display:flex;align-items:center;justify-content:center}
 .nav.exit{background:#FF6B6B;color:var(--ink)}
 .ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.tabbar{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;border-radius:32px;background:var(--card)}
-.tabbar button{min-height:52px;border-radius:26px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.tabbar .ic{width:20px;height:20px}
-.tabbar button[aria-pressed="true"]{background:#fff;color:var(--ink)}
 
+.nav.from{background:#3D374F}
 /* Ações em volta da lira */
 .ring{position:absolute;inset:0}
 .ring button{position:absolute;width:112px;margin-left:-56px;margin-top:-34px;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-size:14px;line-height:17px}
@@ -131,7 +166,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 @media (prefers-reduced-motion:no-preference){.ring.enter button:not(.center){animation:fan .2s cubic-bezier(.2,.9,.3,1)}}
 @keyframes fan{from{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
 .page p{font-size:15px;color:var(--muted)}
-.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
+.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;scrollbar-width:none}
+.list::-webkit-scrollbar{display:none}
 .event{flex:none;display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:12px}
 .badge{width:52px;height:52px;flex:none;border-radius:16px;background:var(--c);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
 .event div:nth-child(2){flex:1;min-width:0;font-size:16px;line-height:1.25}
@@ -161,7 +197,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .help{display:flex;flex-direction:column;gap:20px}.help b{font-size:18px;font-weight:800}
 
 /* Ajustes */
-.list h2{flex:none;line-height:20px;font-size:15px;font-weight:600;color:var(--muted);margin-top:10px}
+.list h2{flex:none;line-height:20px;font-size:15px;font-weight:600;color:var(--muted);margin-top:6px}
 .list h2:first-child{margin-top:0}
 .tables{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tables>button{border-radius:20px;background:var(--card);padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;line-height:1.15}
@@ -196,7 +232,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 @keyframes pop{from{transform:scale(.5)}}
 .partner{flex:none;padding:0 12px;border-radius:16px;background:var(--card);color:var(--muted);font-size:14px}
 .partner[aria-pressed="true"]{background:#fff;color:var(--ink)}
-.badge svg{width:24px;height:20px;fill:currentColor}
+.badge .gl{width:26px;height:26px}
 .turnLine{flex:none;text-align:center;font-size:13px;color:var(--muted);padding:6px 0 2px}
 
 /* Histórico */
@@ -210,8 +246,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .rank b{font-weight:800;text-align:right}
 
 /* Listas de ajustes */
+.list:has(.group){gap:8px}
 .group{flex:none;background:var(--card);border-radius:20px;overflow:hidden}
-.line{width:100%;min-height:56px;padding:9px 16px;display:flex;align-items:center;gap:12px;text-align:left;font-size:17px;line-height:1.25}
+.line{width:100%;min-height:51px;padding:6px 16px;display:flex;align-items:center;gap:12px;text-align:left;font-size:17px;line-height:1.25}
 .line+.line{border-top:1px solid #35303F}
 .line>span{flex:1}
 .line small{display:block;font-size:13px;color:var(--muted)}
@@ -220,3 +257,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .line .ic{width:18px;height:18px;color:var(--muted)}
 .line[role=radio] .ic{width:24px;height:24px;color:#35D6B5}
 .event .flip{min-width:44px;width:44px;box-shadow:none;display:flex;align-items:center;justify-content:center}
+
+/* iPhone sem botão: os cantos de baixo acompanham a curva da tela */
+@supports (padding:env(safe-area-inset-bottom)){@media (display-mode:standalone){.panel.bl{border-bottom-left-radius:48px}.panel.br{border-bottom-right-radius:48px}}}

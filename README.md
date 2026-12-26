@@ -9,7 +9,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Dano na mesa inteira e dreno:** arraste do seu painel até a lira.
 - **Contadores e marcas:** toque na faixa do painel (veneno, taxa, energia, experiência, radiação, storm, mana, Anel, velocidade, masmorra, monarca, iniciativa, bênção).
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
-- **Lira (botão central):** desfazer, linha do tempo, dados e moeda, quem começa e encerrar. "Mais" abre o painel com Partida, Histórico e Ajustes.
+- **Lira (botão central):** desfazer, linha do tempo, dados e moeda, quem começa, encerrar e ajustes. O histórico fica em Ajustes.
 - **Ajustes:** jogadores, formato da mesa, nomes, cores, parceiros, vida inicial, turnos e cronômetro, contadores.
 
 O histórico e a partida ficam salvos só no aparelho.

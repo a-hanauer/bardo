@@ -3,7 +3,31 @@
 const PALETTE = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF9ED2', '#B8E04A', '#FF9345', '#F1EDF9', '#A9B4C8'];
 const COLOR_NAMES = ['Amarelo', 'Lilás', 'Verde-água', 'Coral', 'Azul', 'Rosa', 'Limão', 'Laranja', 'Branco', 'Cinza'];
 const KEY = 'bardo.v1', HIST_KEY = 'bardo.history', CFG_KEY = 'bardo.cfg', MERGE_MS = 2500;
-const DROP = '<svg viewBox="0 0 12 16" role="img" aria-label="Veneno"><path d="M6 0S0 7 0 10.5a6 5.5 0 0012 0C12 7 6 0 6 0z"/></svg>';
+/* Desenhos cheios, em grade de 24 x 24: usados na mesa e na área do jogador */
+const GLYPHS = {
+  poison: 'M12 1.500S4.500 10.500 4.500 15.500a7.500 7 0 0015 0C19.500 10.500 12 1.500 12 1.500z',
+  tax: 'M6 3h14a2 2 0 010 5H6a2 2 0 010-5zM4 9.700h14a2 2 0 010 5H4a2 2 0 010-5zM6 16.400h14a2 2 0 010 5H6a2 2 0 010-5z',
+  energy: 'M14.500 1L4 14h6.500L8.500 23 20 9.500h-7z',
+  xp: 'M12 1.500l3.200 6.700 7.300.9-5.400 5 1.400 7.300L12 17.800l-6.500 3.600 1.400-7.300-5.400-5 7.300-.9z',
+  rad: 'M6.50 2.47A11 11 0 0117.50 2.47L14.20 8.19A4.4 4.4 0 009.80 8.19zM23.00 12.00A11 11 0 0117.50 21.53L14.20 15.81A4.4 4.4 0 0016.40 12.00zM6.50 21.53A11 11 0 011.00 12.00L7.60 12.00A4.4 4.4 0 009.80 15.81zM12 9.6a2.4 2.4 0 100 4.8 2.4 2.4 0 000-4.8z',
+  storm: 'M7 13.500a4.600 4.600 0 01-.4-9.200A6.200 6.200 0 0118.300 5.700 4 4 0 0118 13.500zM13.600 15h-4L7.500 19.500h3L9.500 24l6-6h-3z',
+  mana: 'M8.500 1.500h7V4H14.500v4.500l6 10.500a2.300 2.300 0 01-2 3.500h-13a2.300 2.300 0 01-2-3.500l6-10.500V4H8.500z',
+  free: 'M3.500 4h2.600v16H3.500zM8.300 4h2.600v16H8.300zM13.100 4h2.600v16h-2.600zM17.900 4h2.600v16h-2.600zM1.500 17.200L21 5l1.400 2.200L2.900 19.400z',
+  ring: 'M12 7a8.200 8.200 0 100 16.400A8.200 8.200 0 0012 7zm0 3.200a5 5 0 110 10 5 5 0 010-10zM12 .500l3.300 3.300L12 7.200 8.700 3.800z',
+  speed: 'M12 4A10.500 10.500 0 001.500 14.500c0 1.800.4 3.300 1.200 4.800h3.500a7.300 7.300 0 1111.600 0h3.500c.8-1.500 1.200-3 1.200-4.800A10.500 10.500 0 0012 4zM17.500 9l-6.800 5.200a2.200 2.200 0 102.900 3.100z',
+  room: 'M6.500 1.500h11A1.500 1.500 0 0119 3v19.500H5V3a1.500 1.500 0 011.500-1.500zM15.300 11a1.500 1.500 0 100 3 1.500 1.500 0 000-3z',
+  dungeon: 'M3.500 22.500V2H7v3.500h3.200V2h3.600v3.500H17V2h3.500v20.500H15V17a3 3 0 00-6 0v5.500z',
+  blessing: 'M5 17a7 7 0 0114 0zM1.500 19h21v3h-21zM10.700 1.500h2.600v6h-2.600zM3 7.300l1.900-1.800 3.700 4-1.900 1.700zM21 7.300l-1.900-1.800-3.700 4 1.900 1.700z',
+  monarch: 'M1.500 5.500l5.600 4.700L12 2.500l4.900 7.700 5.600-4.700L20 19.500H4z',
+  initiative: 'M12.300.500C12.800 4.500 17.500 6 17.500 11a5.500 5.500 0 01-11 0C6.500 8.200 8.600 7.400 9.200 4.600c1.200.9 1.700 1.700 1.900 2.900 1.200-1.700 1.700-4 1.200-7zM9 18h6l-1.200 5.500h-3.600z',
+  sword: 'M22 2l-1.200 5.500-9 9-4.300-4.300 9-9zM5.800 11.800l6.400 6.400-1.900 1.900-2-1.300-3.100 3.700-3.700-3.700 3.700-3.100-1.300-2z',
+  burst: 'M12 .500l2.600 6.200L20.800 3.200 17.300 9.400 23.500 12l-6.200 2.600 3.500 6.200-6.200-3.500L12 23.500l-2.600-6.200-6.200 3.500 3.500-6.200L.500 12l6.200-2.600L3.200 3.200l6.200 3.500z',
+  dots: 'M4.500 9a3 3 0 100 6 3 3 0 000-6zM12 9a3 3 0 100 6 3 3 0 000-6zM19.500 9a3 3 0 100 6 3 3 0 000-6z',
+  moon: 'M21 14.500A9.500 9.500 0 019.500 3 9.500 9.500 0 1021 14.500z',
+  sun: 'M12 7a5 5 0 100 10 5 5 0 000-10zM10.800 1h2.400v4h-2.400zM10.800 19h2.400v4h-2.400zM1 10.800h4v2.400H1zM19 10.800h4v2.400h-4zM4.900 3.200l2.800 2.800L6 7.700 3.200 4.900zM19.100 3.200l1.700 1.700L18 7.700 16.300 6zM4.900 20.800l2.800-2.800L6 16.300l-2.800 2.800zM19.100 20.800l1.700-1.700-2.800-2.800-1.700 1.700z',
+  skull: 'M12 1.500A9 9 0 003 10.500c0 3 1.500 5.300 3.700 6.600V21a1.500 1.500 0 001.500 1.500h7.600a1.500 1.500 0 001.500-1.500v-3.900c2.200-1.300 3.700-3.600 3.700-6.600a9 9 0 00-9-9zM8.300 9a2.200 2.200 0 110 4.400 2.200 2.200 0 010-4.400zM15.700 9a2.200 2.200 0 110 4.400 2.200 2.200 0 010-4.400z'
+};
+const glyph = k => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${GLYPHS[k]}"/></svg>`;
 
 /* Mesas por número de jogadores. Assento: [linha, coluna, altura, largura, rotação].
    menu: assento em cuja borda inferior fica o botão central (null = meio da tela). */
@@ -33,25 +57,13 @@ const LAYOUTS = {
   ]
 };
 /* Contadores por jogador. Os opcionais só aparecem na mesa quando saem do zero. */
-const BOLT = '<svg viewBox="0 0 12 16" role="img" aria-label="Energia"><path d="M8 0L0 9h5l-2 7 9-10H7z"/></svg>';
 const COUNTERS = {
-  poison: { name: 'Veneno', tag: DROP },
-  energy: { name: 'Energia', tag: BOLT },
-  xp: { name: 'Experiência', tag: '<small>XP</small>' },
-  rad: { name: 'Radiação', tag: '<small>RAD</small>' },
-  storm: { name: 'Storm', tag: '<small>STORM</small>' },
-  mana: { name: 'Mana', tag: '<small>MANA</small>' },
-  free: { name: 'Livre', tag: '<small>LIVRE</small>' },
-  ring: { name: 'Anel', tag: '<small>ANEL</small>', max: 4 },
-  speed: { name: 'Velocidade', tag: '<small>VEL</small>', max: 4 },
-  room: { name: 'Sala', tag: '<small>SALA</small>', max: 7 },
-  dungeon: { name: 'Masmorras', tag: '<small>MASM</small>' },
-  blessing: { name: 'Bênção', tag: '<small>BÊNÇÃO</small>', max: 1 }
+  poison: { name: 'Veneno' }, energy: { name: 'Energia' }, xp: { name: 'Experiência' }, rad: { name: 'Radiação' },
+  storm: { name: 'Storm' }, mana: { name: 'Mana' }, free: { name: 'Livre' },
+  ring: { name: 'Anel', max: 4 }, speed: { name: 'Velocidade', max: 4 }, room: { name: 'Sala', max: 7 }, dungeon: { name: 'Masmorras' },
+  blessing: { name: 'Bênção', max: 1 }
 };
-const MARKS = {
-  monarch: { name: 'Monarca', icon: '<svg viewBox="0 0 20 16"><path d="M1 3l4.5 4L10 0l4.5 7L19 3l-2 12H3z"/></svg>' },
-  initiative: { name: 'Iniciativa', icon: '<svg viewBox="0 0 20 16"><path d="M2 16V7a8 7 0 0116 0v9h-5V9a3 3 0 00-6 0v7z"/></svg>' }
-};
+const MARKS = { monarch: { name: 'Monarca' }, initiative: { name: 'Iniciativa' } };
 const BRACKETS = ['Exhibition', 'Battlecruiser', 'Clash', 'High-Power', 'Unlimited'];
 const seatStyle = ([r, c, h, w]) => `grid-area:${r}/${c}/span ${h}/span ${w}`;
 
@@ -146,7 +158,8 @@ function build() {
   table.innerHTML = '';
   panels = lay.seats.map((seat, i) => {
     const el = document.createElement('section');
-    el.className = 'panel';
+    const rows = Math.max(...lay.seats.map(x => x[0] + x[2])), low = seat[0] + seat[2] === rows;
+    el.className = 'panel' + (low && seat[1] === 1 ? ' bl' : '') + (low && seat[1] + seat[3] === 3 ? ' br' : '');
     el.dataset.i = i; el.dataset.rot = seat[4];
     el.style.cssText = seatStyle(seat) + `;--c:${color(i)}`;
     el.innerHTML = `<div class="inner">
@@ -161,12 +174,18 @@ function build() {
   layout(); update();
 }
 
+/* Área ocupada pelos painéis (já sem a barra de status) */
+function area() {
+  const a = panels.map(p => p.getBoundingClientRect()), top = Math.min(...a.map(r => r.top)), bottom = Math.max(...a.map(r => r.bottom));
+  const left = a[0].left, right = Math.max(...a.map(r => r.right));
+  return { left, top, w: right - left, h: bottom - top, cx: (left + right) / 2, cy: (top + bottom) / 2 };
+}
+
 function layout() {
-  const lay = currentLayout(), area = table.getBoundingClientRect();
-  const y = lay.menu === null ? area.top + area.height / 2 : panels[lay.menu].getBoundingClientRect().bottom + 4;
-  menuBtn.style.left = '50%';
+  const lay = currentLayout(), { cx, cy } = area();
+  const y = lay.menu === null ? cy : panels[lay.menu].getBoundingClientRect().bottom + 4;
+  menuBtn.style.left = cx + 'px';
   menuBtn.style.top = y + 'px';
-  const cx = area.left + area.width / 2;
   panels.forEach(el => {
     const rot = +el.dataset.rot, turned = Math.abs(rot) === 90;
     const w = turned ? el.clientHeight : el.clientWidth;
@@ -191,7 +210,7 @@ function update() {
     el.classList.toggle('out', p.out);
     el.classList.toggle('active', !!mine);
     const marks = Object.keys(MARKS).filter(m => now.marks[m] === i)
-      .map(m => `<button class="mark" data-mark="${m}" aria-label="${MARKS[m].name}: passar">${MARKS[m].icon}</button>`).join('');
+      .map(m => `<button class="mark" data-mark="${m}" aria-label="${MARKS[m].name}: passar">${glyph(m)}</button>`).join('');
     const timed = !['off', 'count'].includes(cfg.turnMode);
     const time = `<span class="clock" data-p="${i}"></span>`;
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
@@ -224,11 +243,11 @@ function strip(p, i) {
     return pair.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'cmd two', v >= 15, `Dano de ${name(j)}, comandante ${'AB'[k]}`, `<small>${'AB'[k]}</small>`, c)).join('');
   }).join('');
   const two = cfg.players[i].partner || p.tax[1];
-  const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, 'Taxa', '<small>TAXA</small>')
-    : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, 'Taxa ' + 'AB'[k], `<small>TAXA ${'AB'[k]}</small>`)).join('');
+  const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, 'Taxa', glyph('tax'))
+    : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, 'Taxa ' + 'AB'[k], `${glyph('tax')}<small>${'AB'[k]}</small>`)).join('');
   const extras = Object.keys(COUNTERS).filter(k => k !== 'poison' && p[k]).map(k =>
-    `<span class="chip pill on" aria-label="${COUNTERS[k].name}: ${p[k]}">${COUNTERS[k].tag}${COUNTERS[k].max === 1 ? '' : p[k]}</span>`).join('');
-  return cmd + chip(p.poison, 'pill', p.poison >= 8, 'Veneno', DROP) + tax + extras;
+    `<span class="chip pill on" aria-label="${COUNTERS[k].name}: ${p[k]}">${glyph(k)}${COUNTERS[k].max === 1 ? '' : p[k]}</span>`).join('');
+  return cmd + chip(p.poison, 'pill', p.poison >= 8, 'Veneno', glyph('poison')) + tax + extras;
 }
 // Encolhe as fichas até a faixa caber no painel; em último caso, esconde as zeradas
 function fit(el) {
@@ -412,10 +431,9 @@ function open(html) { layer.innerHTML = html; layer.hidden = false; }
 function close() { layer.hidden = true; layer.innerHTML = ''; checkSoon(); }
 
 function sheet(i) {
-  const rot = +panels[i].dataset.rot, turned = Math.abs(rot) === 90;
-  const w = (turned ? innerHeight - 96 : innerWidth - 16);
-  const h = (turned ? innerWidth - 16 : Math.min(520, innerHeight - 96));
-  open(`<div class="sheet" role="dialog" style="--c:${color(i)};width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg)"></div>`);
+  const rot = +panels[i].dataset.rot, turned = Math.abs(rot) === 90, a = area();
+  const w = turned ? a.h : a.w, h = turned ? a.w : Math.min(a.h, 720);
+  open(`<div class="sheet ${turned ? 'wideSheet' : 'tall'}" role="dialog" style="--c:${color(i)};left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg)"></div>`);
   return $('.sheet', layer);
 }
 
@@ -425,15 +443,14 @@ function damageSheet(from, to) {
   const past = k => state.events.filter(e => e.type === 'cmd' && e.from === from && !e.undone && e.n > 0 && (k === undefined || (e.k || 0) === k)).pop();
   const suggest = k => { const e = past(k); return e ? e.n : 1; };
   let k = two && past() ? past().k || 0 : 0, n = suggest(k);
+  const step = v => `<button class="round${Math.abs(v) > 1 ? ' five' : ''}" data-n="${v}" aria-label="${v > 0 ? 'Mais' : 'Menos'} ${Math.abs(v)}">${v > 0 ? '+' : '−'}${Math.abs(v) > 1 ? Math.abs(v) : ''}</button>`;
   const paint = () => {
     const life = totals()[to].life;
-    box.innerHTML = `<h2>${name(to)}, dano do comandante de ${name(from)}</h2>
+    box.innerHTML = `<h2>${glyph('sword')}${name(from)} atacou ${name(to)}</h2>
       ${two ? `<div class="tabs">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">Comandante ${'AB'[j]}</button>`).join('')}</div>` : ''}
-      <div class="big"><button class="round" data-n="-1" aria-label="Menos 1">−</button><output>${n}</output>
-      <button class="round" data-n="1" aria-label="Mais 1">+</button></div>
-      <div class="actions"><button class="pillBtn ghost" data-n="5">+5</button>
-      <button class="pillBtn ghost" data-act="cancel">Cancelar</button>
-      <button class="pillBtn" data-act="ok">Confirmar: vida ${life} → ${life - n}</button></div>`;
+      <div class="hit">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
+      <div class="actions"><button class="pillBtn ghost" data-act="cancel">Cancelar</button>
+      <button class="pillBtn" data-act="ok">Confirmar: vida ${life} → ${String(life - n).replace('-', '−')}</button></div>`;
   };
   paint();
   box.onclick = e => {
@@ -445,43 +462,50 @@ function damageSheet(from, to) {
   };
 }
 
-/* Folha do jogador: dano recebido, contadores extras, marcas e efeitos na mesa */
+/* Área do jogador: dano recebido, efeitos na mesa e extras (contadores e marcas de uso raro) */
+const AREAS = { dano: ['sword', 'Dano'], mesa: ['burst', 'Mesa'], extras: ['dots', 'Extras'] };
 function playerSheet(i, tab) {
   const box = sheet(i);
   let amount = 1;
-  const col = (label, value, type, { step = 1, from = '', k = 0, slim, letter = '' } = {}) => {
-    const full = label + (letter && ' ' + letter);
+  const card = (cls, head, value, type, { step = 1, from = '', k = 0, label } = {}) => {
     const data = `data-type="${type}" data-from="${from}" data-k="${k}"`;
-    return `<div class="counter${slim ? ' slim' : ''}" style="${from === '' ? '' : '--from:' + color(from)}"><span class="label"><span>${label}</span>${letter ? `<b>${letter}</b>` : ''}</span>
-      <button ${data} data-n="${step}" aria-label="Somar ${full}">+</button><output>${value}</output>
-      <button ${data} data-n="${-step}" aria-label="Tirar ${full}">−</button></div>`;
+    return `<div class="${cls}${from === '' ? '' : ' foe'}" ${from === '' ? '' : `style="--from:${color(from)}"`}><span class="label">${head}</span>
+      <button ${data} data-n="${step}" aria-label="Somar ${label}">+</button><output>${value}</output>
+      <button ${data} data-n="${-step}" aria-label="Tirar ${label}">−</button></div>`;
   };
-  const pair = (values, two, label, type, opt) => two || values[1]
-    ? values.map((v, k) => col(label, v, type, { ...opt, k, letter: 'AB'[k] })).join('') : col(label, values[0], type, opt);
   const views = {
-    dano: p => `<div class="counters">${p.cmd.map((v, j) => j === i ? '' : pair(v, cfg.players[j].partner, name(j), 'cmd', { from: j, slim: true })).join('')}
-      ${col('Veneno', p.poison, 'poison', { slim: true })}${pair(p.tax, cfg.players[i].partner, 'Taxa', 'tax', { step: 2, slim: true })}</div>`,
-    extras: p => `<div class="counters">${['energy', 'xp', 'rad', 'storm', 'mana', 'free'].map(k => col(COUNTERS[k].name, p[k], k)).join('')}</div>
-      ${p.storm || p.mana ? '<button class="pillBtn ghost" data-act="reset">Zerar storm e mana</button>' : ''}`,
-    marcas: (p, now) => `<div class="actions">${Object.keys(MARKS).map(m => `<button class="pillBtn ghost" data-mark="${m}" aria-pressed="${now.marks[m] === i}">${MARKS[m].icon}${MARKS[m].name}</button>`).join('')}
-      <button class="pillBtn ghost" data-act="blessing" aria-pressed="${!!p.blessing}">Bênção</button></div>
-      <div class="counters">${['ring', 'speed', 'room', 'dungeon'].map(k => col(COUNTERS[k].name, p[k], k)).join('')}</div>`,
+    dano: p => {
+      const cards = [];
+      const pair = (values, two, make) => two || values[1] ? values.forEach((v, k) => cards.push(make(v, k, ' ' + 'AB'[k]))) : cards.push(make(values[0], 0, ''));
+      p.cmd.forEach((v, j) => j === i || pair(v, cfg.players[j].partner, (n, k, ab) =>
+        card('hurt', `<span>${name(j)}</span>${ab ? `<b>${ab}</b>` : ''}`, n, 'cmd', { from: j, k, label: name(j) + ab })));
+      cards.push(card('hurt', glyph('poison') + '<span>Veneno</span>', p.poison, 'poison', { label: 'Veneno' }));
+      pair(p.tax, cfg.players[i].partner, (n, k, ab) => card('hurt', glyph('tax') + `<span>Taxa${ab}</span>`, n, 'tax', { step: 2, k, label: 'Taxa' + ab }));
+      return `<div class="hurts${cards.length > 8 ? ' many' : ''}">${cards.join('')}</div>`;
+    },
     mesa: p => {
-      const foes = alive().filter(j => j !== i).length, total = amount * foes;
-      return `<div class="big small"><button class="round" data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button class="round" data-amount="1" aria-label="Mais 1">+</button></div>
+      const foes = alive().filter(j => j !== i).length;
+      return `<div class="hit"><button class="round" data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button class="round" data-amount="1" aria-label="Mais 1">+</button></div>
       <div class="effects"><button class="pillBtn" data-group="foes">Cada oponente perde ${amount}</button>
       <button class="pillBtn" data-group="all">Todos perdem ${amount}, eu também</button>
       <button class="pillBtn" data-group="drain">Oponentes perdem ${amount}, ganho ${amount}</button>
-      <button class="pillBtn" data-group="total">Oponentes perdem ${amount}, ganho ${total}</button></div>
+      <button class="pillBtn" data-group="total">Oponentes perdem ${amount}, ganho ${amount * foes}</button></div>
       <button class="link" data-act="out">${p.out ? 'Voltar ao jogo' : 'Eliminar ' + name(i)}</button>`;
+    },
+    extras: (p, now) => {
+      const mark = (attr, on, g, label) => `<button class="mk" ${attr} aria-pressed="${on}">${glyph(g)}${label}</button>`;
+      return `<div class="marks">${Object.keys(MARKS).map(m => mark(`data-mark="${m}"`, now.marks[m] === i, m, MARKS[m].name)).join('')}
+      ${mark('data-act="blessing"', !!p.blessing, 'blessing', 'Bênção')}
+      ${mark('data-act="day"', !!now.day, now.day === 'day' ? 'sun' : 'moon', { day: 'É dia', night: 'É noite' }[now.day] || 'Dia/noite')}</div>
+      <div class="extras">${['energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon'].map(k =>
+        card('extra', glyph(k) + `<span>${COUNTERS[k].name}</span>`, p[k], k, { label: COUNTERS[k].name })).join('')}</div>`;
     }
   };
-  const titles = { dano: 'Dano', extras: 'Extras', marcas: 'Marcas', mesa: 'Mesa' };
   const paint = () => {
     const now = situation();
     box.classList.add('tabbed');
-    box.innerHTML = `<div class="tabs">${Object.keys(titles).map(t => `<button data-tab="${t}" aria-pressed="${t === tab}">${titles[t]}</button>`).join('')}
-      <button class="x" data-act="close" aria-label="Voltar à mesa">✕</button></div><div class="body">${views[tab](now.players[i], now)}</div>`;
+    box.innerHTML = `<div class="tabs">${Object.entries(AREAS).map(([t, [g, label]]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('')}
+      <button class="x" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div><div class="body">${views[tab](now.players[i], now)}</div>`;
   };
   paint();
   box.onclick = e => {
@@ -492,7 +516,7 @@ function playerSheet(i, tab) {
     else if (d.amount) amount = Math.max(1, amount + +d.amount);
     else if (d.group) { group(i, d.group, amount); return close(); }
     else if (d.act === 'out') { close(); return setOut(i, !p.out); }
-    else if (d.act === 'reset') add({ type: 'reset', p: i, n: 0 }, false);
+    else if (d.act === 'day') add({ type: 'day', v: now.day === null ? 'day' : now.day === 'day' ? 'night' : null, n: 0 }, false); // sem ciclo, dia, noite
     else if (d.act === 'blessing') add({ type: 'blessing', p: i, n: p.blessing ? -1 : 1 });
     else if (d.mark) add({ type: 'mark', mark: d.mark, p: now.marks[d.mark] === i ? null : i, n: 0 }, false);
     else {
@@ -518,7 +542,7 @@ function group(i, mode, n) {
 /* Tocar na coroa ou na iniciativa: escolher quem fica com ela */
 function markSheet(mark) {
   const holder = situation().marks[mark], box = sheet(holder);
-  box.innerHTML = `<h2>${MARKS[mark].name}: passar para</h2><div class="actions">${alive().filter(j => j !== holder).map(j =>
+  box.innerHTML = `<h2>${glyph(mark)}${MARKS[mark].name}: passar para</h2><div class="actions">${alive().filter(j => j !== holder).map(j =>
     `<button class="pillBtn who" data-i="${j}" style="--c:${color(j)}">${name(j)}</button>`).join('')}</div>
     <div class="actions"><button class="pillBtn ghost" data-act="none">Ninguém</button><button class="pillBtn" data-act="close">Cancelar</button></div>`;
   box.onclick = e => {
@@ -529,8 +553,8 @@ function markSheet(mark) {
 }
 
 /* ---------- Navegação ----------
-   Lira: ações do meio da partida, em volta do botão, com a mesa à vista.
-   Painel: Partida, Histórico e Ajustes. Em toda tela, ✕ volta à mesa e a seta volta um nível. */
+   A lira é o único menu. Cada ação abre uma tela só, com o mesmo nome e o mesmo ícone.
+   ✕ volta à mesa; a seta, nas telas internas de Ajustes, volta um nível. */
 const ICONS = {
   undo: '<path d="M8 5L3 10l5 5M3 10h11a6 6 0 010 12h-3"/>', redo: '<path d="M16 5l5 5-5 5M21 10H10a6 6 0 000 12h3"/>',
   time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 2l9 5v10l-9 5-9-5V7zM12 8l5 8H7z"/>',
@@ -539,17 +563,15 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
-const TABS = { partida: ['time', 'Partida', () => timeline()], historico: ['hist', 'Histórico', () => historyPage()], ajustes: ['gear', 'Ajustes', () => settings()] };
 
-function screen({ title, note, body, foot = '', tab, back, exit = toTable }, onClick) {
+function screen({ title, note, body, foot = '', mark, back, exit = toTable }, onClick) {
   const old = $('.page', layer), key = title;
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
   open(`<div class="page" role="dialog" aria-label="${title}">
-    <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : ''}
+    <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
       <button class="nav exit" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></header>
-    <div class="list">${body}</div>${foot}
-    ${tab ? `<nav class="tabbar">${Object.entries(TABS).map(([k, t]) => `<button data-nav="${k}" aria-pressed="${k === tab}">${icon(t[0])}${t[1]}</button>`).join('')}</nav>` : ''}</div>`);
+    <div class="list">${body}</div>${foot}</div>`);
   const el = $('.page', layer);
   el.dataset.key = key;
   $('.list', el).scrollTop = scroll;
@@ -558,14 +580,13 @@ function screen({ title, note, body, foot = '', tab, back, exit = toTable }, onC
     const nav = b.dataset.nav;
     if (nav === 'exit') { editing = null; exit(); }
     else if (nav === 'back') { editing = null; back(); }
-    else if (nav) TABS[nav][2]();
     else onClick(b);
   };
   return el;
 }
 
 const RING = [ // em sentido horário, a partir do topo
-  ['undo', 'Desfazer'], ['time', 'Linha do tempo'], ['dice', 'Dados e moeda'], ['more', 'Mais'], ['flag', 'Encerrar'], ['start', 'Quem começa']
+  ['undo', 'Desfazer'], ['time', 'Linha do tempo'], ['dice', 'Dados e moeda'], ['gear', 'Ajustes'], ['flag', 'Encerrar'], ['start', 'Quem começa']
 ];
 function ring(animate = true) {
   const r = menuBtn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -581,7 +602,7 @@ function ring(animate = true) {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
     ({ undo: () => { last.undone = true; last.sealed = true; save(); update(); ring(false); }, // fica aberto: dá para desfazer em sequência
-      time: timeline, dice: () => dice(), more: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
+      time: timeline, dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
   };
 }
 
@@ -601,10 +622,9 @@ function help() {
     <div><b>Vida</b><p>Toque em + ou −. Segure para mudar mais rápido.</p></div>
     <div><b>Dano de comandante</b><p>Arraste do painel de quem atacou até o de quem levou. A vida desce junto.</p></div>
     <div><b>Dano na mesa inteira</b><p>Arraste do seu painel até a lira. Serve para dano em grupo e dreno.</p></div>
-    <div><b>Contadores e marcas</b><p>Toque na faixa na borda do seu painel: veneno, taxa, energia, monarca, Anel e outros.</p></div>
+    <div><b>Veneno, taxa e extras</b><p>Toque na faixa na borda do seu painel. Energia, monarca, Anel, dia e noite e outros ficam em Extras.</p></div>
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
-    <div><b>Dia e noite</b><p>Toque na lira, em Linha do tempo, e escolha no topo.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Para algo mais antigo, use a linha do tempo.</p></div></div>` }, () => {});
 }
 
@@ -627,7 +647,7 @@ function finishPage(winner, count = state.count) {
   if (!state.events.length) return startGame(count, toTable); // nada aconteceu: só recomeça
   let bracket = cfg.bracket, sure = false;
   const turn = turnInfo(), end = Date.now();
-  const paint = () => screen({ title: 'Encerrar partida', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
+  const paint = () => screen({ title: 'Encerrar', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
     body: `<h2>Quem venceu?</h2><div class="tiles">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}" aria-pressed="${winner === i}">${name(i)}</button>`).join('')}
     <button class="row" data-i="-1" aria-pressed="${winner === -1}">Empate</button></div>
     <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
@@ -661,10 +681,10 @@ function historyPage(asking = null) {
     `<div class="stats"><div><b>${list.length}</b>${list.length > 1 ? 'partidas' : 'partida'}</div><div><b>${duration(avg)}</b>em média</div>
       <div><b>${known.length ? Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%' : '–'}</b>quem começou venceu</div></div>
     <h2>Vitórias</h2>${rank.map(([n, r]) => `<div class="rank" style="--c:${r.c}"><span>${esc(n)}</span><i><u style="width:${100 * r.w / r.g}%"></u></i><b>${r.w}/${r.g}</b></div>`).join('')}
-    <h2>Partidas</h2>${list.map((g, k) => `<div class="event"><span class="badge" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : MARKS.monarch.icon}</span>
+    <h2>Partidas</h2>${list.map((g, k) => `<div class="event"><span class="badge" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : glyph('monarch')}</span>
       <div><span class="title">${g.winner < 0 ? 'Empate' : esc(g.names[g.winner]) + ' venceu'}</span><small>${new Date(g.t).toLocaleDateString('pt-BR')}, ${duration(g.ms)}${g.rounds ? `, ${g.rounds} rod.` : ''}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}</small></div>
       <button data-k="${k}">${asking === k ? 'Confirmar' : 'Apagar'}</button></div>`).reverse().join('')}`;
-  screen({ title: 'Histórico', tab: 'historico', body }, b => {
+  screen({ title: 'Histórico', back: () => settings(), body }, b => {
     const k = +b.dataset.k;
     if (asking !== k) return historyPage(k);
     list.splice(k, 1);
@@ -689,6 +709,7 @@ function settings(where = 'lista') {
   const seg = (attr, list, on) => `<div class="seg" style="--n:${list.length}">${list.map(n => `<button ${attr} data-v="${n}" aria-pressed="${n === on}">${n}</button>`).join('')}</div>`;
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
+  const games = (read(HIST_KEY) || []).length;
   const pages = {
     lista: () => ['Ajustes', `<h2>Esta mesa</h2><div class="group">
       ${go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`)}
@@ -696,7 +717,8 @@ function settings(where = 'lista') {
       <h2>Como jogamos</h2><div class="group">${go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode))}
       ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}${toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante')}</div>
       <h2>Toque e aparência</h2><div class="group">${go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold))}
-      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}${go('ajuda', 'Como usar', '')}</div>`],
+      ${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros))}</div>
+      <h2>Mais</h2><div class="group">${go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio')}${go('ajuda', 'Como usar', '')}</div>`],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
       <h2>Formato</h2><div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
       <span class="mini" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<span style="${seatStyle(s)};--c:${color(i)}"><b style="transform:rotate(${s[4]}deg)">${state.start}</b></span>`).join('')}</span>${l.name}</button>`).join('')}</div>`],
@@ -710,9 +732,9 @@ function settings(where = 'lista') {
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const el = screen({ title, body, tab: root ? 'ajustes' : '', back: root ? null : () => settings() }, b => {
+  const el = screen({ title, body, mark: 'gear', back: root ? null : () => settings() }, b => {
     const d = b.dataset;
-    if (d.to) return d.to === 'ajuda' ? help() : settings(d.to);
+    if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }
     if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }
     else if (d.partner) { cfg.players[+d.partner].partner = !cfg.players[+d.partner].partner; update(); }
@@ -742,7 +764,7 @@ function settings(where = 'lista') {
 const random = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 function starterPage() {
   // ✕ fecha sem insistir, mesmo com os turnos ligados
-  screen({ title: 'Quem começa', exit: close, body: `<button class="wide" data-act="draw">Sortear</button><h2>Ou escolha</h2>
+  screen({ title: 'Quem começa', mark: 'start', exit: close, body: `<button class="wide" data-act="draw">Sortear</button><h2>Ou escolha</h2>
     ${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}">${name(i)}</button>`).join('')}` }, b => {
     needsDraw = false;
     close();
@@ -776,7 +798,8 @@ function drawStarter() {
 // Ângulo do painel em volta do centro da mesa, em sentido horário
 function clock(i) {
   const r = panels[i].getBoundingClientRect();
-  return Math.atan2(r.top + r.height / 2 - innerHeight / 2, r.left + r.width / 2 - innerWidth / 2);
+  const { cx, cy } = area();
+  return Math.atan2(r.top + r.height / 2 - cy, r.left + r.width / 2 - cx);
 }
 
 /* O resultado fica na tela até alguém tocar; depois, a etiqueta COMEÇOU permanece no painel */
@@ -802,7 +825,7 @@ function announce(i) {
 
 function dice(sides = 20) {
   const coin = sides === 2, value = random(sides) + 1;
-  screen({ title: 'Dados e moeda', body: `<div class="result${coin ? ' coin' : ''}" aria-live="polite">${coin ? ['Cara', 'Coroa'][value - 1] : value}<small>${coin ? 'Moeda' : 'd' + sides}</small></div>`,
+  screen({ title: 'Dados e moeda', mark: 'dice', body: `<div class="result${coin ? ' coin' : ''}" aria-live="polite">${coin ? ['Cara', 'Coroa'][value - 1] : value}<small>${coin ? 'Moeda' : 'd' + sides}</small></div>`,
     foot: `<div class="seg" style="--n:4">${[4, 6, 8, 10, 12, 20, 100, 2].map(n => `<button data-sides="${n}" aria-pressed="${n === sides}">${n === 2 ? 'Moeda' : 'd' + n}</button>`).join('')}</div>` }, b => dice(+b.dataset.sides));
 }
 
@@ -814,9 +837,9 @@ function describe(e) {
     case 'cmd': return { badge: (e.n > 0 ? '−' : '+') + abs, title: e.n > 0 ? `${name(e.from)} atacou ${who}` : `Correção de dano em ${who}`, kind: 'Dano de comandante' + ab };
     case 'tax': return { badge: sign + abs, title: `${who}: taxa ${sign}${abs}`, kind: 'Taxa de comandante' + ab };
     case 'group': return { badge: '−' + abs, title: e.targets.includes(e.p) ? `Todos perderam ${abs}` : `Oponentes de ${who} perderam ${abs}`, kind: e.gain ? `Dreno, ${who} ganhou ${e.gain}` : 'Dano na mesa' };
-    case 'mark': return { badge: MARKS[e.mark].icon, title: e.p === null ? `Ninguém com ${e.mark === 'monarch' ? 'a coroa' : 'a iniciativa'}` : `${who} ${e.mark === 'monarch' ? 'virou monarca' : 'tomou a iniciativa'}`, kind: MARKS[e.mark].name };
-    case 'day': return { badge: e.v === 'night' ? '☾' : e.v === 'day' ? '☀' : '–', title: { day: 'Virou dia', night: 'Virou noite' }[e.v] || 'Ciclo de dia e noite encerrado', kind: 'Dia e noite' };
-    case 'out': return { badge: e.v ? '✕' : '↩', title: `${who} ${e.v ? 'foi eliminado' : 'voltou ao jogo'}`, kind: 'Eliminação' };
+    case 'mark': return { badge: glyph(e.mark), title: e.p === null ? `Ninguém com ${e.mark === 'monarch' ? 'a coroa' : 'a iniciativa'}` : `${who} ${e.mark === 'monarch' ? 'virou monarca' : 'tomou a iniciativa'}`, kind: MARKS[e.mark].name };
+    case 'day': return { badge: e.v ? glyph(e.v === 'night' ? 'moon' : 'sun') : '–', title: { day: 'Virou dia', night: 'Virou noite' }[e.v] || 'Ciclo de dia e noite encerrado', kind: 'Dia e noite' };
+    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? 'foi eliminado' : 'voltou ao jogo'}`, kind: 'Eliminação' };
     case 'turn': return { badge: e.round, title: `Vez de ${who}`, kind: 'Rodada ' + e.round };
     case 'reset': return { badge: '0', title: `${who} zerou storm e mana`, kind: 'Extras' };
     case 'blessing': return { badge: sign, title: `${who} ${e.n > 0 ? 'recebeu' : 'perdeu'} a bênção da cidade`, kind: 'Bênção da cidade' };
@@ -833,14 +856,9 @@ function timeline() {
       <div><span class="title">${d.title}</span><small>${d.kind}, ${e.undone ? 'desfeito' : ago(e.t)}</small></div>
       <button class="flip" data-k="${k}" aria-label="${e.undone ? 'Refazer' : 'Desfazer'}: ${d.title}">${icon(e.undone ? 'redo' : 'undo')}</button></div>`;
   }).reverse().join('');
-  const turn = turnInfo(), day = situation().day || '';
-  screen({ title: 'Partida', note: `${turn ? `Rodada ${turn.round}, ` : ''}${duration(Date.now() - began())}`, tab: 'partida',
-    body: `<div class="seg" style="--n:3">${[['', 'Sem ciclo'], ['day', 'Dia'], ['night', 'Noite']].map(([v, t]) => `<button data-day="${v}" aria-pressed="${day === v}">${t}</button>`).join('')}</div>
-    <h2>Linha do tempo</h2>${items || '<p>Nada aconteceu ainda. Cada mudança na mesa aparece aqui.</p>'}` }, b => {
-    if (b.dataset.day !== undefined) {
-      if (b.dataset.day !== day) add({ type: 'day', v: b.dataset.day || null, n: 0 }, false);
-      return timeline();
-    }
+  const turn = turnInfo();
+  screen({ title: 'Linha do tempo', mark: 'time', note: `${turn ? `Rodada ${turn.round}, ` : ''}${duration(Date.now() - began())}`,
+    body: items || '<p>Nada aconteceu ainda. Cada mudança na mesa aparece aqui.</p>' }, b => {
     const e = state.events[+b.dataset.k];
     e.undone = !e.undone; e.sealed = true; // não volta a se fundir com toques novos
     save(); update(); timeline();
@@ -857,8 +875,11 @@ document.addEventListener('visibilitychange', keepAwake);
 document.addEventListener('pointerup', keepAwake);
 
 menuBtn.addEventListener('click', () => ring());
-// O teclado do iPhone também dispara resize: só o que é medido em px precisa fechar
-addEventListener('resize', () => { if ($('.sheet,.ring', layer)) close(); layout(); });
+// O iPhone abre o app menor e só depois libera a tela toda: a mesa acompanha qualquer mudança de tamanho
+new ResizeObserver(() => {
+  if ($('.sheet,.ring', layer)) close(); // estes são medidos em px
+  layout(); panels.forEach(fit);
+}).observe(table);
 document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 build();
