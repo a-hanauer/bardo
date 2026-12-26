@@ -61,12 +61,11 @@ const Som = {
     for (let k = 0; k < n; k++) a[k] *= .85 / peak * Math.min(1, k / 40, (n - k) / (sr * .2));
     return (this.strings[key] = buf);
   },
-  pluck(d, when = 0, vol = .7, side = 0, bend = 0) {
+  pluck(d, when = 0, vol = .7, side = 0) {
     if (!this.level || !this.ctx || this.voices > 32) return;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .005 + when;
     s.buffer = this.string(this.freq(Math.max(0, Math.min(19, Math.round(d)))));
     g.gain.value = vol;
-    if (bend) { s.playbackRate.setValueAtTime(1, t); s.playbackRate.exponentialRampToValueAtTime(bend, t + .55); }
     let end = g;
     if (side && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = side; g.connect(p); end = p; }
     s.connect(g); end.connect(this.out);
@@ -95,7 +94,12 @@ const Som = {
   undo() { const q = this.fifth(); this.run([6, 6 + q, 12], .07, .45); },
   turn() { const q = this.fifth(); this.run([6 + q, 12], .11, .45); },
   tick(up) { this.pluck(up ? 13 : 11, 0, .35); },
-  fall(side) { const q = this.fifth(); [12, 6 + q, 8, 6].forEach((d, i) => this.pluck(d, i * .15, .6, side)); this.pluck(0, .62, 1, side, .45); }, // a corda afrouxa
+  /* Eliminação: um acorde cheio e grave, rasgueado em duas batidas, no tom da partida */
+  fall(side = 0, when = 0) {
+    const q = this.fifth(), t = SCALES[this.scale].steps.findIndex(x => x === 3 || x === 4);
+    [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, when + i * .018, .8, side * (1 - i / 6)));
+    [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + .42 + i * .022, .95, side * (1 - i / 4)));
+  },
   roll() { for (let i = 0; i < 7; i++) this.pluck(Math.floor(Math.random() * 13), i * .045, .32); this.pluck(12, .36, .6); },
   scales() { this.run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], .09, .5); this.chord(1.35); }
 };

@@ -155,6 +155,7 @@ function add(ev, merge = true) {
       k = j;
     }
   }
+  offerRedo(null);
   if (k >= 0) {
     list[k].n += ev.n; list[k].t = now;
     if (!list[k].n) list.splice(k, 1);
@@ -226,11 +227,15 @@ function readFrame() {
 /* Onde fica cada painel. A conta é feita com a tela em pé e depois girada.
    Quem foi eliminado encolhe para uma tira, e os vivos dividem o espaço que sobra */
 function arrange(outs) {
-  const lay = currentLayout(), k = unit, g = 8 * k, thin = 44 * k, P = turnedBy ? frame.h : frame.w, Q = turnedBy ? frame.w : frame.h;
+  const lay = currentLayout(), k = unit, g = 8 * k, thin = 44 * k, Q = turnedBy ? frame.w : frame.h;
+  let P = turnedBy ? frame.h : frame.w;
   if (state.count === 2 || outs.every(Boolean)) outs = outs.map(() => false);
   const fr = lay.rows.startsWith('repeat') ? Array(6).fill(1) : lay.rows.split(' ').map(parseFloat);
   const sum = (from, n) => fr.slice(from - 1, from - 1 + n).reduce((a, b) => a + b, 0);
-  const seats = lay.seats, faceOff = seats.every(s => s[3] === 2), seam = (cfg.cord ? staffWidth() + 12 : 8) * k;
+  const seats = lay.seats, faceOff = seats.every(s => s[3] === 2);
+  // Formatos com jogador na ponta deixam pouco vão entre as colunas: ali a Pauta vai para a lateral, inteira
+  const rail = cfg.cord && seats.some(s => s[3] === 2), seam = (cfg.cord && !rail ? staffWidth() + 12 : 8) * k, whole = P;
+  if (rail) P -= (staffWidth() + 6) * k;
   // Faixas de cima para baixo: ou um painel de lado a lado, ou um bloco com duas colunas
   const bands = [];
   for (let r = 1; r <= fr.length;) {
@@ -266,12 +271,12 @@ function arrange(outs) {
     if (block && (b.gone || !block.gone && edge && next && next.gone)) lyre.y = block.y + block.h / 2;
   }
   lyre.y = Math.max(36 * k, Math.min(Q - 36 * k, lyre.y));
-  const line = faceOff ? { along: 'x', at: lyre.y, from: 0, to: P } : block && !block.gone ? { along: 'y', at: block.seam, from: block.y, to: block.y + block.h } : null;
+  const line = rail ? { along: 'y', at: whole - staffWidth() * k / 2, from: 0, to: Q } : faceOff ? { along: 'x', at: lyre.y, from: 0, to: P } : block && !block.gone ? { along: 'y', at: block.seam, from: block.y, to: block.y + block.h } : null;
   // Da tela em pé para a tela real
   const { left, top } = frame, spot = ({ x, y, w = 0, h = 0 }) => !turnedBy ? { left: left + x, top: top + y, w, h }
-    : turnedBy < 0 ? { left: left + y, top: top + P - x - w, w: h, h: w } : { left: left + Q - y - h, top: top + x, w: h, h: w };
+    : turnedBy < 0 ? { left: left + y, top: top + whole - x - w, w: h, h: w } : { left: left + Q - y - h, top: top + x, w: h, h: w };
   const c = spot(lyre);
-  return { outs, faceOff, boxes: boxes.map(spot), lyre: { x: c.left, y: c.top }, line: line && (line.along === 'y' ? spot({ x: line.at, y: line.from, h: line.to - line.from }) : spot({ x: line.from, y: line.at, w: line.to - line.from })) };
+  return { outs, faceOff, rail, boxes: boxes.map(spot), lyre: { x: c.left, y: c.top }, line: line && (line.along === 'y' ? spot({ x: line.at, y: line.from, h: line.to - line.from }) : spot({ x: line.from, y: line.at, w: line.to - line.from })) };
 }
 
 let squeezed = '';
@@ -291,8 +296,11 @@ function layout(moving) {
     const rot = +el.dataset.rot, turned = Math.abs(rot) === 90;
     if (thin) { // na tira, o texto corre no sentido do comprimento
       const tall = r.h > r.w, turn = tall === turned ? rot : tall ? 90 : 0;
-      $('.gone', el).style.transform = `translate(-50%,-50%) rotate(${turn}deg) scale(${k})`;
-      $('.gone', el).style.maxWidth = (Math.max(r.w, r.h) / k - 24) + 'px';
+      // Se a lira cobre o meio da tira, o texto vai para o maior trecho livre
+      const long = Math.max(r.w, r.h), a = (tall ? cy - r.top : cx - r.left), off = tall ? Math.min(Math.abs(cx - r.left), Math.abs(cx - r.left - r.w)) : Math.min(Math.abs(cy - r.top), Math.abs(cy - r.top - r.h));
+      let mid = long / 2, room = long;
+      if (off < 40 * k && a > -40 * k && a < long + 40 * k) { const before = a - 40 * k, after = long - a - 40 * k; room = Math.max(before, after); mid = before > after ? before / 2 : long - after / 2; }
+      Object.assign($('.gone', el).style, { left: (tall ? r.w / 2 : mid) + 'px', top: (tall ? mid : r.h / 2) + 'px', maxWidth: room / k - 20 + 'px', transform: `translate(-50%,-50%) rotate(${turn}deg) scale(${k})` });
       return;
     }
     const w = (turned ? r.h : r.w) / k;
@@ -308,10 +316,16 @@ function layout(moving) {
     // Nome e contadores têm a linha central à mesma distância das bordas; o número fica no centro exato do painel
     const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 34 + 12 : pad + zone / 2; // com a lira perto, o nome desce
     const low = pad + zone + air, high = near ? top + 12 + air : low;
-    const edge = w < 250 ? 12 : w * 0.09, sign = w < 170 ? 28 : 40, limit = Math.min((w - 2 * (edge + sign * 0.62 + 6)) / 1.42, 180); // entre o − e o +, com a batida de 10%
-    let mid = h / 2, size = Math.min(limit, (h - 2 * Math.max(low, high)) / 0.72);
-    const free = Math.min(limit, (h - low - high) / 0.72);
-    if (size < free * 0.8) { size = free; mid = high + (h - low - high) / 2; } // painel baixo com a lira por perto: centra no espaço que sobra
+    const edge = w < 250 ? 12 : w * 0.09, reserve = Math.max(low, high);
+    const fitIn = (limit, taken) => { // número no centro exato; se a lira apertar demais, centra no espaço que sobra
+      let mid = h / 2, size = Math.min(limit, (h - 2 * reserve - taken) / 0.72);
+      const free = Math.min(limit, (h - low - high - taken) / 0.72);
+      if (size < free * 0.8) { size = free; mid = high + (h - low - high) / 2; }
+      return { mid, size };
+    };
+    // − e + dos lados ou, em painel alto, embaixo e em cima: vale o que deixar o número maior
+    const aside = fitIn(Math.min((w - 2 * (edge + (w < 170 ? 28 : 40) * 0.62 + 6)) / 1.42, 180), 0), over = fitIn(Math.min((w - 20) / 1.36, 180), 136);
+    const stack = w < 250 && over.size > aside.size * 1.1, { mid, size } = stack ? over : aside, sign = w < 170 && !stack ? 28 : 40;
     el.classList.toggle('tight', tight);
     el.classList.toggle('slim', !near && 2 * (gap - 46) < 150); // perto da lira só cabe o essencial
     el.dataset.chip = zone;
@@ -321,7 +335,8 @@ function layout(moving) {
     el.style.setProperty('--edge', edge + 'px');
     el.style.setProperty('--sign', sign + 'px');
     el.classList.toggle('narrow', w < 250);
-    el.classList.toggle('tall', w < 250 && h > w * 1.2);
+    el.classList.toggle('tall', stack);
+    if (stack) el.style.setProperty('--step', (size * .36 + Math.min(mid - high, h - mid - low)) / 2 + 'px'); // sinal a meio caminho entre o número e o nome
   });
   stretchCord(plan);
 }
@@ -516,7 +531,7 @@ function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada ac
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, state.start, e.n, side(e.p), when || .001); }
   else if (e.type === 'cmd') Som.attack(Math.abs(e.n), side(e.from), side(e.p), when);
   else if (e.type === 'group') Som.chord(when);
-  else if (e.type === 'out' && e.v) Som.pluck(0, when, 1, side(e.p), .45);
+  else if (e.type === 'out' && e.v) Som.fall(side(e.p), when);
 }
 
 /* O golpe: pontos que correm até a espada. Sobre um alvo válido a espada salta para o centro dele,
@@ -827,6 +842,7 @@ Object.assign(ICONS, {
   heart: '<path d="M12 20.500C6.500 16.500 2.500 13 2.500 8.500A5 5 0 0112 6.500a5 5 0 019.500 2c0 4.500-4 8-9.500 12z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', staff: '<path d="M6 3v18M12 3v18M18 3v18"/><g class="solid"><circle cx="6" cy="15" r="3"/><circle cx="12" cy="8" r="3"/><circle cx="18" cy="13" r="3"/></g>',
   finger: '<path d="M9 12V5a2 2 0 014 0v6l4.500 1a2 2 0 011.600 2.300L18 21H9.500L5 15.500a1.800 1.800 0 012.700-2.400z"/>',
+  share: '<path d="M12 15V3M7.500 7L12 2.800 16.500 7M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', play: '<path d="M7 4.500l12 7.500-12 7.500z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   sound: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500zM16.500 9a4.500 4.500 0 010 6M19 6a9 9 0 010 12"/>',
   zeros: '<circle cx="4.500" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.500" cy="12" r="2"/>', turn: '<path d="M20 12a8 8 0 11-2.500-5.800M20 3v4.500h-4.500"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
@@ -895,12 +911,24 @@ function menu() {
   $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
-    ({ undo: () => { Som.undo(); last.undone = true; last.sealed = true; save(); update(); toTable(); flash(last); },
+    ({ undo: () => { Som.undo(); last.undone = true; last.sealed = true; save(); update(); toTable(); flash(last); offerRedo(() => { last.undone = false; Som.turn(); save(); update(); flash(last); }); },
       time: () => timeline(), dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
   };
 }
 
 // Mostra na mesa onde o desfazer mexeu
+// Depois de desfazer, um botão na mesa traz a jogada de volta por alguns segundos
+const redoBtn = $('#redo');
+let redoTimer = null, redo = null;
+function offerRedo(fn) {
+  clearTimeout(redoTimer); redo = fn; redoBtn.hidden = !fn;
+  if (!fn) return;
+  // Ao lado da lira, no sentido da Pauta
+  const r = menuBtn.style, x = parseFloat(r.left), y = parseFloat(r.top), upright = !turnedBy, room = upright ? frame.top + frame.h - y : frame.left + frame.w - x, d = (room > 150 * unit ? 104 : -104) * unit;
+  Object.assign(redoBtn.style, { left: x + (upright ? 0 : d) + 'px', top: y + (upright ? d : 0) + 'px', transform: `translate(-50%,-50%) rotate(${upright ? 90 : 0}deg) scale(${unit})` });
+  redoTimer = setTimeout(() => offerRedo(null), 6000);
+}
+redoBtn.addEventListener('click', () => { const fn = redo; offerRedo(null); if (fn) fn(); });
 function flash(e) {
   const hit = e.targets ? [...e.targets, e.gain ? e.p : -1] : e.type === 'cmd' || e.p !== null && e.p !== undefined ? [e.p] : panels.map((_, i) => i);
   panels.forEach((el, i) => { if (hit.includes(i)) { el.classList.remove('undid'); void el.offsetWidth; el.classList.add('undid'); setTimeout(() => el.classList.remove('undid'), 900); } });
@@ -939,7 +967,7 @@ function changeCount(count) {
     <button class="wide dark" data-act="go">Descartar</button>` }, b => b.dataset.act === 'go' ? startGame(count, mesa) : finishPage(alive().length === 1 ? alive()[0] : null, count));
 }
 function startGame(count, done) {
-  state = fresh(count);
+  state = fresh(count); offerRedo(null);
   deltas.forEach(d => d && clearTimeout(d.timer)); deltas.length = 0;
   needsDraw = true; tune(); save(); build(); done();
 }
@@ -947,6 +975,7 @@ function startGame(count, done) {
 /* ---------- Fim de partida e histórico ---------- */
 function finishPage(winner, count = state.count) {
   if (!state.events.length) return startGame(count, toTable); // nada aconteceu: só recomeça
+  if (state.result && state.result.at === state.events.length) return resultPage(count);
   let bracket = cfg.bracket, sure = false;
   const turn = turnInfo(), end = Date.now();
   const paint = () => screen({ title: 'Encerrar', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
@@ -954,23 +983,90 @@ function finishPage(winner, count = state.count) {
     <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1" aria-pressed="${winner === -1}">Empate</button></div>
     <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
     <div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${bracket === n}">${n}</button>`).join('')}</div>`,
-    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : 'Salvar e começar outra'}</button>
+    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : 'Salvar e ver resultado'}</button>
     <button class="wide dark" data-act="drop">${sure ? 'Toque de novo para descartar' : 'Descartar e começar outra'}</button>` }, b => {
     if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
-    if (b.dataset.act === 'listen') return listen();
+    if (b.dataset.act === 'listen') return score(() => paint());
     if (b.dataset.act === 'drop') {
       if (sure) return startGame(count, toTable);
       sure = true; return paint();
     }
-    const list = read(HIST_KEY) || [];
+    const list = (read(HIST_KEY) || []).filter(g => g.t !== began()); // salvar de novo a mesma partida substitui
     list.push({ t: began(), ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
       lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket });
     try { localStorage.setItem(HIST_KEY, JSON.stringify(list)); } catch (e) { /* segue sem salvar */ }
     cfg.bracket = bracket; saveCfg();
-    startGame(count, toTable);
+    state.began = began();
+    state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null }; save();
+    Som.open(); resultPage(count);
   });
   paint();
+}
+
+/* Vida de cada jogador ao longo da partida, uma leitura por jogada */
+function curves() {
+  const keep = viewAt, rows = [panels.map(() => state.start)];
+  cordEvents().filter(k => !state.events[k].undone).forEach(k => { viewAt = k; rows.push(situation().players.map(p => p.life)); });
+  viewAt = keep;
+  return rows;
+}
+function chart(W, H, pad = 0) { // devolve as linhas prontas para SVG e para a imagem
+  const rows = curves(), top = Math.max(state.start, ...rows.flat()), low = Math.min(0, ...rows.flat()), n = Math.max(1, rows.length - 1);
+  const x = k => pad + (W - 2 * pad) * k / n, y = v => pad + (H - 2 * pad) * (top - v) / (top - low || 1);
+  const died = panels.map((_, i) => { const list = cordEvents().filter(k => !state.events[k].undone); return totals()[i].out ? list.findIndex(k => isOut(state.events[k]) && state.events[k].p === i) + 1 : 0; });
+  return { x, y, marks: [0, state.start / 2, state.start], lines: panels.map((_, i) => { const end = died[i] || n; return { i, end, gone: !!died[i], pts: rows.slice(0, end + 1).map((r, k) => [x(k), y(r[i])]) }; }) };
+}
+function resultPage(count = state.count) {
+  const { winner, ms, rounds } = state.result, W = 340, H = 220, c = chart(W, H, 12), blows = cordEvents().map(k => state.events[k]).filter(e => !e.undone && loss(e) > 0);
+  const top = blows.sort((a, b) => loss(b) - loss(a))[0], order = winner < 0 ? c.lines : [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner));
+  screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: `${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`,
+    body: `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vida de cada jogador durante a partida">
+      ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${v}</text>`).join('')}
+      ${order.map(l => `<path d="M${l.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" stroke="${color(l.i)}" stroke-width="${l.i === winner ? 6 : 4}"/>`).join('')}
+      ${c.lines.map(l => { const [x, y] = l.pts[l.pts.length - 1]; return l.gone ? `<g transform="translate(${x} ${y})"><circle r="10" fill="${color(l.i)}"/><path class="skull" transform="translate(-6.500 -6.500) scale(.54)" fill-rule="evenodd" d="${GLYPHS.skull}"/></g>` : `<circle cx="${x}" cy="${y}" r="7" fill="${color(l.i)}"/>`; }).join('')}</svg>
+      <div class="legend">${totals().map((p, i) => `<span style="--c:${color(i)}">${name(i)} <b>${String(p.life).replace('-', '−')}</b></span>`).join('')}</div>
+      ${top ? `<div class="event"><span class="badge" style="--c:${hue(top)}">−${loss(top)}</span><div><span class="title">${describe(top).title}</span><small>Maior golpe da partida</small></div></div>` : ''}
+      <div class="pairBtns">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir a partida</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Guardar imagem</button></div>`,
+    foot: '<button class="wide" data-act="again">Começar outra</button>' }, b => {
+    const act = b.dataset.act;
+    if (act === 'listen') return score(() => resultPage(count));
+    if (act === 'image') return saveImage();
+    if (act === 'again') startGame(count, toTable);
+  });
+}
+/* Imagem do resultado, no formato 4:5 */
+async function saveImage() {
+  const { winner, ms, rounds } = state.result, W = 1080, H = 1350, cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
+  await Promise.all(['900 90px Titulo', '800 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {});
+  const text = (t, x, y, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(t, x, y); };
+  g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
+  const title = winner < 0 ? 'Empate' : `${rawName(winner)} venceu`; let size = 104;
+  do { g.font = `900 ${size}px Titulo,serif`; size -= 4; } while (g.measureText(title).width > W - 160 && size > 40);
+  text(title, 80, 190, g.font, winner < 0 ? '#EDEFD6' : color(winner));
+  text(`${new Date(began()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`, 80, 250, '600 36px Bricolage,sans-serif', '#B4AFC2');
+  const c = chart(W - 160, 640), ox = 80, oy = 340;
+  g.lineCap = g.lineJoin = 'round';
+  c.marks.forEach(v => { g.strokeStyle = '#35303F'; g.lineWidth = 3; g.beginPath(); g.moveTo(ox, oy + c.y(v)); g.lineTo(W - 80, oy + c.y(v)); g.stroke(); });
+  [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner)).forEach(l => {
+    g.strokeStyle = color(l.i); g.lineWidth = l.i === winner ? 16 : 10; g.beginPath(); l.pts.forEach(([x, y], k) => g[k ? 'lineTo' : 'moveTo'](ox + x, oy + y)); g.stroke();
+  });
+  c.lines.forEach(l => {
+    const [x, y] = l.pts[l.pts.length - 1]; g.fillStyle = color(l.i); g.beginPath(); g.arc(ox + x, oy + y, l.gone ? 28 : 18, 0, 7); g.fill();
+    if (l.gone) { g.save(); g.translate(ox + x - 18, oy + y - 18); g.scale(1.5, 1.5); g.fillStyle = '#14121A'; g.fill(new Path2D(GLYPHS.skull), 'evenodd'); g.restore(); }
+  });
+  const n = panels.length, cols = n > 4 ? 3 : n, cw = (W - 160 - 20 * (cols - 1)) / cols, rows = Math.ceil(n / cols), ch = rows > 1 ? 104 : 170;
+  totals().forEach((p, i) => {
+    const x = 80 + (i % cols) * (cw + 20), y = 1040 + Math.floor(i / cols) * (ch + 16);
+    g.fillStyle = color(i); g.beginPath(); g.roundRect(x, y, cw, ch, 32); g.fill();
+    let f = 32; do { g.font = `600 ${f}px Bricolage,sans-serif`; f -= 2; } while (g.measureText(rawName(i)).width > cw - 32 && f > 16);
+    text(rawName(i), x + cw / 2, y + (rows > 1 ? 36 : 50), g.font, '#14121A', 'center');
+    text(String(p.life).replace('-', '−'), x + cw / 2, y + ch - (rows > 1 ? 16 : 28), `800 ${rows > 1 ? 58 : 96}px Numeros,serif`, '#14121A', 'center');
+  });
+  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#EFA91E', 'right');
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
@@ -1020,7 +1116,7 @@ function settings(where = 'lista') {
     lista: () => ['Ajustes', [
       ['Esta mesa', 'dice', go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('vida', 'Vida inicial', cfg.life, 'heart')],
       ['Como jogamos', 'time', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('draw', 'Sortear quem começa', 'A cada nova partida', 'start') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull')],
-      ['Toque e aparência', 'start', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + toggle('cord', 'Pauta na mesa', 'A partida entre os painéis, uma corda por jogador', 'staff') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros') + go('menu', 'Menu virado para', faced[1], 'turn')],
+      ['Toque e aparência', 'start', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + toggle('cord', 'Pauta na mesa', 'Uma corda por jogador, com cada jogada', 'staff') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('mais', 'Mais opções', '', 'zeros')],
       ['Mais', 'paper', go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('')],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
@@ -1035,12 +1131,13 @@ function settings(where = 'lista') {
     som: () => ['Som', `<h2>Volume</h2>${choose('sound', [[0, 'Desligado', ''], [1, 'Baixo', ''], [2, 'Normal', '']])}
       ${navigator.audioSession ? `<div class="group">${toggle('loud', 'Tocar no modo silencioso', 'Pausa a música de outros apps')}</div>` : '<p>No iPhone, a chave de silencioso também corta este som.</p>'}
       <h2>Escala</h2>${choose('scale', [['auto', 'Sortear a cada partida', `Nesta: ${SCALES[state.scale].name.toLowerCase()}`], ...Object.keys(SCALES).map(k => [k, SCALES[k].name, SCALES[k].note])])}`],
+    mais: () => ['Mais opções', `<div class="group">${go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')}${go('menu', 'Menu virado para', faced[1], 'turn')}</div>`],
     segurar: () => ['Segurar + ou −', choose('hold', HOLD)],
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const area = { mesa: 'dice', nomes: 'dice', vida: 'dice', turnos: 'time', som: 'start', segurar: 'start', zeros: 'start', menu: 'start' }[where]; // a cor da seção de onde veio
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : () => settings() }, b => {
+  const area = { mesa: 'dice', nomes: 'dice', vida: 'dice', turnos: 'time', som: 'start', mais: 'start', segurar: 'start', zeros: 'start', menu: 'start' }[where]; // a cor da seção de onde veio
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : () => settings(['zeros', 'menu'].includes(where) ? 'mais' : 'lista') }, b => {
     const d = b.dataset;
     if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }
@@ -1204,19 +1301,19 @@ const laneGap = () => state.count > 4 ? 8 : 10;
 const staffWidth = () => (state.count - 1) * laneGap() + 20;
 const reach = () => Math.max(44, staffWidth() + 8) / 2; // metade da área de toque
 
-function stretchCord({ line, lyre: { x: cx, y: cy }, faceOff }) {
+function stretchCord({ line, lyre: { x: cx, y: cy }, faceOff, rail }) {
   cord.hidden = !cfg.cord || !line;
   if (cord.hidden) { path = null; return; }
   const axis = line.h > line.w ? 'y' : 'x', u = unit;
-  const from = axis === 'y' ? line.top : line.left, to = from + Math.max(line.w, line.h), lyre = axis === 'y' ? cy : cx;
+  const from = axis === 'y' ? line.top : line.left, to = from + Math.max(line.w, line.h), lyre = rail ? -1e6 : axis === 'y' ? cy : cx, cross = axis === 'y' ? line.left : line.top;
   const mid = r => axis === 'y' ? [r.left + r.w / 2, r.top] : [r.top + r.h / 2, r.left];
   const order = panels.map((p, i) => [i, ...mid(p.box)]).sort((p, q) => Math.abs(p[1] - q[1]) > 4 ? p[1] - q[1] : p[2] - q[2]).map(p => p[0]);
   const parts = [[from + 14 * u, Math.min(to - 14 * u, lyre - 44 * u)], [Math.max(from + 14 * u, lyre + 44 * u), to - 14 * u]].filter(p => p[1] - p[0] > 12 * u);
   // Com a tela deitada, o começo continua na mesma ponta física do aparelho
-  path = { lyre, order, axis, from, to, cross: axis === 'y' ? cx : cy, parts, len: parts.reduce((n, p) => n + p[1] - p[0], 0), back: faceOff ? turnedBy < 0 : turnedBy > 0 };
+  path = { lyre, order, axis, from, to, cross, parts, len: parts.reduce((n, p) => n + p[1] - p[0], 0), back: faceOff && !rail ? turnedBy < 0 : turnedBy > 0 };
   Object.assign(cord.style, axis === 'y'
-    ? { left: cx - reach() * u + 'px', top: from + 'px', width: 2 * reach() * u + 'px', height: to - from + 'px' }
-    : { left: from + 'px', top: cy - reach() * u + 'px', width: to - from + 'px', height: 2 * reach() * u + 'px' });
+    ? { left: cross - reach() * u + 'px', top: from + 'px', width: 2 * reach() * u + 'px', height: to - from + 'px' }
+    : { left: from + 'px', top: cross - reach() * u + 'px', width: to - from + 'px', height: 2 * reach() * u + 'px' });
   drawCord();
 }
 // Distância percorrida na Pauta -> posição na tela, pulando a lira
@@ -1365,7 +1462,8 @@ function showReplay() {
   hi -= len;
   l0 = Math.max(lo, Math.min(hi, l0));
   scrub.lens = { at: l0, len };
-  Object.assign(glass.style, y ? { left: path.cross + 'px', top: l0 + len / 2 + 'px' } : { left: l0 + len / 2 + 'px', top: path.cross + 'px' });
+  const half = Math.max(44, staffWidth() + 2) / 2 * u, cross = Math.max((y ? a.left : a.top) + half, Math.min((y ? a.left + a.w : a.top + a.h) - half, path.cross)); // na lateral, sem sair da tela
+  Object.assign(glass.style, y ? { left: cross + 'px', top: l0 + len / 2 + 'px' } : { left: l0 + len / 2 + 'px', top: cross + 'px' });
   let bx = a.cx, by = a.cy, fitTo = 1;
   if (faceOff) {
     const half = (y ? a.w : a.h) / 2, gap = (Math.max(44, staffWidth() + 2) / 2 + 8) * u, size = y !== quarter ? bw : bh; // metade livre, depois da lupa
@@ -1430,30 +1528,70 @@ function bindScrub(el) {
       state.began = began();
       scrub.removed = state.events; state.events = state.events.filter(z => z !== x); save();
     } else if (act === 'restore') { state.events = scrub.removed; scrub.removed = null; save(); }
-    else if (act === 'rewind') { state.events.forEach((z, n) => { if (n > k) { z.undone = true; z.sealed = true; } }); save(); return close(); }
+    else if (act === 'rewind') {
+      const back = state.events.filter((z, n) => n > k && !z.undone);
+      back.forEach(z => { z.undone = z.sealed = true; });
+      save(); close(); Som.undo();
+      return offerRedo(() => { back.forEach(z => { z.undone = false; }); Som.turn(); save(); update(); });
+    }
     else if (act === 'redo') { state.events.forEach((z, n) => { if (n <= k && n >= list.find(m => state.events[m].undone)) z.undone = false; }); save(); return close(); }
     showReplay();
   });
 }
 $('.tip .gl', arrow).innerHTML = $('path', Object.assign(document.createElement('div'), { innerHTML: glyph('sword') })).outerHTML;
 bindScrub(cord);
-/* A partida inteira como melodia, em até uns 20 segundos */
+/* Partitura: a partida inteira em linhas, uma corda por jogador, com a lira no lugar da clave.
+   Cada nota acende quando toca; tocar numa nota recomeça dali */
 let concert = 0;
-function listen() {
-  const list = cordEvents().filter(k => !state.events[k].undone), id = ++concert, gap = Math.max(70, Math.min(260, 20000 / list.length));
-  let n = 0;
-  const next = () => {
-    if (id !== concert || layer.hidden) return;
-    if (n === list.length) return Som.chord(.15, .6);
-    const e = state.events[list[n]]; playEvent(e, list[n]); n++;
-    setTimeout(next, gap * (e.type === 'life' && Math.abs(e.n) < 5 ? 1 : 2));
+function score(back) {
+  const list = cordEvents().filter(k => !state.events[k].undone), n = state.count, gapY = n > 4 ? 13 : 16, W = 344, x0 = 40, H = (n - 1) * gapY + 44;
+  const order = path ? path.order : panels.map((_, i) => i), y = p => 24 + order.indexOf(p) * gapY, need = k => effects(state.events[k]).some(z => keyIcon(state.events[k], z[1])) ? 27 : 17;
+  const lines = [[]]; let x = x0; // quebra de linha por largura
+  list.forEach(k => { const w = need(k); if (x + w > W - 8) { lines.push([]); x = x0; } lines[lines.length - 1].push([k, x + w / 2]); x += w; });
+  const gone = {}; // a corda de quem saiu acaba na caveira
+  const clef = $('svg', menuBtn).innerHTML, start = began(), size = Math.min(40, H - 20);
+  const systems = lines.map(row => {
+    const notes = row.map(([k, cx]) => {
+      const e = state.events[k], at = `data-k="${k}" transform="translate(${cx.toFixed(1)} 0)"`;
+      const seal = (cy, fill, g) => `<g transform="translate(0 ${cy})"><g class="dot"><circle r="11" fill="${fill}" class="ring"/><path transform="translate(-7.500 -7.500) scale(.625)" fill="#14121A" fill-rule="evenodd" d="${GLYPHS[g]}"/></g></g>`;
+      const dot = (cy, r, fill, o) => `<g transform="translate(0 ${cy})"><circle class="dot" r="${r}" fill="${fill}" opacity="${o}"/></g>`;
+      const hit = `<rect x="-13" y="0" width="26" height="${H}" fill="transparent"/>`;
+      if (e.type === 'group') { const ys = e.targets.map(y), a = Math.min(...ys), b = Math.max(...ys), big = e.n >= 7, r = big ? 11 : 4; return `<g class="note" ${at}>${hit}<g class="dot"><rect x="${-r}" y="${a - r}" width="${2 * r}" height="${b - a + 2 * r}" rx="${r}" fill="#fff"/>${big ? `<path transform="translate(-7.500 ${(a + b) / 2 - 7.5}) scale(.625)" fill="#14121A" fill-rule="evenodd" d="${GLYPHS.burst}"/>` : ''}</g></g>`; }
+      if (e.type === 'out' && !e.v) return '';
+      const [p, v] = effects(e)[0], g = keyIcon(e, v);
+      return `<g class="note" ${at}>${hit}${g ? seal(y(p), g === 'skull' ? '#fff' : color(p), g) : dot(y(p), Math.abs(v) >= 4 ? 5.5 : 4, color(p), v > 0 ? .7 : 1)}</g>`;
+    }).join('');
+    const strings = order.map(p => {
+      if (gone[p]) return '';
+      const end = row.find(([k]) => state.events[k].p === p && isOut(state.events[k])); if (end) gone[p] = true;
+      return `<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
+    }).join('');
+    return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000))} min</text>
+      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#EFA91E">${clef}</svg>${strings}${notes}</svg>`;
+  }).join('');
+  let at = 0, on = true, timer = null; const id = ++concert, gap = Math.max(110, Math.min(300, 40000 / list.length));
+  const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { concert++; back(); }, exit: () => { concert++; toTable(); }, body: `<div class="score">${systems}</div>`,
+    foot: `<div class="now" aria-live="off"><span class="badge"></span><div><b></b><small></small></div><button class="round play" data-act="play"></button></div>` }, () => { on = !on; if (on && at >= list.length) at = 0; tell(); clearTimeout(timer); if (on) step(); });
+  const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); };
+  const step = () => {
+    if (id !== concert || !el.isConnected) return;
+    if (at >= list.length) { Som.chord(.1, .6); on = false; return tell(); }
+    const k = list[at], e = state.events[k], d = describe(e), note = $(`.note[data-k="${k}"]`, el);
+    el.querySelectorAll('.note.live,.cord.hum').forEach(z => z.classList.remove('live', 'hum'));
+    if (note) {
+      note.classList.add('live', 'played');
+      const row = note.closest('.system'); effects(e).forEach(([p]) => { const c = $(`.cord[data-p="${p}"]`, row); if (c) c.classList.add('hum'); });
+      const box = $('.list', el); // só rola quando muda de linha
+      if (row !== step.row) { step.row = row; const r = [...row.parentNode.children].indexOf(row), hgt = row.clientHeight || row.getBoundingClientRect().height / unit; box.scrollTo({ top: Math.max(0, r * (row.parentNode.scrollHeight / row.parentNode.children.length) - box.clientHeight / 2 + hgt / 2), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+    }
+    $('.badge', now).style.setProperty('--c', isOut(e) ? '#fff' : hue(e)); $('.badge', now).innerHTML = d.badge;
+    $('b', now).innerHTML = d.title; $('small', now).textContent = `${at + 1} de ${list.length}`;
+    playEvent(e, k); at++;
+    timer = setTimeout(step, gap * (e.type === 'life' && Math.abs(e.n) < 5 ? 1 : 2));
   };
-  next();
+  $('.score', el).onclick = e => { const z = e.target.closest('.note'); if (!z) return; clearTimeout(timer); at = list.indexOf(+z.dataset.k); el.querySelectorAll('.played').forEach(q => { if (list.indexOf(+q.dataset.k) >= at) q.classList.remove('played'); }); on = true; tell(); step(); };
+  tell(); timer = setTimeout(step, 450);
 }
-cord.addEventListener('keydown', e => {
-  if (!['Enter', ' '].includes(e.key) || !cordEvents().length) return;
-  e.preventDefault(); scrub = { pos: cordEvents().length - 1, drag: false, hold: null }; showReplay(); $('.card button', layer).focus();
-});
 
 /* ---------- Tela sempre acesa ---------- */
 let lock = null;

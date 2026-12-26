@@ -399,7 +399,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 }
 @keyframes hum{0%{opacity:1;translate:-2px}15%{translate:2px}30%{translate:-1.500px}45%{translate:1.500px}60%{translate:-1px}75%{translate:.500px}100%{translate:0}}
 @keyframes humFlat{0%{opacity:1;translate:0 -2px}15%{translate:0 2px}30%{translate:0 -1.500px}45%{translate:0 1.500px}60%{translate:0 -1px}75%{translate:0 .500px}100%{translate:0}}
-@keyframes pluck{0%{scale:0}55%{scale:1.6}100%{scale:1}}
+@keyframes pluck{0%{scale:0}55%{scale:1.6}100%{scale:var(--end,1)}}
 .panel{transition:opacity .15s}
 .panel.dimmed{opacity:.28}
 .panel.dimmed::before,.panel.dimmed .life{animation:none}
@@ -446,3 +446,46 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .squeezed .inner{visibility:hidden}
 .squeezed .gone{display:flex}
 .squeezed{border-radius:calc(22px*var(--u))}
+
+/* Painel alto e estreito: + em cima e − embaixo do número */
+.tall .half{left:0;right:0;width:100%;justify-content:center;padding-left:0;padding-right:0}
+.tall .half.plus{bottom:calc(100% - var(--mid));padding-top:calc(var(--mid) - var(--step) - .515em)}
+.tall .half.minus{top:var(--mid);padding-top:calc(var(--step) - .515em)}
+
+#redo{position:fixed;z-index:3;height:44px;padding:0 18px 0 14px;border-radius:22px;background:var(--paper);color:var(--ink);box-shadow:0 0 0 4px var(--bg);font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+#layer:not([hidden])~#redo,body:has(#layer:not([hidden])) #redo{visibility:hidden}
+
+/* Resultado */
+.chart{flex:none;width:100%;height:auto;border-radius:24px;background:var(--card)}
+.chart path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.chart .grid{stroke:#35303F;stroke-width:1.500}
+.chart .skull{fill:var(--ink)}
+.chart text{fill:var(--muted);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.legend span{flex:1 0 auto;padding:8px 14px;border-radius:16px;background:var(--c);color:var(--ink);font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.legend b{font-family:Numeros,serif;font-size:22px;line-height:1}
+.pairBtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.flow:has(.chart){gap:14px}
+
+/* Partitura */
+.score{display:flex;flex-direction:column;gap:10px}
+.system{display:block;width:100%;height:auto;flex:none;padding:8px 0;border-radius:22px;background:var(--card)}
+.system text{fill:var(--muted);font-size:10px}
+.system .cord{stroke-width:1.600;opacity:.5;fill:none}
+.system .ring{stroke:var(--card);stroke-width:2}
+.note{cursor:pointer}
+.note .dot{transform-box:fill-box;transform-origin:center;opacity:.45;transition:opacity .2s}
+.note.played .dot{opacity:1}
+.note.live .dot{scale:1.700}
+@media (prefers-reduced-motion:no-preference){.note.live .dot{animation:pluck .35s ease-out both;--end:1.700}.cord.hum{animation:humY .5s ease-out}}
+@keyframes humY{0%{opacity:1;translate:0 -2px}20%{translate:0 2px}40%{translate:0 -1px}60%{translate:0 1px}100%{translate:0}}
+.now{flex:none;display:flex;align-items:center;gap:14px;padding:12px;border-radius:26px;background:var(--card)}
+.now .badge{min-width:52px;width:auto;padding:0 8px}
+.now>div{flex:1;min-width:0}
+.now b{display:block;font-family:Titulo,serif;font-weight:900;font-size:17px;line-height:22px;color:var(--paper);min-height:44px;display:flex;align-items:center}
+.now small{font-size:14px;color:var(--muted)}
+.now .play{width:60px;height:60px;flex:none;border-radius:30px;background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.side .flow>.score,.side .flow>.chart{grid-column:1/-1}
+.side .flow>.chart{grid-column:auto}
+.side .now{flex-wrap:wrap;justify-content:space-between}
+.side .now>div{order:3;flex:0 0 100%}
