@@ -12,7 +12,10 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Lira (botão central):** desfazer, linha do tempo, dados e moeda, quem começa, encerrar e ajustes. O histórico fica em Ajustes.
 - **Ajustes:** jogadores, formato da mesa, nomes, cores, parceiros, vida inicial, turnos e cronômetro, contadores e o lado para onde o menu abre.
 
-O histórico e a partida ficam salvos só no aparelho.
+- **Jogadores recorrentes:** em Ajustes → Jogadores, toque em quem já jogou para sentar a pessoa. O retrospecto de cada um fica no Histórico.
+- **Grupo:** em Ajustes → Grupo, crie um grupo e use o código nos outros aparelhos. Jogadores, partidas e estatísticas ficam iguais em todos; a partida em andamento fica só no aparelho em que está sendo jogada.
+
+Sem grupo, tudo fica salvo só no aparelho. Com grupo, os dados vão para o Firestore (projeto `bardo-e937b`) e quem tem o código pode ver e alterar.
 
 ## Instalar
 

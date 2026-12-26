@@ -109,10 +109,12 @@ const Grupo = {
   leave() { Object.assign(this.sync, { code: null, since: {} }); this.status = 'off'; this.store(); },
 
   soon() { clearTimeout(this.timer); if (this.sync.code) this.timer = setTimeout(() => this.run(), 1200); },
+  // Ao abrir o app e as telas que mostram dados do grupo: busca o que os outros aparelhos salvaram
+  fresh() { if (this.sync.code && !this.busy && Date.now() - (this.tried || 0) > 15000) this.run(); },
   async run() {
     if (!this.sync.code) return;
     if (this.busy) { this.again = true; return; }
-    this.busy = true; this.status = 'busy'; this.onChange();
+    this.busy = true; this.tried = Date.now(); this.status = 'busy'; this.onChange();
     try {
       const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0;
       for (const kind of ['players', 'games']) news += await this.pull(kind, base, auth);
@@ -168,4 +170,4 @@ const Grupo = {
 };
 Grupo.load();
 addEventListener('online', () => Grupo.run());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Grupo.sync.code && Date.now() - (Grupo.sync.at || 0) > 60000) Grupo.run(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Grupo.fresh(); });

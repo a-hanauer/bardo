@@ -519,7 +519,7 @@ function showDelta(i, n) {
   d.n += n; clearTimeout(d.timer);
   d.timer = setTimeout(() => { d.n = 0; update(); }, MERGE_MS);
 }
-function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som.life(i, totals()[i].life, state.start, n, side(i)); }
+function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som.life(i, totals()[i].life, n, side(i)); }
 
 /* Som: cada jogador soa do lado em que senta, e cada partida tem a sua escala */
 const side = i => Math.max(-.5, Math.min(.5, (panels[i].box.left + panels[i].box.w / 2 - frame.cx) / frame.w * 1.4));
@@ -528,7 +528,7 @@ function tune() {
   Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: SCALES[cfg.scale] ? cfg.scale : state.scale });
 }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
-  if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, state.start, e.n, side(e.p), when || .001); }
+  if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
   else if (e.type === 'cmd') Som.attack(Math.abs(e.n), side(e.from), side(e.p), when);
   else if (e.type === 'group') Som.chord(when);
   else if (e.type === 'out' && e.v) Som.fall(side(e.p), when);
@@ -1072,6 +1072,7 @@ const gameRow = g => `<div class="event"><span class="badge" style="--c:${g.winn
       <div><span class="title">${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}</span><small>${when(g)}</small></div>
       <span class="tools"><button class="flip" data-game="${g.id}" aria-label="Apagar partida">${icon('trash')}</button></span></div>`;
 function historyPage(erased = null) {
+  Grupo.fresh();
   const list = Grupo.list(), rank = Grupo.roster().filter(p => p.games).sort((a, b) => b.wins - a.wins || a.games - b.games);
   const known = list.filter(g => g.starter !== null && g.winner >= 0);
   const avg = list.length ? list.reduce((a, g) => a + g.ms, 0) / list.length : 0;
@@ -1080,7 +1081,7 @@ function historyPage(erased = null) {
       <div><b>${known.length ? Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%' : '–'}</b>quem começou venceu</div></div>
     <h2>Vitórias</h2>${rank.length ? `<div class="group">${rank.map(p => `<button class="line rank" data-who="${p.id}" style="--c:${p.color}"><span>${esc(p.name)}</span><i><u style="width:${100 * p.wins / p.games}%"></u></i><b>${p.wins}/${p.games}</b>${icon('go')}</button>`).join('')}</div>` : '<p>Dê nome aos jogadores, em Ajustes, para acompanhar as vitórias de cada um.</p>'}
     <h2>Partidas</h2>${list.map(gameRow).reverse().join('')}`;
-  screen({ title: 'Histórico', back: () => settings(), body, foot: erased ? toast('Partida apagada') : '' }, b => {
+  screen({ title: 'Histórico', note: Grupo.sync.code ? 'Partidas de todo o grupo' : '', back: () => settings(), body, foot: erased ? toast('Partida apagada') : '' }, b => {
     if (b.dataset.who) return playerPage(b.dataset.who, () => historyPage());
     if (b.dataset.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
     Grupo.drop(b.dataset.game); historyPage(b.dataset.game);
@@ -1140,6 +1141,7 @@ Grupo.onChange = news => {
   const at = ($('.page', layer) || { dataset: {} }).dataset.key;
   if (at === 'Grupo' && Grupo.sync.code) groupPage();
   else if (news && at === 'Histórico') historyPage();
+  else if (news && at === 'Jogadores' && editing === null && document.activeElement.tagName !== 'INPUT') settings('nomes'); // não interrompe quem está digitando
 };
 
 /* ---------- Ajustes ---------- */
@@ -1151,6 +1153,7 @@ const TURNS = [['off', 'Desligado', 'Ninguém precisa passar a vez'], ['count', 
 const titleOf = (list, v) => list.find(o => o[0] === v)[1];
 
 function settings(where = 'lista') {
+  if (where === 'nomes') Grupo.fresh();
   const go = (to, label, value, ic) => `<button class="line" data-to="${to}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}</span><em>${value}</em>${icon('go')}</button>`;
   const toggle = (key, label, note, ic) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}<small>${note}</small></span><i class="switch"></i></button>`;
   const choose = (key, list) => `<div class="group" role="radiogroup">${list.map(([v, t, n]) =>
@@ -1682,3 +1685,4 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 tune();
 build();
 keepAwake();
+Grupo.fresh();

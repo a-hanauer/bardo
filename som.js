@@ -1,5 +1,5 @@
-/* Som do Bardo: cordas geradas na hora, sem arquivos. Cada partida tem a sua escala (modo medieval),
-   e a altura da nota é a vida: quem está bem soa agudo, quem está morrendo soa grave. */
+/* Som do Bardo: cordas geradas na hora, sem arquivos. Cada partida tem a sua escala (modo medieval)
+   e cada jogador, a sua frase dentro dela: dá para saber de ouvido de quem é a vida que mudou. */
 const SCALES = {
   dorico: { name: 'Aventura', note: 'Modo dórico', root: 220, steps: [0, 3, 5, 7, 9, 10] },
   mixolidio: { name: 'Taverna', note: 'Modo mixolídio', root: 196, steps: [0, 2, 4, 7, 9, 10] },
@@ -7,8 +7,9 @@ const SCALES = {
   frigio: { name: 'Trevas', note: 'Modo frígio', root: 164.81, steps: [0, 1, 3, 5, 7, 10] },
   eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] }
 };
+const PHRASES = [[0, 2, 3, 6, 4], [8, 7, 9, 6, 7], [4, 6, 3, 5, 2], [12, 10, 11, 9, 10], [14, 12, 13, 10, 11], [6, 4, 5, 2, 0]]; // graus da escala da partida
 const Som = {
-  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, scale: 'dorico', runs: {}, queue: [],
+  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, scale: 'dorico', queue: [],
 
   /* O navegador só libera áudio dentro de um toque: isto roda a cada toque, até dar certo */
   wake() {
@@ -74,14 +75,10 @@ const Som = {
   },
   run(list, gap, vol, side) { list.forEach((d, i) => this.pluck(d, i * gap, vol, side)); },
 
-  /* life, start: vida agora e inicial. Toques seguidos do mesmo jogador andam nota a nota pela escala */
-  life(p, life, start, n, side, when = 0) {
-    const now = Date.now(), last = this.runs[p], dir = Math.sign(n), size = Math.abs(n);
-    let d = Math.max(0, Math.min(18, Math.round(life / start * 12)));
-    if (!when && last && now - last.t < 1500) d = Math.max(0, Math.min(18, last.d + dir));
-    if (!when) this.runs[p] = { d, t: now };
-    const k = size < 5 ? 1 : Math.min(6, Math.ceil(size / 2));
-    for (let i = 0; i < k; i++) this.pluck(d + dir * i, when + i * .055, .75 - i * .04, side);
+  /* Cada jogador tem a sua frase de cinco notas. A vida diz em que nota ela está: perder anda para a frente, ganhar volta */
+  life(p, life, n, side, when = 0) {
+    const dir = Math.sign(n), size = Math.abs(n), own = PHRASES[p], k = size < 5 ? 1 : Math.min(6, Math.ceil(size / 2));
+    for (let i = 0; i < k; i++) this.pluck(own[(((dir * (k - 1 - i) - life) % 5) + 5) % 5], when + i * .055, .75 - i * .04, side);
   },
   attack(n, from, to, when = 0) {
     const k = Math.max(3, Math.min(7, n));
