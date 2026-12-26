@@ -8,8 +8,16 @@ const SCALES = {
   eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] }
 };
 const PHRASES = [[0, 2, 3, 6, 4], [8, 7, 9, 6, 7], [4, 6, 3, 5, 2], [12, 10, 11, 9, 10], [14, 12, 13, 10, 11], [6, 4, 5, 2, 0]]; // graus da escala da partida
+// Ambientes: tempo da cauda, atraso até o eco chegar, brilho no começo e no fim da cauda, volume do eco
+const ROOMS = {
+  seco: { name: 'Seco', wet: 0 },
+  atual: { name: 'Atual', time: 1.3, wet: .2 },
+  taverna: { name: 'Taverna', time: .9, gap: .008, open: .55, close: .12, early: 9, wet: .5 },
+  salao: { name: 'Salão de pedra', time: 2.2, gap: .02, open: .5, close: .06, early: 7, wet: .6 },
+  catedral: { name: 'Catedral', time: 4.5, gap: .045, open: .4, close: .03, early: 4, wet: .75 }
+};
 const Som = {
-  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, scale: 'dorico', queue: [],
+  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, scale: 'dorico', space: 'atual', queue: [],
 
   /* O navegador só libera áudio dentro de um toque: isto roda a cada toque, até dar certo */
   wake() {
@@ -22,17 +30,35 @@ const Som = {
       this.strings = {}; this.voices = 0;
       this.out = c.createGain();
       limit.threshold.value = -14; limit.ratio.value = 6;
-      const n = Math.floor(c.sampleRate * 1.3), air = c.createBuffer(2, n, c.sampleRate); // eco curto, de salão de pedra
-      for (let k = 0; k < 2; k++) {
-        const a = air.getChannelData(k); let y = 0;
-        for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * .3; a[i] = y * Math.pow(1 - i / n, 3); }
-      }
-      room.buffer = air; wet.gain.value = .2;
-      this.out.connect(limit); this.out.connect(room); room.connect(wet); wet.connect(limit); limit.connect(c.destination);
+      const cut = c.createBiquadFilter(); cut.type = 'highpass'; this.echo = { room, wet, cut };
+      this.out.connect(limit); this.out.connect(cut); cut.connect(room); room.connect(wet); wet.connect(limit); limit.connect(c.destination);
+      this.setRoom(this.space);
     }
     this.out.gain.value = [0, .45, 1][this.level];
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     return true;
+  },
+  /* O eco também é gerado: ruído que some aos poucos e fica mais abafado, como o som batendo na pedra */
+  setRoom(k) {
+    this.space = k;
+    if (!this.echo) return;
+    const { room, wet, cut } = this.echo, R = ROOMS[k];
+    wet.gain.value = R.wet; if (!R.time) return;
+    cut.frequency.value = R.gap ? 170 : 10; // sem os graves, o eco não embola a nota seguinte
+    room.buffer = this.air(this.ctx, R);
+  },
+  air(c, R) {
+    const sr = c.sampleRate, n = Math.floor(sr * R.time), buf = c.createBuffer(2, n, sr), pre = Math.floor(sr * (R.gap || 0));
+    for (let k = 0; k < 2; k++) {
+      const a = buf.getChannelData(k); let y = 0;
+      for (let i = pre; i < n; i++) {
+        const t = (i - pre) / (n - pre), shut = R.gap ? R.close + (R.open - R.close) * Math.pow(1 - t, 4) : .3;
+        y += ((Math.random() * 2 - 1) - y) * shut;
+        a[i] = y * (R.gap ? Math.pow(.001, t) * (1 - t) / Math.sqrt(shut) * Math.min(1, (i - pre) / (sr * .012)) : Math.pow(1 - t, 3));
+      }
+      for (let e = 0; e < (R.early || 0); e++) a[pre + Math.floor(sr * (.004 + .055 * Math.random() * (1 + R.gap * 20)))] += (Math.random() < .5 ? -1 : 1) * (1.6 - e * .12); // primeiras batidas nas paredes
+    }
+    return buf;
   },
   /* 'ambient' toca junto com a música de outros apps e respeita a chave de silencioso do iPhone; 'playback' ignora a chave */
   session() { try { if (navigator.audioSession) navigator.audioSession.type = this.loud ? 'playback' : 'ambient'; } catch (e) { /* navegador sem esse controle */ } },
