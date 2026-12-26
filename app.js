@@ -202,7 +202,7 @@ function layout() {
     const gap = Math.hypot(hx - cx, hy - y), pad = gap < 130 ? 34 : 10;
     $('.head', el).style.maxWidth = (pad === 34 ? w - 20 : Math.min(w - 20, 2 * (gap - 46))) + 'px';
     Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
-    el.style.setProperty('--life', Math.max(44, Math.min((h - pad - 78) * 1.3, w * 0.4, 180)) + 'px');
+    el.style.setProperty('--life', Math.max(44, Math.min(pad === 34 && turned ? (h - pad - 78) / 0.72 : (h - pad - 78) * 1.3, w * 0.4, 180)) + 'px');
     el.classList.toggle('narrow', w < 250);
   });
 }
@@ -241,7 +241,7 @@ function update() {
       (p.out ? '<span class="tag">ELIMINADO</span>'
         : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
-        : !turn && state.starter === i ? '<span class="tag first">COMEÇOU</span>' : '') +
+        : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first">COMEÇOU</span>' : '') +
       (d && d.n ? `<span class="tag delta">${d.n > 0 ? '+' : '−'}${Math.abs(d.n)}</span>` : '');
     const life = $('.life', el);
     life.textContent = String(p.life).replace('-', '−');
@@ -321,7 +321,7 @@ function tick() {
   spots.forEach(el => {
     const left = cfg.turnMin * 60000 - (now - turn.t);
     const ms = cfg.turnMode === 'total' ? spent[+el.dataset.p] : cfg.turnMode === 'down' ? left : now - turn.t;
-    el.textContent = fmt(Math.abs(ms) < 1000 ? 0 : ms);
+    el.textContent = !spent[+el.dataset.p] && el.parentNode.classList.contains('idle') ? '' : fmt(Math.abs(ms) < 1000 ? 0 : ms);
     el.parentNode.classList.toggle('late', cfg.turnMode === 'down' && left < 0);
   });
 }
@@ -349,21 +349,24 @@ function checkOut() {
     state.stay[i] = kept;
     const fresh = why.find(r => !kept.includes(r[0]));
     if (players[i].out || !fresh) continue;
-    const box = sheet(i);
-    box.innerHTML = `<h2>${fresh[1]}</h2><div class="ask">${name(i)} está fora?</div>
-      <div class="actions"><button class="pillBtn ghost" data-act="stay">Continua no jogo</button><button class="pillBtn" data-act="out">Eliminar</button></div>`;
-    box.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
-      close();
-      if (b.dataset.act === 'out') setOut(i, true);
-      else { state.stay[i] = keys; save(); checkSoon(); }
-    };
+    askOut(i, fresh[1], () => { state.stay[i] = keys; save(); checkSoon(); });
     return;
   }
   const left = alive();
   if (left.length > 1) state.finishAsked = false;
   else if (left.length === 1 && !state.finishAsked) { state.finishAsked = true; finishPage(left[0]); }
   save();
+}
+function askOut(i, why, stay = () => {}) {
+  const box = sheet(i);
+  box.classList.add('dark');
+  box.innerHTML = `${why ? `<h2>${why}</h2>` : ''}<div class="ask">${name(i)} está fora?</div>
+    <div class="actions"><button class="pillBtn ghost" data-act="stay">Continua no jogo</button><button class="pillBtn" data-act="out">Eliminar</button></div>`;
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    close();
+    if (b.dataset.act === 'out') setOut(i, true); else stay();
+  };
 }
 function setOut(i, v) {
   if (!v) state.stay = { ...state.stay, [i]: reasons(totals()[i]).map(r => r[0]) };
@@ -411,9 +414,11 @@ function bindPanel(el, i) {
     menuBtn.classList.toggle('aim', all);
     panels.forEach(p => p.classList.toggle('target', (all || p === over) && p !== el && !p.classList.contains('out')));
     arrow.style.display = 'block';
-    const line = $('line', arrow), dot = $('circle', arrow);
-    line.setAttribute('x1', g.x); line.setAttribute('y1', g.y);
-    line.setAttribute('x2', e.clientX); line.setAttribute('y2', e.clientY);
+    const dot = $('circle', arrow);
+    arrow.querySelectorAll('line').forEach(line => {
+      line.setAttribute('x1', g.x); line.setAttribute('y1', g.y);
+      line.setAttribute('x2', e.clientX); line.setAttribute('y2', e.clientY);
+    });
     dot.setAttribute('cx', e.clientX); dot.setAttribute('cy', e.clientY);
   });
   el.addEventListener('pointerup', e => {
@@ -429,6 +434,7 @@ function bindPanel(el, i) {
       else if (over && over !== el) damageSheet(i, +over.dataset.i);
     } else if (!held) {
       if (small) smallTap(small);
+      else if (el.classList.contains('out')) playerSheet(i, 'dano');
       else if (step) changeLife(i, step);
       else if (strip) playerSheet(i, 'dano');
     }
@@ -440,7 +446,8 @@ function bindPanel(el, i) {
     if (e.detail !== 0) return;
     const half = e.target.closest('.half'), small = e.target.closest('.pass,.mark');
     if (small) smallTap(small);
-    else if (half) { if (!el.classList.contains('out')) changeLife(i, +half.dataset.step); }
+    else if (el.classList.contains('out')) playerSheet(i, 'dano');
+    else if (half) changeLife(i, +half.dataset.step);
     else if (e.target.closest('.strip')) playerSheet(i, 'dano');
   });
 }
@@ -462,6 +469,8 @@ function sheet(i) {
   return $('.sheet', layer);
 }
 
+const topBar = title => `<div class="top"><h2>${title}</h2><button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>`;
+
 function damageSheet(from, to) {
   const box = sheet(to), two = cfg.players[from].partner;
   // Sugere o último dano causado por esse comandante
@@ -472,11 +481,11 @@ function damageSheet(from, to) {
   const step = v => `<button data-n="${v}" aria-label="${v > 0 ? 'Mais' : 'Menos'} ${Math.abs(v)}">${v > 0 ? '+' : '−'}${Math.abs(v) > 1 ? Math.abs(v) : ''}</button>`;
   const paint = () => {
     const life = totals()[to].life;
-    box.innerHTML = `<h2>${glyph('sword')}${name(from)} atacou ${name(to)}</h2>
+    const after = v => String(v).replace('-', '−');
+    box.innerHTML = `${topBar(`${glyph('sword')}${name(from)} atacou ${name(to)}`)}<div class="body">
       ${two ? `<div class="tabs">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">Comandante ${'AB'[j]}</button>`).join('')}</div>` : ''}
       <div class="dial" style="--c:${color(from)}">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
-      <div class="actions"><button class="pillBtn ghost" data-act="cancel">Cancelar</button>
-      <button class="pillBtn" data-act="ok">Vida ${String(life).replace('-', '−')} → ${String(life - n).replace('-', '−')}</button></div>`;
+      <button class="pillBtn go" data-act="ok">Confirmar: vida ${after(life)} → ${after(life - n)}</button></div>`;
   };
   paint();
   box.onclick = e => {
@@ -522,7 +531,8 @@ function playerSheet(i, tab) {
     const n = tiles.length + 1, tallTiles = wide && n <= 9;
     const cols = wide ? Math.ceil(n / 2) : n > 12 ? 3 : 2;
     return `<div class="tiles-grid ${tallTiles ? 'high' : 'low'}" style="${tallTiles ? '' : `grid-template-columns:repeat(${cols},minmax(0,1fr))`}">${tiles.join('')}
-      <button class="add" data-act="pick">${icon('plus')}<span>Extra</span></button></div>`;
+      <div class="ends${!wide && tiles.length % cols === 0 ? ' across' : ''}"><button class="add" data-act="pick">${icon('plus')}<span>Extra</span></button>
+      <button class="add" data-act="out">${p.out ? icon('undo') : glyph('skull')}<span>${p.out ? 'Voltar ao jogo' : 'Eliminar'}</span></button></div></div>`;
   };
   const active = (k, now) => k === 'day' ? !!now.day : MARKS[k] ? now.marks[k] === i : !!now.players[i][k] || pinned(i).includes(k);
   const picker = now => `<div class="picker" style="--n:${wide ? 8 : 3}">${EXTRAS.map(k => {
@@ -532,9 +542,8 @@ function playerSheet(i, tab) {
   const mesa = now => {
     const foes = alive().filter(j => j !== i).length;
     return `<div class="dial" style="--c:${color(i)}"><button data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button data-amount="1" aria-label="Mais 1">+</button></div>
-      <div class="effects"><button data-group="foes">Cada oponente perde ${amount}</button><button data-group="all">Todos perdem ${amount}, eu também</button>
-      <button data-group="drain">Oponentes perdem ${amount}, ganho ${amount}</button><button data-group="total">Oponentes perdem ${amount}, ganho ${amount * foes}</button></div>
-      <button class="link" data-act="out">${now.players[i].out ? 'Voltar ao jogo' : 'Eliminar ' + name(i)}</button>`;
+      <div class="effects">${[['foes', 0], ['all', -amount], ['drain', amount], ['total', amount * foes]].map(([g, me]) =>
+        `<button data-group="${g}"><span>Oponentes −${amount}</span>${me ? `<b class="${me > 0 ? 'gain' : ''}">Eu ${me > 0 ? '+' : '−'}${Math.abs(me)}</b>` : ''}</button>`).join('')}</div>`;
   };
 
   const paint = () => {
@@ -542,7 +551,7 @@ function playerSheet(i, tab) {
     const tabs = [['dano', 'sword', 'Individual'], ['mesa', 'burst', 'Global']].map(([t, g, label]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('');
     box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="Voltar">${icon('back')}</button><h2>Colocar um extra</h2>`
       : `<span class="me" style="--c:${color(i)}">${name(i)}</span><div class="tabs">${tabs}</div>`}
-      <button class="sq exit" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
+      <button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
       <div class="body">${picking ? picker(now) : tab === 'mesa' ? mesa(now) : damage(now)}</div>`;
   };
   paint();
@@ -554,7 +563,7 @@ function playerSheet(i, tab) {
     else if (d.tab) tab = d.tab;
     else if (d.amount) amount = Math.max(1, amount + +d.amount);
     else if (d.group) { group(i, d.group, amount); return close(); }
-    else if (d.act === 'out') { close(); return setOut(i, !p.out); }
+    else if (d.act === 'out') { if (!p.out) return askOut(i); close(); return setOut(i, false); }
     else if (d.add) {
       picking = false;
       if (d.add === 'day') add({ type: 'day', v: 'day', n: 0 }, false);
@@ -591,9 +600,9 @@ function group(i, mode, n) {
 /* Tocar na coroa ou na iniciativa: escolher quem fica com ela */
 function markSheet(mark) {
   const holder = situation().marks[mark], box = sheet(holder);
-  box.innerHTML = `<h2>${glyph(mark)}${MARKS[mark].name}: passar para</h2><div class="actions">${alive().filter(j => j !== holder).map(j =>
-    `<button class="pillBtn who" data-i="${j}" style="--c:${color(j)}">${name(j)}</button>`).join('')}</div>
-    <div class="actions"><button class="pillBtn ghost" data-act="none">Ninguém</button><button class="pillBtn" data-act="close">Cancelar</button></div>`;
+  box.classList.add('dark');
+  box.innerHTML = `${topBar(`${glyph(mark)}Passar ${mark === 'monarch' ? 'a coroa' : 'a iniciativa'} para`)}<div class="body"><div class="heirs">${alive().filter(j => j !== holder).map(j =>
+    `<button data-i="${j}" style="--c:${color(j)}">${name(j)}</button>`).join('')}<button class="none" data-act="none">Ninguém</button></div></div>`;
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     close();
@@ -639,7 +648,7 @@ const RING = [ // em sentido horário, a partir do topo
 ];
 function ring(animate = true) {
   const r = menuBtn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const last = lastEvent(), above = cy > 310;
+  const last = lastEvent(), above = cy > 288;
   open(`<div class="ring${animate ? ' enter' : ''}" role="dialog" aria-label="Menu">
     <div class="lastMove" style="top:${cy + (above ? -222 : 224)}px"><span>${last ? describe(last).title : 'Nada para desfazer'}</span></div>
     ${RING.map(([k, label], i) => {
@@ -681,9 +690,9 @@ function help() {
 function changeCount(count) {
   const mesa = () => settings('mesa');
   if (!state.events.length) return startGame(count, mesa);
-  screen({ title: `Mudar para ${count} jogadores?`, back: mesa, body: '<p>Isso encerra a partida atual.</p>',
-    foot: `<button class="wide" data-act="save">Salvar o resultado antes</button>
-    <button class="wide dark" data-act="go">Descartar e mudar</button>` }, b => b.dataset.act === 'go' ? startGame(count, mesa) : finishPage(alive().length === 1 ? alive()[0] : null, count));
+  screen({ title: `Mudar para ${count}?`, back: mesa, body: `<p>A mesa com ${count} jogadores começa uma partida nova. O que fazer com a atual?</p>`,
+    foot: `<button class="wide" data-act="save">Salvar o resultado</button>
+    <button class="wide dark" data-act="go">Descartar</button>` }, b => b.dataset.act === 'go' ? startGame(count, mesa) : finishPage(alive().length === 1 ? alive()[0] : null, count));
 }
 function startGame(count, done) {
   state = fresh(count);
@@ -698,10 +707,10 @@ function finishPage(winner, count = state.count) {
   const turn = turnInfo(), end = Date.now();
   const paint = () => screen({ title: 'Encerrar', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
     body: `<h2>Quem venceu?</h2><div class="tiles">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}" aria-pressed="${winner === i}">${name(i)}</button>`).join('')}
-    <button class="row" data-i="-1" aria-pressed="${winner === -1}">Empate</button></div>
+    <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1" aria-pressed="${winner === -1}">Empate</button></div>
     <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
     <div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${bracket === n}">${n}</button>`).join('')}</div>`,
-    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>Salvar e começar outra</button>
+    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : 'Salvar e começar outra'}</button>
     <button class="wide dark" data-act="drop">${sure ? 'Toque de novo para descartar' : 'Descartar e começar outra'}</button>` }, b => {
     if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
@@ -720,7 +729,8 @@ function finishPage(winner, count = state.count) {
 }
 const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
-function historyPage(asking = null) {
+const toast = (text) => `<div class="toast" role="status"><span>${text}</span><button data-act="restore">Restaurar</button></div>`;
+function historyPage(erased = null) {
   const list = read(HIST_KEY) || [], by = {};
   list.forEach(g => g.names.forEach((n, i) => { const r = by[n] = by[n] || { w: 0, g: 0, c: g.colors[i] }; r.g++; r.c = g.colors[i]; if (g.winner === i) r.w++; }));
   const rank = Object.entries(by).sort((a, b) => b[1].w - a[1].w || a[1].g - b[1].g);
@@ -731,21 +741,20 @@ function historyPage(asking = null) {
       <div><b>${known.length ? Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%' : '–'}</b>quem começou venceu</div></div>
     <h2>Vitórias</h2>${rank.map(([n, r]) => `<div class="rank" style="--c:${r.c}"><span>${esc(n)}</span><i><u style="width:${100 * r.w / r.g}%"></u></i><b>${r.w}/${r.g}</b></div>`).join('')}
     <h2>Partidas</h2>${list.map((g, k) => `<div class="event"><span class="badge" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : glyph('monarch')}</span>
-      <div><span class="title">${g.winner < 0 ? 'Empate' : esc(g.names[g.winner]) + ' venceu'}</span><small>${new Date(g.t).toLocaleDateString('pt-BR')}, ${duration(g.ms)}${g.rounds ? `, ${g.rounds} rod.` : ''}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}</small></div>
-      <button data-k="${k}">${asking === k ? 'Confirmar' : 'Apagar'}</button></div>`).reverse().join('')}`;
-  screen({ title: 'Histórico', back: () => settings(), body }, b => {
-    const k = +b.dataset.k;
-    if (asking !== k) return historyPage(k);
-    list.splice(k, 1);
-    try { localStorage.setItem(HIST_KEY, JSON.stringify(list)); } catch (e) { /* segue sem salvar */ }
-    historyPage();
+      <div><span class="title">${g.winner < 0 ? 'Empate' : esc(g.names[g.winner]) + ' venceu'}</span><small>${new Date(g.t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace(' de ', ' ').replace('.', '')}, ${duration(g.ms)}${g.rounds ? `, ${g.rounds} ${g.rounds > 1 ? 'rodadas' : 'rodada'}` : ''}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}</small></div>
+      <span class="tools"><button class="flip" data-k="${k}" aria-label="Apagar partida">${icon('trash')}</button></span></div>`).reverse().join('')}`;
+  const keep = l => { try { localStorage.setItem(HIST_KEY, JSON.stringify(l)); } catch (e) { /* segue sem salvar */ } };
+  screen({ title: 'Histórico', back: () => settings(), body, foot: erased ? toast('Partida apagada') : '' }, b => {
+    if (b.dataset.act === 'restore') { keep(erased); return historyPage(); }
+    keep(list.filter((g, k) => k !== +b.dataset.k));
+    historyPage(list);
   });
 }
 
 /* ---------- Ajustes ---------- */
 let editing = null; // jogador com a paleta aberta
 const LIFE = [[20, '20', 'Duelos com 60 cartas'], [25, '25', 'Brawl entre 2 jogadores'], [30, '30', 'Brawl em grupo'], [40, '40', 'Commander']];
-const HOLD = [[0, 'Nada', 'Segurar não faz efeito'], [5, '5', 'De 5 em 5'], [10, '10', 'De 10 em 10']];
+const HOLD = [[0, 'Nada', ''], [5, 'De 5 em 5', ''], [10, 'De 10 em 10', '']];
 const ZEROS = [['dim', 'Discretos', 'Só um ponto na cor do oponente'], ['show', 'Com número', 'Todos os zeros à vista'], ['hide', 'Ocultos', 'Aparecem quando saem do zero']];
 const TURNS = [['off', 'Desligado', 'Ninguém precisa passar a vez'], ['count', 'Só passar', 'Conta as rodadas, sem relógio'], ['up', 'Cronômetro', 'Tempo do turno atual'], ['down', 'Regressivo', 'Limite de tempo por turno'], ['total', 'Tempo total', 'Soma de cada jogador na partida']];
 const titleOf = (list, v) => list.find(o => o[0] === v)[1];
@@ -754,7 +763,7 @@ function settings(where = 'lista') {
   const go = (to, label, value) => `<button class="line" data-to="${to}"><span>${label}</span><em>${value}</em>${icon('go')}</button>`;
   const toggle = (key, label, note) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}"><span>${label}<small>${note}</small></span><i class="switch"></i></button>`;
   const choose = (key, list) => `<div class="group" role="radiogroup">${list.map(([v, t, n]) =>
-    `<button class="line" role="radio" aria-checked="${cfg[key] === v}" data-set="${key}" data-v="${v}"><span>${t}<small>${n}</small></span>${cfg[key] === v ? icon('check') : ''}</button>`).join('')}</div>`;
+    `<button class="line" role="radio" aria-checked="${cfg[key] === v}" data-set="${key}" data-v="${v}"><span>${t}${n ? `<small>${n}</small>` : ''}</span>${cfg[key] === v ? icon('check') : ''}</button>`).join('')}</div>`;
   const seg = (attr, list, on) => `<div class="seg" style="--n:${list.length}">${list.map(n => `<button ${attr} data-v="${n}" aria-pressed="${n === on}">${n}</button>`).join('')}</div>`;
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
@@ -813,7 +822,7 @@ function settings(where = 'lista') {
 const random = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 function starterPage() {
   // ✕ fecha sem insistir, mesmo com os turnos ligados
-  screen({ title: 'Quem começa', mark: 'start', exit: close, body: `<button class="wide" data-act="draw">Sortear</button><h2>Ou escolha</h2>
+  screen({ title: 'Quem começa', mark: 'start', exit: close, foot: '<button class="wide" data-act="draw">Sortear</button>', body: `<h2>Escolha ou sorteie</h2>
     ${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}">${name(i)}</button>`).join('')}` }, b => {
     needsDraw = false;
     close();
@@ -872,9 +881,16 @@ function announce(i) {
   };
 }
 
-function dice(sides = 20) {
-  const coin = sides === 2, value = random(sides) + 1;
-  screen({ title: 'Dados e moeda', mark: 'dice', body: `<div class="result${coin ? ' coin' : ''}" aria-live="polite">${coin ? ['Cara', 'Coroa'][value - 1] : value}<small>${coin ? 'Moeda' : 'd' + sides}</small></div>`,
+let rolls = [];
+function dice(sides) {
+  if (!sides) rolls = [];
+  else rolls = [{ sides, v: random(sides) + 1 }, ...rolls].slice(0, 6);
+  const say = r => r.sides === 2 ? ['Cara', 'Coroa'][r.v - 1] : r.v, label = r => r.sides === 2 ? 'Moeda' : 'd' + r.sides;
+  const now = rolls[0], before = rolls.slice(1);
+  screen({ title: 'Dados e moeda', mark: 'dice', body: now
+    ? `<button class="result${now.sides === 2 ? ' coin' : ''}" data-sides="${sides}" aria-live="polite" aria-label="${label(now)}: ${say(now)}. Tocar para rolar de novo"><b>${say(now)}</b><small>${label(now)}, toque para rolar de novo</small></button>
+      ${before.length ? `<p class="before">Antes: ${before.map(r => `${say(r)} <small>(${label(r)})</small>`).join(', ')}</p>` : ''}`
+    : '<p class="result idle">Escolha um dado</p>',
     foot: `<div class="seg" style="--n:4">${[4, 6, 8, 10, 12, 20, 100, 2].map(n => `<button data-sides="${n}" aria-pressed="${n === sides}">${n === 2 ? 'Moeda' : 'd' + n}</button>`).join('')}</div>` }, b => dice(+b.dataset.sides));
 }
 
@@ -882,17 +898,17 @@ function describe(e) {
   const sign = e.n > 0 ? '+' : '−', abs = Math.abs(e.n), who = e.p === null || e.p === undefined ? '' : name(e.p);
   const ab = e.type === 'cmd' && cfg.players[e.from].partner || e.type === 'tax' && cfg.players[e.p].partner ? ' ' + 'AB'[e.k || 0] : '';
   switch (e.type) {
-    case 'life': return { badge: sign + abs, title: `${who} ${e.n > 0 ? 'ganhou' : 'perdeu'} ${abs} de vida`, kind: 'Vida' };
+    case 'life': return { badge: sign + abs, title: `${who} ${e.n > 0 ? 'ganhou' : 'perdeu'} ${abs} de vida` };
     case 'cmd': return { badge: (e.n > 0 ? '−' : '+') + abs, title: e.n > 0 ? `${name(e.from)} atacou ${who}` : `Correção de dano em ${who}`, kind: 'Dano de comandante' + ab };
-    case 'tax': return { badge: sign + abs, title: `${who}: taxa ${sign}${abs}`, kind: 'Taxa de comandante' + ab };
-    case 'group': return { badge: '−' + abs, title: e.targets.includes(e.p) ? `Todos perderam ${abs}` : `Oponentes de ${who} perderam ${abs}`, kind: e.gain ? `Dreno, ${who} ganhou ${e.gain}` : 'Dano na mesa' };
-    case 'mark': return { badge: glyph(e.mark), title: e.p === null ? `Ninguém com ${e.mark === 'monarch' ? 'a coroa' : 'a iniciativa'}` : `${who} ${e.mark === 'monarch' ? 'virou monarca' : 'tomou a iniciativa'}`, kind: MARKS[e.mark].name };
-    case 'day': return { badge: e.v ? glyph(e.v === 'night' ? 'moon' : 'sun') : '–', title: { day: 'Virou dia', night: 'Virou noite' }[e.v] || 'Ciclo de dia e noite encerrado', kind: 'Dia e noite' };
-    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? 'foi eliminado' : 'voltou ao jogo'}`, kind: 'Eliminação' };
+    case 'tax': return { badge: sign + abs, title: `${who}: ${sign}${abs} de taxa${ab}` };
+    case 'group': return { badge: '−' + abs, title: e.targets.includes(e.p) ? `Todos perderam ${abs}` : `Oponentes de ${who} perderam ${abs}`, kind: e.gain ? `${who} ganhou ${e.gain}` : '' };
+    case 'mark': return { badge: glyph(e.mark), title: e.p === null ? `Ninguém com ${e.mark === 'monarch' ? 'a coroa' : 'a iniciativa'}` : `${who} ${e.mark === 'monarch' ? 'virou monarca' : 'tomou a iniciativa'}` };
+    case 'day': return { badge: e.v ? glyph(e.v === 'night' ? 'moon' : 'sun') : '–', title: { day: 'Virou dia', night: 'Virou noite' }[e.v] || 'Ciclo de dia e noite encerrado' };
+    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? 'foi eliminado' : 'voltou ao jogo'}` };
     case 'turn': return { badge: e.round, title: `Vez de ${who}`, kind: 'Rodada ' + e.round };
-    case 'reset': return { badge: '0', title: `${who} zerou storm e mana`, kind: 'Extras' };
-    case 'blessing': return { badge: sign, title: `${who} ${e.n > 0 ? 'recebeu' : 'perdeu'} a bênção da cidade`, kind: 'Bênção da cidade' };
-    default: return { badge: sign + abs, title: `${who}: ${COUNTERS[e.type].name.toLowerCase()} ${sign}${abs}`, kind: COUNTERS[e.type].name };
+    case 'reset': return { badge: '0', title: `${who} zerou storm e mana` };
+    case 'blessing': return { badge: sign, title: `${who} ${e.n > 0 ? 'recebeu' : 'perdeu'} a bênção da cidade` };
+    default: return { badge: sign + abs, title: `${who}: ${sign}${abs} de ${COUNTERS[e.type].name.toLowerCase()}` };
   }
 }
 const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`; };
@@ -904,7 +920,7 @@ function timeline(erased = null) {
     const d = describe(e);
     if (e.type === 'turn') return e.undone ? '' : `<div class="turnLine">Rodada ${e.round}, vez de ${name(e.p)}</div>`;
     return `<div class="event${e.undone ? ' undone' : ''}"><span class="badge" style="--c:${e.p === null || e.p === undefined ? '#F1EDF9' : color(e.p)}">${d.badge}</span>
-      <div><span class="title">${d.title}</span><small>${d.kind}, ${e.undone ? 'desfeito' : ago(e.t)}</small></div>
+      <div><span class="title">${d.title}</span><small>${d.kind ? d.kind + ', ' : ''}${e.undone ? 'desfeito' : ago(e.t)}</small></div>
       <span class="tools"><button class="flip" data-k="${k}" aria-label="${e.undone ? 'Refazer' : 'Desfazer'}: ${d.title}">${icon(e.undone ? 'redo' : 'undo')}</button>
       <button class="flip" data-erase="${k}" aria-label="Apagar: ${d.title}">${icon('trash')}</button></span></div>`;
   }).reverse().join('');
@@ -919,7 +935,7 @@ function timeline(erased = null) {
   screen({ title: 'Linha do tempo', mark: 'time', note: `${turn ? `Rodada ${turn.round}, ` : ''}${duration(Date.now() - began())}`,
     body: (undone > 1 ? `<button class="sweep" data-act="sweep">${icon('trash')}Apagar os ${undone} desfeitos</button>` : '') +
       (items || '<p>Nada por aqui. Cada mudança na mesa aparece nesta tela.</p>'),
-    foot: gone ? `<div class="toast" role="status"><span>${gone > 1 ? gone + ' eventos apagados' : 'Evento apagado'}</span><button data-act="restore">Restaurar</button></div>` : '' }, b => {
+    foot: gone ? toast(gone > 1 ? gone + ' eventos apagados' : 'Evento apagado') : '' }, b => {
     const d = b.dataset;
     if (d.act === 'restore') { state.events = erased; save(); update(); return timeline(); }
     if (d.act === 'sweep') return erase(e => !e.undone);
