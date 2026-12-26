@@ -22,12 +22,11 @@ const GLYPHS = {
   initiative: 'M12.300.500C12.800 4.500 17.500 6 17.500 11a5.500 5.500 0 01-11 0C6.500 8.200 8.600 7.400 9.200 4.600c1.200.9 1.700 1.700 1.900 2.900 1.200-1.700 1.700-4 1.200-7zM9 18h6l-1.200 5.500h-3.600z',
   sword: 'M22 2l-1.200 5.500-9 9-4.300-4.300 9-9zM5.800 11.800l6.400 6.400-1.900 1.900-2-1.300-3.100 3.700-3.700-3.700 3.700-3.100-1.300-2z',
   burst: 'M12 .500l2.600 6.200L20.800 3.200 17.300 9.400 23.500 12l-6.200 2.600 3.500 6.200-6.200-3.500L12 23.500l-2.600-6.200-6.200 3.500 3.500-6.200L.500 12l6.200-2.600L3.200 3.200l6.200 3.500z',
-  dots: 'M4.500 9a3 3 0 100 6 3 3 0 000-6zM12 9a3 3 0 100 6 3 3 0 000-6zM19.500 9a3 3 0 100 6 3 3 0 000-6z',
   moon: 'M21 14.500A9.500 9.500 0 019.500 3 9.500 9.500 0 1021 14.500z',
   sun: 'M12 7a5 5 0 100 10 5 5 0 000-10zM10.800 1h2.400v4h-2.400zM10.800 19h2.400v4h-2.400zM1 10.800h4v2.400H1zM19 10.800h4v2.400h-4zM4.900 3.200l2.800 2.800L6 7.700 3.200 4.900zM19.100 3.200l1.700 1.700L18 7.700 16.300 6zM4.900 20.800l2.800-2.800L6 16.300l-2.800 2.800zM19.100 20.800l1.700-1.700-2.800-2.800-1.700 1.700z',
   skull: 'M12 1.500A9 9 0 003 10.500c0 3 1.500 5.300 3.700 6.600V21a1.500 1.500 0 001.500 1.500h7.600a1.500 1.500 0 001.500-1.500v-3.900c2.200-1.300 3.700-3.600 3.700-6.600a9 9 0 00-9-9zM8.300 9a2.200 2.200 0 110 4.400 2.200 2.200 0 010-4.400zM15.700 9a2.200 2.200 0 110 4.400 2.200 2.200 0 010-4.400z'
 };
-const glyph = k => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${GLYPHS[k]}"/></svg>`;
+const glyph = k => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="${k === 'free' ? 'nonzero' : 'evenodd'}" d="${GLYPHS[k]}"/></svg>`;
 
 /* Mesas por número de jogadores. Assento: [linha, coluna, altura, largura, rotação].
    menu: assento em cuja borda inferior fica o botão central (null = meio da tela). */
@@ -117,6 +116,12 @@ function situation() {
     else p[e.type] += e.n;
   }
   return now;
+}
+// Contadores extras que cada jogador colocou na própria área nesta partida
+const pinned = i => (state.extras && state.extras[i]) || [];
+function pin(i, k, on) {
+  state.extras = { ...state.extras, [i]: on ? [...pinned(i).filter(x => x !== k), k] : pinned(i).filter(x => x !== k) };
+  save(); update();
 }
 const totals = () => situation().players;
 const alive = () => totals().map((p, i) => p.out ? -1 : i).filter(i => i >= 0);
@@ -245,8 +250,8 @@ function strip(p, i) {
   const two = cfg.players[i].partner || p.tax[1];
   const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, 'Taxa', glyph('tax'))
     : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, 'Taxa ' + 'AB'[k], `${glyph('tax')}<small>${'AB'[k]}</small>`)).join('');
-  const extras = Object.keys(COUNTERS).filter(k => k !== 'poison' && p[k]).map(k =>
-    `<span class="chip pill on" aria-label="${COUNTERS[k].name}: ${p[k]}">${glyph(k)}${COUNTERS[k].max === 1 ? '' : p[k]}</span>`).join('');
+  const extras = Object.keys(COUNTERS).filter(k => k !== 'poison' && (p[k] || pinned(i).includes(k))).map(k =>
+    COUNTERS[k].max === 1 ? `<span class="chip pill on" aria-label="${COUNTERS[k].name}">${glyph(k)}</span>` : chip(p[k], 'pill', false, COUNTERS[k].name, glyph(k))).join('');
   return cmd + chip(p.poison, 'pill', p.poison >= 8, 'Veneno', glyph('poison')) + tax + extras;
 }
 // Encolhe as fichas até a faixa caber no painel; em último caso, esconde as zeradas
@@ -443,14 +448,15 @@ function damageSheet(from, to) {
   const past = k => state.events.filter(e => e.type === 'cmd' && e.from === from && !e.undone && e.n > 0 && (k === undefined || (e.k || 0) === k)).pop();
   const suggest = k => { const e = past(k); return e ? e.n : 1; };
   let k = two && past() ? past().k || 0 : 0, n = suggest(k);
-  const step = v => `<button class="round${Math.abs(v) > 1 ? ' five' : ''}" data-n="${v}" aria-label="${v > 0 ? 'Mais' : 'Menos'} ${Math.abs(v)}">${v > 0 ? '+' : '−'}${Math.abs(v) > 1 ? Math.abs(v) : ''}</button>`;
+  box.classList.add('dark');
+  const step = v => `<button data-n="${v}" aria-label="${v > 0 ? 'Mais' : 'Menos'} ${Math.abs(v)}">${v > 0 ? '+' : '−'}${Math.abs(v) > 1 ? Math.abs(v) : ''}</button>`;
   const paint = () => {
     const life = totals()[to].life;
     box.innerHTML = `<h2>${glyph('sword')}${name(from)} atacou ${name(to)}</h2>
       ${two ? `<div class="tabs">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">Comandante ${'AB'[j]}</button>`).join('')}</div>` : ''}
-      <div class="hit">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
+      <div class="dial" style="--c:${color(from)}">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
       <div class="actions"><button class="pillBtn ghost" data-act="cancel">Cancelar</button>
-      <button class="pillBtn" data-act="ok">Confirmar: vida ${life} → ${String(life - n).replace('-', '−')}</button></div>`;
+      <button class="pillBtn" data-act="ok">Vida ${String(life).replace('-', '−')} → ${String(life - n).replace('-', '−')}</button></div>`;
   };
   paint();
   box.onclick = e => {
@@ -462,68 +468,92 @@ function damageSheet(from, to) {
   };
 }
 
-/* Área do jogador: dano recebido, efeitos na mesa e extras (contadores e marcas de uso raro) */
-const AREAS = { dano: ['sword', 'Dano'], mesa: ['burst', 'Mesa'], extras: ['dots', 'Extras'] };
+/* Área do jogador. Dano: um cartão por oponente, veneno, taxa e os extras que ele colocar. Mesa: efeitos em grupo. */
+const EXTRAS = ['energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
+const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: 'Dia e noite' } };
 function playerSheet(i, tab) {
-  const box = sheet(i);
-  let amount = 1;
-  const card = (cls, head, value, type, { step = 1, from = '', k = 0, label } = {}) => {
+  const box = sheet(i), wide = box.classList.contains('wideSheet');
+  box.classList.add('dark');
+  let amount = 1, picking = false;
+
+  // Mesmo gesto da mesa: metade do cartão soma, metade tira
+  const tile = ({ c = color(i), head, label, value, type, from = '', k = 0, step = 1, extra, warn }) => {
     const data = `data-type="${type}" data-from="${from}" data-k="${k}"`;
-    return `<div class="${cls}${from === '' ? '' : ' foe'}" ${from === '' ? '' : `style="--from:${color(from)}"`}><span class="label">${head}</span>
-      <button ${data} data-n="${step}" aria-label="Somar ${label}">+</button><output>${value}</output>
-      <button ${data} data-n="${-step}" aria-label="Tirar ${label}">−</button></div>`;
+    return `<div class="tile${warn ? ' warn' : ''}${['', '', ' two', ' long'][Math.min(3, String(value).length)]}" style="--c:${c}">
+      <button class="plus" ${data} data-n="${step}" aria-label="Somar ${label}">+</button>
+      ${extra && !value ? `<button class="minus" data-drop="${type}" aria-label="Remover ${label}">${icon('x')}</button>` : `<button class="minus" ${data} data-n="${-step}" aria-label="Tirar ${label}">−</button>`}
+      <span class="label">${head}</span><output>${value}</output></div>`;
   };
-  const views = {
-    dano: p => {
-      const cards = [];
-      const pair = (values, two, make) => two || values[1] ? values.forEach((v, k) => cards.push(make(v, k, ' ' + 'AB'[k]))) : cards.push(make(values[0], 0, ''));
-      p.cmd.forEach((v, j) => j === i || pair(v, cfg.players[j].partner, (n, k, ab) =>
-        card('hurt', `<span>${name(j)}</span>${ab ? `<b>${ab}</b>` : ''}`, n, 'cmd', { from: j, k, label: name(j) + ab })));
-      cards.push(card('hurt', glyph('poison') + '<span>Veneno</span>', p.poison, 'poison', { label: 'Veneno' }));
-      pair(p.tax, cfg.players[i].partner, (n, k, ab) => card('hurt', glyph('tax') + `<span>Taxa${ab}</span>`, n, 'tax', { step: 2, k, label: 'Taxa' + ab }));
-      return `<div class="hurts${cards.length > 8 ? ' many' : ''}">${cards.join('')}</div>`;
-    },
-    mesa: p => {
-      const foes = alive().filter(j => j !== i).length;
-      return `<div class="hit"><button class="round" data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button class="round" data-amount="1" aria-label="Mais 1">+</button></div>
-      <div class="effects"><button class="pillBtn" data-group="foes">Cada oponente perde ${amount}</button>
-      <button class="pillBtn" data-group="all">Todos perdem ${amount}, eu também</button>
-      <button class="pillBtn" data-group="drain">Oponentes perdem ${amount}, ganho ${amount}</button>
-      <button class="pillBtn" data-group="total">Oponentes perdem ${amount}, ganho ${amount * foes}</button></div>
-      <button class="link" data-act="out">${p.out ? 'Voltar ao jogo' : 'Eliminar ' + name(i)}</button>`;
-    },
-    extras: (p, now) => {
-      const mark = (attr, on, g, label) => `<button class="mk" ${attr} aria-pressed="${on}">${glyph(g)}${label}</button>`;
-      return `<div class="marks">${Object.keys(MARKS).map(m => mark(`data-mark="${m}"`, now.marks[m] === i, m, MARKS[m].name)).join('')}
-      ${mark('data-act="blessing"', !!p.blessing, 'blessing', 'Bênção')}
-      ${mark('data-act="day"', !!now.day, now.day === 'day' ? 'sun' : 'moon', { day: 'É dia', night: 'É noite' }[now.day] || 'Dia/noite')}</div>
-      <div class="extras">${['energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon'].map(k =>
-        card('extra', glyph(k) + `<span>${COUNTERS[k].name}</span>`, p[k], k, { label: COUNTERS[k].name })).join('')}</div>`;
-    }
+  const badge = (k, g, label) => `<div class="tile mark-tile" style="--c:${color(i)}">${k === 'day' ? '<button class="plus" data-day="1" aria-label="Alternar dia e noite">⇄</button>' : ''}
+    <button class="minus" data-drop="${k}" aria-label="Remover ${label}">${icon('x')}</button><span class="label"><span>${label}</span></span><output>${glyph(g)}</output></div>`;
+
+  const damage = now => {
+    const p = now.players[i], tiles = [];
+    const pair = (values, two, make) => two || values[1] ? values.forEach((v, k) => tiles.push(make(v, k, ' ' + 'AB'[k]))) : tiles.push(make(values[0], 0, ''));
+    p.cmd.forEach((v, j) => j === i || pair(v, cfg.players[j].partner, (n, k, ab) =>
+      tile({ c: color(j), head: `<span>${name(j)}</span>${ab ? `<b>${ab}</b>` : ''}`, label: name(j) + ab, value: n, type: 'cmd', from: j, k, warn: n >= 15 })));
+    tiles.push(tile({ head: glyph('poison') + '<span>Veneno</span>', label: 'Veneno', value: p.poison, type: 'poison', warn: p.poison >= 8 }));
+    pair(p.tax, cfg.players[i].partner, (n, k, ab) => tile({ head: glyph('tax') + `<span>Taxa${ab}</span>`, label: 'Taxa' + ab, value: n, type: 'tax', k, step: 2 }));
+    EXTRAS.filter(k => active(k, now)).forEach(k => {
+      if (k === 'day') tiles.push(badge(k, now.day === 'day' ? 'sun' : 'moon', now.day === 'day' ? 'Dia' : 'Noite'));
+      else if (MARKS[k] || k === 'blessing') tiles.push(badge(k, k, EXTRA_NAME[k].name));
+      else tiles.push(tile({ head: glyph(k) + `<span>${COUNTERS[k].name}</span>`, label: COUNTERS[k].name, value: p[k], type: k, extra: true }));
+    });
+    // De lado: uma fileira de cartões altos, ou duas de cartões baixos. De frente: duas ou três colunas
+    const n = tiles.length + 1, tallTiles = wide && n <= 9;
+    const cols = wide ? Math.ceil(n / 2) : n > 12 ? 3 : 2;
+    return `<div class="tiles-grid ${tallTiles ? 'high' : 'low'}" style="${tallTiles ? '' : `grid-template-columns:repeat(${cols},minmax(0,1fr))`}">${tiles.join('')}
+      <button class="add" data-act="pick">${icon('plus')}<span>Extra</span></button></div>`;
   };
+  const active = (k, now) => k === 'day' ? !!now.day : MARKS[k] ? now.marks[k] === i : !!now.players[i][k] || pinned(i).includes(k);
+  const picker = now => `<div class="picker" style="--n:${wide ? 7 : 3}">${EXTRAS.map(k => {
+    const on = active(k, now);
+    return `<button data-add="${k}" ${on ? 'disabled' : ''}>${glyph(k === 'day' ? 'sun' : k)}<span>${EXTRA_NAME[k].name}</span></button>`;
+  }).join('')}</div>`;
+  const mesa = now => {
+    const foes = alive().filter(j => j !== i).length;
+    return `<div class="dial" style="--c:${color(i)}"><button data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button data-amount="1" aria-label="Mais 1">+</button></div>
+      <div class="effects"><button data-group="foes">Cada oponente perde ${amount}</button><button data-group="all">Todos perdem ${amount}, eu também</button>
+      <button data-group="drain">Oponentes perdem ${amount}, ganho ${amount}</button><button data-group="total">Oponentes perdem ${amount}, ganho ${amount * foes}</button></div>
+      <button class="link" data-act="out">${now.players[i].out ? 'Voltar ao jogo' : 'Eliminar ' + name(i)}</button>`;
+  };
+
   const paint = () => {
     const now = situation();
-    box.classList.add('tabbed');
-    box.innerHTML = `<div class="tabs">${Object.entries(AREAS).map(([t, [g, label]]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('')}
-      <button class="x" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div><div class="body">${views[tab](now.players[i], now)}</div>`;
+    const tabs = [['dano', 'sword', 'Dano'], ['mesa', 'burst', 'Mesa']].map(([t, g, label]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('');
+    box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="Voltar">${icon('back')}</button><h2>Colocar um extra</h2>`
+      : `<span class="me" style="--c:${color(i)}">${name(i)}</span><div class="tabs">${tabs}</div>`}
+      <button class="sq exit" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
+      <div class="body">${picking ? picker(now) : tab === 'mesa' ? mesa(now) : damage(now)}</div>`;
   };
   paint();
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, now = situation(), p = now.players[i];
     if (d.act === 'close') return close();
-    if (d.tab) tab = d.tab;
+    if (d.act === 'pick' || d.act === 'unpick') picking = d.act === 'pick';
+    else if (d.tab) tab = d.tab;
     else if (d.amount) amount = Math.max(1, amount + +d.amount);
     else if (d.group) { group(i, d.group, amount); return close(); }
     else if (d.act === 'out') { close(); return setOut(i, !p.out); }
-    else if (d.act === 'day') add({ type: 'day', v: now.day === null ? 'day' : now.day === 'day' ? 'night' : null, n: 0 }, false); // sem ciclo, dia, noite
-    else if (d.act === 'blessing') add({ type: 'blessing', p: i, n: p.blessing ? -1 : 1 });
-    else if (d.mark) add({ type: 'mark', mark: d.mark, p: now.marks[d.mark] === i ? null : i, n: 0 }, false);
-    else {
+    else if (d.add) {
+      picking = false;
+      if (d.add === 'day') add({ type: 'day', v: 'day', n: 0 }, false);
+      else if (MARKS[d.add]) add({ type: 'mark', mark: d.add, p: i, n: 0 }, false);
+      else if (d.add === 'blessing') add({ type: 'blessing', p: i, n: 1 });
+      else pin(i, d.add, true);
+    } else if (d.day) add({ type: 'day', v: now.day === 'day' ? 'night' : 'day', n: 0 }, false);
+    else if (d.drop) {
+      if (d.drop === 'day') add({ type: 'day', v: null, n: 0 }, false);
+      else if (MARKS[d.drop]) add({ type: 'mark', mark: d.drop, p: null, n: 0 }, false);
+      else if (d.drop === 'blessing') add({ type: 'blessing', p: i, n: -1 });
+      else pin(i, d.drop, false);
+    } else {
       const n = +d.n, k = +d.k, from = d.from === '' ? undefined : +d.from;
       const value = (d.type === 'cmd' ? p.cmd[from][k] : d.type === 'tax' ? p.tax[k] : p[d.type]) + n;
       if (value < 0 || (COUNTERS[d.type] && value > (COUNTERS[d.type].max || 999))) return;
       if (d.type === 'cmd') showDelta(i, -n);
+      if (EXTRAS.includes(d.type) && !pinned(i).includes(d.type)) pin(i, d.type, true); // continua à vista se voltar a zero
       add({ type: d.type, p: i, from, k, n });
     }
     paint();
@@ -560,7 +590,7 @@ const ICONS = {
   time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 2l9 5v10l-9 5-9-5V7zM12 8l5 8H7z"/>',
   flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: '<path d="M6 4l13 8-13 8z"/>',
   hist: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
@@ -622,7 +652,7 @@ function help() {
     <div><b>Vida</b><p>Toque em + ou −. Segure para mudar mais rápido.</p></div>
     <div><b>Dano de comandante</b><p>Arraste do painel de quem atacou até o de quem levou. A vida desce junto.</p></div>
     <div><b>Dano na mesa inteira</b><p>Arraste do seu painel até a lira. Serve para dano em grupo e dreno.</p></div>
-    <div><b>Veneno, taxa e extras</b><p>Toque na faixa na borda do seu painel. Energia, monarca, Anel, dia e noite e outros ficam em Extras.</p></div>
+    <div><b>Veneno, taxa e extras</b><p>Toque na faixa na borda do seu painel. Em + Extra você coloca energia, monarca, Anel, dia e noite e outros, um a um.</p></div>
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
     <div><b>Errou?</b><p>Toque na lira e em Desfazer. Para algo mais antigo, use a linha do tempo.</p></div></div>` }, () => {});
