@@ -863,6 +863,28 @@ const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON
 // O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
 const menuRot = () => cfg.menuTo >= 0 && cfg.menuTo < state.count ? +panels[cfg.menuTo].dataset.rot : 0;
 
+/* Ações sem volta pedem dois toques: no primeiro o botão fica vermelho e diz o que vai acontecer.
+   Volta ao normal sozinho, ou ao tocar em qualquer outra coisa. Uso: data-sure="texto do segundo toque" */
+let calmTimer;
+function askTwice(b, root) {
+  const label = $('span', b) || b, on = root.querySelector('.danger');
+  if (on === b) {
+    if (Date.now() - +b.dataset.at < 450) return true; // toque duplo sem querer não confirma
+    calm(root); return false;
+  }
+  calm(root);
+  if (!b.dataset.sure) return false;
+  b.dataset.calm = label.textContent; b.dataset.at = Date.now();
+  label.textContent = b.dataset.sure; b.classList.add('danger');
+  calmTimer = setTimeout(() => calm(root), 5000);
+  return true;
+}
+function calm(root) {
+  clearTimeout(calmTimer);
+  const b = root.querySelector('.danger'); if (!b) return;
+  ($('span', b) || b).textContent = b.dataset.calm; b.classList.remove('danger');
+}
+
 function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright, tint }, onClick) {
   const old = $('.page', layer), key = title;
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
@@ -890,7 +912,7 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
     const nav = b.dataset.nav;
     if (nav === 'exit') { editing = null; exit(); }
     else if (nav === 'back') { editing = null; back(); }
-    else onClick(b);
+    else if (!askTwice(b, el)) onClick(b);
   };
   return el;
 }
@@ -976,7 +998,7 @@ function startGame(count, done) {
 function finishPage(winner, count = state.count) {
   if (!state.events.length) return startGame(count, toTable); // nada aconteceu: só recomeça
   if (state.result && state.result.at === state.events.length) return resultPage(count);
-  let bracket = cfg.bracket, sure = false;
+  let bracket = cfg.bracket;
   const turn = turnInfo(), end = Date.now();
   const paint = () => screen({ title: 'Encerrar', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
     body: `${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir a partida</button>` : ''}<h2>Quem venceu?</h2><div class="tiles">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}" aria-pressed="${winner === i}">${name(i)}</button>`).join('')}
@@ -984,14 +1006,11 @@ function finishPage(winner, count = state.count) {
     <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
     <div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${bracket === n}">${n}</button>`).join('')}</div>`,
     foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : 'Salvar e ver resultado'}</button>
-    <button class="wide dark" data-act="drop">${sure ? 'Toque de novo para descartar' : 'Descartar e começar outra'}</button>` }, b => {
+    <button class="wide dark" data-act="drop" data-sure="Toque de novo para descartar">Descartar e começar outra</button>` }, b => {
     if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
     if (b.dataset.act === 'listen') return score(() => paint());
-    if (b.dataset.act === 'drop') {
-      if (sure) return startGame(count, toTable);
-      sure = true; return paint();
-    }
+    if (b.dataset.act === 'drop') return startGame(count, toTable);
     Grupo.save({ t: began(), // salvar de novo a mesma partida substitui
       ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
       lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket });
@@ -1095,7 +1114,7 @@ function historyPage(erased = null) {
 
 /* ---------- Jogador recorrente: o retrospecto de cada um ---------- */
 const palette = (now, attr) => `<div class="palette">${PALETTE.map((c, k) => `<button ${attr}="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === now}"></button>`).join('')}</div>`;
-function playerPage(id, back, { sure = false, colors = false, msg = '' } = {}) {
+function playerPage(id, back, { colors = false, msg = '' } = {}) {
   const p = Grupo.real(id), s = Grupo.stats()[p.id] || { games: 0, wins: 0, ms: 0, best: 0, foes: {} };
   const me = (Grupo.me() || {}).id === p.id, boss = Grupo.manages(), edits = me || boss;
   const foes = Object.entries(s.foes).map(([k, f]) => ({ ...Grupo.people[k], ...f })).filter(f => !f.gone).sort((a, b) => b.games - a.games);
@@ -1106,13 +1125,12 @@ function playerPage(id, back, { sure = false, colors = false, msg = '' } = {}) {
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${s.games ? duration(s.ms / s.games) : '–'}</b>por partida</div><div><b>${s.games ? duration(s.ms) : '–'}</b>de jogo</div></div>
     ${foes.length ? `<h2>Contra cada um</h2><div class="group">${foes.map(f => `<div class="line"><u class="dot" style="background:${f.color}"></u><span>${esc(f.name)}<small>${f.games} ${f.games > 1 ? 'partidas juntos' : 'partida juntos'}</small></span><em>venceu ${f.beat}, perdeu ${f.lost}</em></div>`).join('')}</div>` : ''}
     ${mine.length ? `<h2>Partidas</h2>${mine.map(gameRow).reverse().join('').replace(/<span class="tools">.*?<\/span>/gs, '')}` : ''}`,
-    foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide">${sure ? 'Toque de novo para tirar' : 'Tirar da lista'}</button>` : '' }, b => {
+    foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {
     const act = b.dataset.act;
     if (b.dataset.paint) { Grupo.edit(p.id, { color: PALETTE[+b.dataset.paint] }); return playerPage(p.id, back); }
     if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
     if (act === 'swap') return whoPage(() => settings());
     if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
-    if (!sure) return playerPage(p.id, back, { sure: true });
     Grupo.edit(p.id, { gone: true }); back();
   });
   const input = $('input', el);
@@ -1188,7 +1206,7 @@ function mergePage(pick, keep, back, undo = null) {
 
 /* ---------- Grupo: os mesmos jogadores e partidas em vários aparelhos ---------- */
 const GROUP_STATE = { off: 'Só neste aparelho', wait: 'Aguardando', busy: 'Sincronizando', ok: 'Sincronizado', offline: 'Sem internet', error: 'Falhou' };
-function groupPage(msg = '', sure = false) {
+function groupPage(msg = '') {
   const code = Grupo.sync.code, busy = Grupo.status === 'busy' || msg === 'wait', left = Object.keys(Grupo.sync.dirty).length, me = Grupo.me(), list = Grupo.roster();
   const state = { ok: 'Tudo sincronizado.', busy: 'Sincronizando…', wait: 'Aguardando.', offline: `Sem internet. ${left ? 'O que falta será enviado depois.' : ''}`, error: 'A sincronização falhou. Tente de novo.' }[Grupo.status];
   const row = (attr, label, note = '', color = '') => `<button class="line" ${attr}>${color ? `<u class="dot" style="background:${color}"></u>` : ''}<span>${label}</span><em>${note}</em>${icon('go')}</button>`;
@@ -1196,7 +1214,7 @@ function groupPage(msg = '', sure = false) {
       ${me ? '' : `<div class="group">${row('data-act="who"', 'Dizer quem sou eu')}</div>`}
       <h2>Jogadores</h2>${list.length ? `<div class="group">${list.map(p => row(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${row('data-act="new"', 'Adicionar jogador').replace(/<svg.*<\/svg>/, icon('plus'))}</div>` : `<div class="group">${row('data-act="new"', 'Adicionar jogador').replace(/<svg.*<\/svg>/, icon('plus'))}</div>`}
       ${Grupo.isOwner() && list.length > 1 ? `<div class="group">${row('data-act="merge"', 'Unir jogadores repetidos')}</div>` : !Grupo.hasOwner() ? `<div class="group">${row('data-act="own"', 'Fui eu que criei o grupo')}</div>` : ''}
-      <div class="group">${row(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${row('data-act="leave"', sure ? 'Toque de novo para sair' : 'Sair do grupo')}</div>
+      <div class="group">${row(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${row('data-act="leave" data-sure="Toque de novo para sair"', 'Sair do grupo')}</div>
       <p>Quem tem o código entra no grupo e vê os jogadores e as partidas.</p>` :
       `<p>Com um grupo, jogadores, partidas e vitórias ficam iguais em todos os aparelhos. O que já está neste aparelho entra junto.</p>
       <h2>Entrar num grupo</h2><div class="person"><input maxlength="16" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true">Entrar</button></div>${msg && msg !== 'wait' ? `<p role="status">${msg}</p>` : ''}`,
@@ -1213,7 +1231,7 @@ function groupPage(msg = '', sure = false) {
       return;
     }
     if (act === 'sync') return Grupo.run();
-    if (act === 'leave') { if (!sure) return groupPage('', true); Grupo.leave(); return groupPage(); }
+    if (act === 'leave') { Grupo.leave(); return groupPage(); }
     const typed = act === 'join' ? $('input', el).value : '';
     groupPage('wait');
     try {
