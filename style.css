@@ -267,7 +267,16 @@ body:has(.ring) #menuBtn{visibility:hidden}
 .line em u{width:14px;height:14px;border-radius:7px}
 .line .ic{width:18px;height:18px;color:var(--muted)}
 .line[role=radio] .ic{width:24px;height:24px;color:#35D6B5}
+.tools{flex:none;display:flex;margin-right:-6px}
+.event{padding-right:8px}
+.event .flip:active{background:#3D374F}
 .event .flip{min-width:44px;width:44px;box-shadow:none;display:flex;align-items:center;justify-content:center}
 
 /* iPhone sem botão: os cantos de baixo acompanham a curva da tela */
 @supports (padding:env(safe-area-inset-bottom)){@media (display-mode:standalone){.panel.bl{border-bottom-left-radius:48px}.panel.br{border-bottom-right-radius:48px}}}
+
+.sweep{flex:none;min-height:48px;border-radius:18px;border:2px dashed #5A536C;color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+.sweep .ic{width:20px;height:20px}
+.toast{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 6px 0 20px;border-radius:28px;background:#fff;color:var(--ink);font-size:16px}
+.toast button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:#fff;font-weight:800}
+.event .title{display:block}.event .title,.event small{text-wrap:balance}

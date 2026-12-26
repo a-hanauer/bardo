@@ -589,7 +589,7 @@ const ICONS = {
   time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 2l9 5v10l-9 5-9-5V7zM12 8l5 8H7z"/>',
   flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: '<path d="M6 4l13 8-13 8z"/>',
   hist: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
@@ -631,7 +631,7 @@ function ring(animate = true) {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
     ({ undo: () => { last.undone = true; last.sealed = true; save(); update(); ring(false); }, // fica aberto: dá para desfazer em sequência
-      time: timeline, dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
+      time: () => timeline(), dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null), start: starterPage })[b.dataset.act]();
   };
 }
 
@@ -654,7 +654,7 @@ function help() {
     <div><b>Taxa e extras</b><p>Toque na faixa na borda do seu painel. Em + Extra você coloca veneno, energia, monarca, Anel, dia e noite e outros, um a um.</p></div>
     <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
     <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
-    <div><b>Errou?</b><p>Toque na lira e em Desfazer. Para algo mais antigo, use a linha do tempo.</p></div></div>` }, () => {});
+    <div><b>Errou?</b><p>Toque na lira e em Desfazer. Na linha do tempo dá para desfazer ou apagar qualquer evento.</p></div></div>` }, () => {});
 }
 
 /* Mudar o número de jogadores começa outra partida: confirma se já houve jogadas */
@@ -877,18 +877,34 @@ function describe(e) {
 }
 const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`; };
 
-function timeline() {
+/* Desfazer anula o efeito e deixa a linha riscada; apagar anula o efeito e tira a linha.
+   erased: lista de antes da última remoção, para poder restaurar enquanto a tela está aberta */
+function timeline(erased = null) {
   const items = state.events.map((e, k) => {
     const d = describe(e);
     if (e.type === 'turn') return e.undone ? '' : `<div class="turnLine">Rodada ${e.round}, vez de ${name(e.p)}</div>`;
     return `<div class="event${e.undone ? ' undone' : ''}"><span class="badge" style="--c:${e.p === null || e.p === undefined ? '#F1EDF9' : color(e.p)}">${d.badge}</span>
       <div><span class="title">${d.title}</span><small>${d.kind}, ${e.undone ? 'desfeito' : ago(e.t)}</small></div>
-      <button class="flip" data-k="${k}" aria-label="${e.undone ? 'Refazer' : 'Desfazer'}: ${d.title}">${icon(e.undone ? 'redo' : 'undo')}</button></div>`;
+      <span class="tools"><button class="flip" data-k="${k}" aria-label="${e.undone ? 'Refazer' : 'Desfazer'}: ${d.title}">${icon(e.undone ? 'redo' : 'undo')}</button>
+      <button class="flip" data-erase="${k}" aria-label="Apagar: ${d.title}">${icon('trash')}</button></span></div>`;
   }).reverse().join('');
-  const turn = turnInfo();
+  const turn = turnInfo(), undone = state.events.filter(e => e.undone && e.type !== 'turn').length;
+  const gone = erased ? erased.length - state.events.length : 0;
+  const erase = keep => {
+    const before = state.events;
+    state.began = began(); // a duração não muda se o primeiro evento sair
+    state.events = before.filter(keep);
+    save(); update(); timeline(before);
+  };
   screen({ title: 'Linha do tempo', mark: 'time', note: `${turn ? `Rodada ${turn.round}, ` : ''}${duration(Date.now() - began())}`,
-    body: items || '<p>Nada aconteceu ainda. Cada mudança na mesa aparece aqui.</p>' }, b => {
-    const e = state.events[+b.dataset.k];
+    body: (undone > 1 ? `<button class="sweep" data-act="sweep">${icon('trash')}Apagar os ${undone} desfeitos</button>` : '') +
+      (items || '<p>Nada por aqui. Cada mudança na mesa aparece nesta tela.</p>'),
+    foot: gone ? `<div class="toast" role="status"><span>${gone > 1 ? gone + ' eventos apagados' : 'Evento apagado'}</span><button data-act="restore">Restaurar</button></div>` : '' }, b => {
+    const d = b.dataset;
+    if (d.act === 'restore') { state.events = erased; save(); update(); return timeline(); }
+    if (d.act === 'sweep') return erase(e => !e.undone);
+    if (d.erase) return erase((e, k) => k !== +d.erase);
+    const e = state.events[+d.k];
     e.undone = !e.undone; e.sealed = true; // não volta a se fundir com toques novos
     save(); update(); timeline();
   });
