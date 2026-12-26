@@ -1,35 +1,66 @@
 'use strict';
 
-const COLORS = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF9ED2'];
-const START_LIFE = 40, KEY = 'bardo.v1', MERGE_MS = 2500;
+const PALETTE = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF9ED2', '#B8E04A', '#FF9345', '#F1EDF9', '#A9B4C8'];
+const COLOR_NAMES = ['Amarelo', 'Lilás', 'Verde-água', 'Coral', 'Azul', 'Rosa', 'Limão', 'Laranja', 'Branco', 'Cinza'];
+const KEY = 'bardo.v1', CFG_KEY = 'bardo.cfg', MERGE_MS = 2500;
 const DROP = '<svg viewBox="0 0 12 16" role="img" aria-label="Veneno"><path d="M6 0S0 7 0 10.5a6 5.5 0 0012 0C12 7 6 0 6 0z"/></svg>';
 
-// Rotação de cada assento e linhas da grade, por número de jogadores
+/* Mesas por número de jogadores. Assento: [linha, coluna, altura, largura, rotação].
+   menu: assento em cuja borda inferior fica o botão central (null = meio da tela). */
 const LAYOUTS = {
-  2: { cols: 1, seats: [180, 0] },
-  3: { cols: 2, seats: [90, -90, 0] },
-  4: { cols: 2, seats: [90, -90, 90, -90] },
-  5: { cols: 2, seats: [90, -90, 90, -90, 0] },
-  6: { cols: 2, seats: [90, -90, 90, -90, 90, -90] }
+  2: [
+    { name: 'Frente a frente', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 2, 0]] },
+    { name: 'Laterais', rows: '1fr', menu: null, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90]] }
+  ],
+  3: [
+    { name: 'Ponta embaixo', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 2, 0]] },
+    { name: 'Ponta em cima', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90]] },
+    { name: 'Um contra dois', rows: '1fr 1fr', menu: null, seats: [[1, 1, 2, 1, 90], [1, 2, 1, 1, -90], [2, 2, 1, 1, -90]] }
+  ],
+  4: [
+    { name: 'Laterais', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90]] },
+    { name: 'Uma por lado', rows: '1fr 1.35fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 2, 0]] },
+    { name: 'Frente a frente', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 180], [1, 2, 1, 1, 180], [2, 1, 1, 1, 0], [2, 2, 1, 1, 0]] }
+  ],
+  5: [
+    { name: 'Ponta embaixo', rows: '1fr 1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 2, 0]] },
+    { name: 'Ponta em cima', rows: '1fr 1fr 1fr', menu: 1, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90]] },
+    { name: 'Dois contra três', rows: 'repeat(6,1fr)', menu: null, seats: [[1, 1, 3, 1, 90], [4, 1, 3, 1, 90], [1, 2, 2, 1, -90], [3, 2, 2, 1, -90], [5, 2, 2, 1, -90]] }
+  ],
+  6: [
+    { name: 'Laterais', rows: '1fr 1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90]] },
+    { name: 'Com pontas', rows: '1fr 1.2fr 1.2fr 1fr', menu: 1, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90], [4, 1, 1, 2, 0]] }
+  ]
 };
+const seatStyle = ([r, c, h, w]) => `grid-area:${r}/${c}/span ${h}/span ${w}`;
 
 const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-function fresh(count) { return { count, startedAt: Date.now(), events: [] }; }
+const DEFAULTS = {
+  life: 40, hold: 10, zeros: 'dim', autoOut: true, draw: true,
+  layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+  players: [0, 1, 2, 3, 4, 5].map(i => ({ name: '', color: PALETTE[i] }))
+};
+function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+const stored = read(CFG_KEY) || {};
+const cfg = { ...DEFAULTS, ...stored, layout: { ...DEFAULTS.layout, ...stored.layout } };
+if (!Array.isArray(cfg.players) || cfg.players.length !== 6) cfg.players = DEFAULTS.players;
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* segue sem salvar */ } }
+
+function fresh(count) { return { count, start: cfg.life, starter: null, startedAt: Date.now(), events: [] }; }
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && LAYOUTS[s.count] && Array.isArray(s.events)) return s;
-  } catch (e) { /* sem armazenamento: começa do zero */ }
+  const s = read(KEY);
+  // Partidas da primeira versão não guardavam a vida inicial (era sempre 40)
+  if (s && LAYOUTS[s.count] && Array.isArray(s.events)) return { start: 40, starter: null, ...s };
   return fresh(4);
 }
 let state = load();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } }
 
 function totals() {
-  const players = Array.from({ length: state.count }, () => ({ life: START_LIFE, cmd: Array(state.count).fill(0), poison: 0, tax: 0 }));
+  const players = Array.from({ length: state.count }, () => ({ life: state.start, cmd: Array(state.count).fill(0), poison: 0, tax: 0 }));
   for (const e of state.events) {
     if (e.undone) continue;
     const p = players[e.p];
@@ -39,18 +70,29 @@ function totals() {
   }
   return players;
 }
-const isOut = p => p.life <= 0 || p.poison >= 10 || p.cmd.some(v => v >= 21);
-const name = i => 'Jogador ' + (i + 1);
+const isOut = p => cfg.autoOut && (p.life <= 0 || p.poison >= 10 || p.cmd.some(v => v >= 21));
+const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const rawName = i => cfg.players[i].name.trim() || 'Jogador ' + (i + 1);
+const name = i => esc(rawName(i));
+const color = i => cfg.players[i].color;
+const currentLayout = () => LAYOUTS[state.count][cfg.layout[state.count]] || LAYOUTS[state.count][0];
 
-function add(ev) {
-  const last = state.events[state.events.length - 1], now = Date.now();
-  // Toques seguidos no mesmo contador viram um acontecimento só
-  if (last && !last.undone && ev.type !== 'cmd' && last.type === ev.type && last.p === ev.p && now - last.t < MERGE_MS) {
-    last.n += ev.n; last.t = now;
-    if (last.n === 0) state.events.pop();
-  } else {
-    state.events.push({ ...ev, t: now });
+// Toques seguidos no mesmo contador viram um acontecimento só,
+// mesmo que outro jogador mexa no painel dele ao mesmo tempo
+function add(ev, merge = true) {
+  const now = Date.now(), list = state.events;
+  let k = -1;
+  if (merge) for (let j = list.length - 1; j >= 0 && k < 0; j--) {
+    const e = list[j];
+    if (e.type === ev.type && e.p === ev.p && e.from === ev.from) {
+      if (e.undone || e.sealed || now - e.t >= MERGE_MS) break;
+      k = j;
+    }
   }
+  if (k >= 0) {
+    list[k].n += ev.n; list[k].t = now;
+    if (!list[k].n) list.splice(k, 1);
+  } else list.push({ ...ev, t: now });
   save(); update();
 }
 
@@ -59,17 +101,15 @@ let panels = [];
 const deltas = [];
 
 function build() {
-  const { cols, seats } = LAYOUTS[state.count];
-  const rows = Math.ceil(state.count / cols);
-  table.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
-  table.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+  const lay = currentLayout();
+  table.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
+  table.style.gridTemplateRows = lay.rows;
   table.innerHTML = '';
-  panels = seats.map((rot, i) => {
+  panels = lay.seats.map((seat, i) => {
     const el = document.createElement('section');
     el.className = 'panel';
-    el.dataset.i = i; el.dataset.rot = rot;
-    el.style.setProperty('--c', COLORS[i]);
-    if (cols === 2 && state.count % 2 === 1 && i === state.count - 1) el.style.gridColumn = '1 / -1';
+    el.dataset.i = i; el.dataset.rot = seat[4];
+    el.style.cssText = seatStyle(seat) + `;--c:${color(i)}`;
     el.innerHTML = `<div class="inner">
       <button class="half minus" data-step="-1" aria-label="Tirar vida de ${name(i)}">−</button>
       <button class="half plus" data-step="1" aria-label="Somar vida a ${name(i)}">+</button>
@@ -83,41 +123,47 @@ function build() {
 }
 
 function layout() {
+  const lay = currentLayout(), area = table.getBoundingClientRect();
+  const y = lay.menu === null ? area.top + area.height / 2 : panels[lay.menu].getBoundingClientRect().bottom + 4;
+  menuBtn.style.left = '50%';
+  menuBtn.style.top = y + 'px';
+  const cx = area.left + area.width / 2;
   panels.forEach(el => {
     const rot = +el.dataset.rot, turned = Math.abs(rot) === 90;
     const w = turned ? el.clientHeight : el.clientWidth;
     const h = turned ? el.clientWidth : el.clientHeight;
-    const inner = $('.inner', el);
-    Object.assign(inner.style, { width: w + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
-    // Painéis de largura total olham para o centro: abre espaço para o botão do menu
-    inner.style.paddingTop = !turned && state.count !== 1 ? '34px' : '10px';
-    const free = h - (turned ? 80 : 104);
-    $('.life', el).style.fontSize = Math.max(48, Math.min(free * 1.05, w * 0.27, 132)) + 'px';
-    const chips = state.count - 1;
-    const chip = Math.max(22, Math.min(34, (w - 24) / (chips + 4)));
+    // O nome fica no meio da borda do topo do jogador: se o botão central cai ali, abre espaço
+    const r = el.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+    const hx = rot === 90 ? r.right : rot === -90 ? r.left : mx;
+    const hy = rot === 180 ? r.bottom : rot === 0 ? r.top : my;
+    const pad = Math.hypot(hx - cx, hy - y) < 130 ? 34 : 10;
+    Object.assign($('.inner', el).style, { width: w + 'px', height: h + 'px', paddingTop: pad + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` });
+    el.style.setProperty('--life', Math.max(44, Math.min((h - pad - 78) * 1.3, w * 0.4, 180)) + 'px');
+    const chip = Math.max(20, Math.min(34, (w - 24) / (state.count + 3.4)));
     el.style.setProperty('--chip', chip + 'px');
     el.style.setProperty('--gap', (chip > 28 ? 6 : 3) + 'px');
   });
-  const rows = Math.ceil(state.count / LAYOUTS[state.count].cols);
-  const a = panels[0].getBoundingClientRect();
-  menuBtn.style.left = '50%';
-  menuBtn.style.top = (rows === 1 ? innerHeight / 2 : a.bottom + 4) + 'px';
 }
 
 function update() {
   totals().forEach((p, i) => {
-    const el = panels[i];
-    el.classList.toggle('out', isOut(p));
-    const d = deltas[i];
-    $('.head', el).innerHTML = `<span>${name(i)}</span>` +
-      (isOut(p) ? '<span class="outTag">ELIMINADO</span>' : '') +
-      (d && d.n ? `<span class="delta">${d.n > 0 ? '+' : '−'}${Math.abs(d.n)}</span>` : '');
-    $('.life', el).textContent = p.life;
-    const cmd = p.cmd.map((v, j) => j === i ? '' :
-      `<span class="chip${v ? ' on' : ''}${v >= 15 ? ' warn' : ''}" style="--from:${COLORS[j]}" aria-label="Dano de ${name(j)}: ${v}">${v}</span>`).join('');
-    $('.strip', el).innerHTML = cmd +
-      `<span class="chip pill${p.poison ? ' on' : ''}${p.poison >= 8 ? ' warn' : ''}">${DROP}${p.poison}</span>` +
-      `<span class="chip pill${p.tax ? ' on' : ''}"><small>TAXA</small>${p.tax}</span>`;
+    const el = panels[i], out = isOut(p), d = deltas[i];
+    el.classList.toggle('out', out);
+    $('.head', el).innerHTML = `<span class="who">${name(i)}</span>` +
+      (out ? '<span class="tag">ELIMINADO</span>' : state.starter === i ? '<span class="tag first">COMEÇOU</span>' : '') +
+      (d && d.n ? `<span class="tag delta">${d.n > 0 ? '+' : '−'}${Math.abs(d.n)}</span>` : '');
+    const life = $('.life', el);
+    life.textContent = String(p.life).replace('-', '−');
+    life.classList.toggle('long', String(p.life).length > 2);
+    // Zerados: 'dim' = só um sinal discreto, 'show' = com número, 'hide' = somem
+    const chip = (v, cls, warn, label, icon, style = '') => {
+      if (!v && cfg.zeros === 'hide') return '';
+      const quiet = !v && cfg.zeros === 'dim';
+      return `<span class="chip ${cls}${v ? ' on' : ''}${quiet ? ' quiet' : ''}${warn ? ' warn' : ''}" style="${style}" aria-label="${label}: ${v}">${icon}${quiet ? '' : v}</span>`;
+    };
+    const html = p.cmd.map((v, j) => j === i ? '' : chip(v, 'cmd', v >= 15, 'Dano de ' + name(j), '', `--from:${color(j)}`)).join('') +
+      chip(p.poison, 'pill', p.poison >= 8, 'Veneno', DROP) + chip(p.tax, 'pill', false, 'Taxa', '<small>TAXA</small>');
+    $('.strip', el).innerHTML = html || '<span class="more">•••</span>';
   });
 }
 
@@ -128,7 +174,7 @@ function showDelta(i, n) {
 }
 function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); }
 
-/* Toque = 1, segurar = 10, arrastar até outro painel = dano de comandante */
+/* Toque = 1, segurar = 5 ou 10, arrastar até outro painel = dano de comandante */
 function bindPanel(el, i) {
   let g = null;
   const end = () => {
@@ -140,11 +186,11 @@ function bindPanel(el, i) {
   el.addEventListener('pointerdown', e => {
     if (g) return;
     const half = e.target.closest('.half'), strip = e.target.closest('.strip');
-    g = { id: e.pointerId, x: e.clientX, y: e.clientY, step: half ? +half.dataset.step : 0, strip: !!strip };
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, step: half ? +half.dataset.step : 0, strip: !!strip, t: Date.now(), left: false };
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ }
-    if (g.step) g.hold = setTimeout(() => {
-      g.held = true; changeLife(i, g.step * 10);
-      g.repeat = setInterval(() => changeLife(i, g.step * 10), 600);
+    if (g.step && cfg.hold) g.hold = setTimeout(() => {
+      g.held = true; changeLife(i, g.step * cfg.hold);
+      g.repeat = setInterval(() => changeLife(i, g.step * cfg.hold), 600);
     }, 450);
   });
   el.addEventListener('pointermove', e => {
@@ -153,6 +199,7 @@ function bindPanel(el, i) {
     g.drag = true; clearTimeout(g.hold);
     el.classList.add('source');
     const over = panelAt(e.clientX, e.clientY);
+    if (over !== el) g.left = true;
     panels.forEach(p => p.classList.toggle('target', p === over && p !== el));
     arrow.style.display = 'block';
     const line = $('line', arrow), dot = $('circle', arrow);
@@ -162,7 +209,9 @@ function bindPanel(el, i) {
   });
   el.addEventListener('pointerup', e => {
     if (!g || e.pointerId !== g.id) return;
-    const { drag, held, step, strip } = g;
+    const { held, step, strip } = g;
+    // Toque rápido que escorregou dentro do próprio painel continua sendo toque
+    const drag = g.drag && (g.left || Date.now() - g.t > 350);
     end();
     if (drag) {
       const over = panelAt(e.clientX, e.clientY);
@@ -187,21 +236,22 @@ function panelAt(x, y) {
 }
 
 /* ---------- Folhas viradas para o jogador ---------- */
-let repaint = null;
 function open(html) { layer.innerHTML = html; layer.hidden = false; }
-function close() { layer.hidden = true; layer.innerHTML = ''; repaint = null; }
+function close() { layer.hidden = true; layer.innerHTML = ''; }
 
 function sheet(i) {
-  const rot = LAYOUTS[state.count].seats[i], turned = Math.abs(rot) === 90;
+  const rot = +panels[i].dataset.rot, turned = Math.abs(rot) === 90;
   const w = (turned ? innerHeight - 96 : innerWidth - 16);
   const h = (turned ? innerWidth - 16 : Math.min(440, innerHeight - 96));
-  open(`<div class="sheet" role="dialog" style="--c:${COLORS[i]};width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg)"></div>`);
+  open(`<div class="sheet" role="dialog" style="--c:${color(i)};width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg)"></div>`);
   return $('.sheet', layer);
 }
 
 function damageSheet(from, to) {
   const box = sheet(to);
-  let n = 1;
+  // Sugere o último dano causado por esse comandante
+  const prev = state.events.filter(e => e.type === 'cmd' && e.from === from && !e.undone && e.n > 0).pop();
+  let n = prev ? prev.n : 1;
   const paint = () => {
     const life = totals()[to].life;
     box.innerHTML = `<h2>${name(to)}, dano do comandante de ${name(from)}</h2>
@@ -215,7 +265,7 @@ function damageSheet(from, to) {
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.n) { n = Math.max(1, n + +b.dataset.n); paint(); return; }
-    if (b.dataset.act === 'ok') { showDelta(to, -n); add({ type: 'cmd', p: to, from, n }); }
+    if (b.dataset.act === 'ok') { showDelta(to, -n); add({ type: 'cmd', p: to, from, n }, false); }
     close();
   };
 }
@@ -224,13 +274,13 @@ function countersSheet(i) {
   const box = sheet(i);
   const paint = () => {
     const p = totals()[i];
-    const col = (label, value, type, step, from) => `<div class="counter" style="${from === undefined ? '' : '--from:' + COLORS[from]}">
+    const col = (label, value, type, step, from) => `<div class="counter" style="${from === undefined ? '' : '--from:' + color(from)}">
       <span>${label}</span>
       <button data-type="${type}" data-n="${step}" data-from="${from ?? ''}" aria-label="Somar ${label}">+</button>
       <output>${value}</output>
       <button data-type="${type}" data-n="${-step}" data-from="${from ?? ''}" aria-label="Tirar ${label}">−</button></div>`;
     box.innerHTML = `<h2>${name(i)}: dano de comandante, veneno e taxa</h2><div class="counters">` +
-      p.cmd.map((v, j) => j === i ? '' : col('Jog. ' + (j + 1), v, 'cmd', 1, j)).join('') +
+      p.cmd.map((v, j) => j === i ? '' : col(name(j), v, 'cmd', 1, j)).join('') +
       col('Veneno', p.poison, 'poison', 1) + col('Taxa', p.tax, 'tax', 2) +
       `</div><button class="pillBtn" data-act="ok">Voltar à mesa</button>`;
   };
@@ -242,16 +292,8 @@ function countersSheet(i) {
     const p = totals()[i];
     const current = type === 'cmd' ? p.cmd[from] : p[type];
     if (current + n < 0) return;
-    if (type === 'cmd') {
-      showDelta(i, -n);
-      // Ajustes seguidos do mesmo atacante se somam
-      const last = state.events[state.events.length - 1];
-      if (last && !last.undone && last.type === 'cmd' && last.p === i && last.from === from && Date.now() - last.t < MERGE_MS) {
-        last.n += n; last.t = Date.now();
-        if (!last.n) state.events.pop();
-        save(); update();
-      } else add({ type, p: i, from, n });
-    } else add({ type, p: i, n });
+    if (type === 'cmd') showDelta(i, -n);
+    add({ type, p: i, from, n });
     paint();
   };
 }
@@ -262,51 +304,189 @@ function page(html, onClick) {
   $('.page', layer).onclick = e => { const b = e.target.closest('button'); if (b) onClick(b); };
 }
 
+/* Volta à mesa; partida nova ainda sem quem começa: sorteia agora */
+let needsDraw = false;
+function toTable() {
+  close();
+  if (needsDraw && cfg.draw && !state.events.length) drawStarter();
+  needsDraw = false;
+}
+
+function lastEvent() { return state.events.filter(e => !e.undone).pop(); }
 function menu() {
+  const last = lastEvent();
   page(`<h1>Bardo</h1>
-    <button class="wide dark" data-act="timeline">Linha do tempo</button>
-    <button class="wide dark" data-act="start">Sortear quem começa</button>
-    <button class="wide dark" data-act="die">Rolar d20</button>
-    <p>Jogadores (mudar inicia uma nova partida)</p>
-    <div class="seg">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
-    <button class="wide dark" data-act="new">Nova partida</button>
+    <button class="row strong" data-act="undo" ${last ? '' : 'disabled'}><span>Desfazer última<small>${last ? describe(last).title : 'Nada para desfazer'}</small></span></button>
+    <button class="row" data-act="timeline">Linha do tempo</button>
+    <button class="row" data-act="starter"><span>Quem começa<small>${state.starter === null ? 'Ainda não definido' : name(state.starter)}</small></span></button>
+    <button class="row" data-act="die">Rolar d20</button>
+    <button class="row" data-act="settings"><span>Ajustes<small>${state.count} jogadores, ${currentLayout().name.toLowerCase()}</small></span></button>
+    <button class="row" data-act="help">Como usar</button>
     <div class="spacer"></div>
+    <button class="wide dark" data-act="new">Nova partida</button>
     <button class="wide" data-act="close">Voltar à mesa</button>`, b => {
     const act = b.dataset.act;
-    if (b.dataset.count) {
-      const n = +b.dataset.count;
-      if (n !== state.count) confirmNew(n);
-    } else if (act === 'timeline') timeline();
-    else if (act === 'new') confirmNew(state.count);
+    if (act === 'undo') { last.undone = true; last.sealed = true; save(); update(); menu(); }
+    else if (act === 'timeline') timeline();
+    else if (act === 'starter') starterPage();
     else if (act === 'die') die();
-    else if (act === 'start') pickStarter();
-    else close();
+    else if (act === 'settings') settings();
+    else if (act === 'help') help();
+    else if (act === 'new') newGame(state.count, toTable, menu);
+    else toTable();
   });
 }
 
-function confirmNew(count) {
-  const go = () => { state = fresh(count); deltas.length = 0; save(); close(); build(); };
+function help() {
+  page(`<h1>Como usar</h1><div class="list help">
+    <div><b>Vida</b><p>Toque em + ou −. Segure para mudar mais rápido.</p></div>
+    <div><b>Dano de comandante</b><p>Arraste do painel de quem atacou até o de quem levou. A vida desce junto.</p></div>
+    <div><b>Veneno, taxa e correções</b><p>Toque na faixa na borda do seu painel.</p></div>
+    <div><b>Errou?</b><p>Botão central, Desfazer última. Para algo mais antigo, use a linha do tempo.</p></div></div>
+    <button class="wide" data-act="back">Voltar</button>`, menu);
+}
+
+/* Mudar o número de jogadores ou reiniciar apaga a partida: confirma se já houve jogadas */
+function newGame(count, done, back) {
+  const go = () => {
+    state = fresh(count);
+    deltas.forEach(d => d && clearTimeout(d.timer)); deltas.length = 0;
+    needsDraw = true; save(); build(); done();
+  };
   if (!state.events.length) return go();
   page(`<h1>Começar outra partida?</h1><p>A partida atual e sua linha do tempo serão apagadas.</p>
     <div class="spacer"></div>
     <button class="wide dark" data-act="go">Apagar e começar com ${count} jogadores</button>
-    <button class="wide" data-act="back">Continuar esta partida</button>`, b => b.dataset.act === 'go' ? go() : close());
+    <button class="wide" data-act="back">Continuar esta partida</button>`, b => b.dataset.act === 'go' ? go() : back());
 }
 
+/* ---------- Ajustes ---------- */
+let editing = null; // jogador com a paleta aberta
+function settings() {
+  const scroll = $('.settings', layer) ? $('.settings', layer).scrollTop : 0;
+  const seg = (key, opts) => `<div class="seg" style="--n:${opts.length}">${opts.map(([v, t]) =>
+    `<button data-set="${key}" data-v="${v}" aria-pressed="${String(cfg[key]) === String(v)}">${t}</button>`).join('')}</div>`;
+  const toggle = (key, title, sub) => `<button class="row" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}"><span>${title}<small>${sub}</small></span><i class="switch"></i></button>`;
+  const pending = state.events.length && state.start !== cfg.life;
+  page(`<h1>Ajustes</h1><div class="list settings">
+    <h2>Jogadores</h2>
+    <div class="seg" style="--n:5">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
+    <h2>Mesa</h2>
+    <div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
+      <span class="mini" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<span style="${seatStyle(s)};--c:${color(i)}"><b style="transform:rotate(${s[4]}deg)">${state.start}</b></span>`).join('')}</span>${l.name}</button>`).join('')}</div>
+    <h2>Nomes e cores</h2>
+    ${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>
+      <input data-name="${i}" maxlength="12" value="${esc(cfg.players[i].name)}" placeholder="Jogador ${i + 1}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+      ${editing === i ? `<div class="palette">${PALETTE.map((c, k) => `<button data-color="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>` : ''}`).join('')}
+    <h2>Vida inicial</h2>
+    ${seg('life', [[20, 20], [25, 25], [30, 30], [40, 40]])}
+    ${pending ? `<p>Esta partida segue com ${state.start}. A mudança vale na próxima.</p>` : ''}
+    <h2>Segurar + ou − muda</h2>
+    ${seg('hold', [[0, 'Nada'], [5, '5'], [10, '10']])}
+    <h2>Contadores zerados</h2>
+    ${seg('zeros', [['dim', 'Discretos'], ['show', 'Número'], ['hide', 'Ocultos']])}
+    <h2>Partida</h2>
+    ${toggle('draw', 'Sortear quem começa', 'A cada nova partida')}
+    ${toggle('autoOut', 'Eliminação automática', '0 de vida, 21 de um comandante ou 10 de veneno')}
+    </div><button class="wide" data-act="close">Voltar à mesa</button>`, b => {
+    const d = b.dataset;
+    if (d.act) { editing = null; return toTable(); }
+    if (d.count) {
+      if (+d.count === state.count) return;
+      editing = null;
+      return newGame(+d.count, settings, settings);
+    }
+    if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }
+    else if (d.edit) editing = editing === +d.edit ? null : +d.edit;
+    else if (d.color) {
+      // Cor já usada: os dois jogadores trocam
+      const c = PALETTE[+d.color], other = cfg.players.find(p => p.color === c);
+      if (other) other.color = color(editing);
+      cfg.players[editing].color = c; editing = null; build();
+    } else if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; update(); }
+    else if (d.set) {
+      cfg[d.set] = d.set === 'zeros' ? d.v : +d.v;
+      if (d.set === 'life' && !state.events.length) { state.start = cfg.life; save(); }
+      update();
+    }
+    saveCfg(); settings();
+  });
+  $('.settings', layer).scrollTop = scroll;
+  $('.settings', layer).oninput = e => {
+    if (!e.target.dataset.name) return;
+    cfg.players[+e.target.dataset.name].name = e.target.value;
+    saveCfg(); update();
+  };
+  $('.settings', layer).onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.name) e.target.blur(); };
+}
+
+/* ---------- Quem começa ---------- */
 const random = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+function starterPage() {
+  page(`<h1>Quem começa</h1>
+    <button class="wide" data-act="draw">Sortear</button>
+    <p>Ou escolha:</p>
+    <div class="list">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}">${name(i)}</button>`).join('')}</div>
+    <button class="wide dark" data-act="back">Voltar</button>`, b => {
+    needsDraw = false;
+    if (b.dataset.act === 'back') return menu();
+    close();
+    if (b.dataset.i) announce(+b.dataset.i); else drawStarter();
+  });
+}
+
+let drawTimer = null;
+function drawStarter() {
+  const winner = random(state.count);
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return announce(winner);
+  // A luz corre pelos painéis, desacelera e para no sorteado
+  const order = [...panels.keys()].sort((a, b) => clock(a) - clock(b));
+  const steps = state.count * Math.ceil(14 / state.count) + order.indexOf(winner);
+  layer.className = 'clear'; open('');
+  table.classList.add('drawing'); menuBtn.hidden = true;
+  let k = 0;
+  const tick = () => {
+    panels.forEach((p, i) => p.classList.toggle('lit', i === order[k % order.length]));
+    if (k === steps) { drawTimer = setTimeout(() => announce(winner), 350); return; }
+    k++;
+    drawTimer = setTimeout(tick, 60 + 300 * Math.pow(k / steps, 3));
+  };
+  tick();
+  const startedAt = Date.now();
+  layer.onclick = () => {
+    if (Date.now() - startedAt < 400) return; // o toque que abriu o sorteio ainda está subindo até aqui
+    clearTimeout(drawTimer); announce(winner);
+  };
+}
+// Ângulo do painel em volta do centro da mesa, em sentido horário
+function clock(i) {
+  const r = panels[i].getBoundingClientRect();
+  return Math.atan2(r.top + r.height / 2 - innerHeight / 2, r.left + r.width / 2 - innerWidth / 2);
+}
+
+/* O resultado fica na tela até alguém tocar; depois, a etiqueta COMEÇOU permanece no painel */
+function announce(i) {
+  state.starter = i; save(); update();
+  layer.className = 'clear'; open('');
+  table.classList.add('drawing'); menuBtn.hidden = true;
+  panels.forEach((p, j) => p.classList.toggle('lit', i === j));
+  const el = panels[i];
+  el.classList.add('winner');
+  $('.inner', el).insertAdjacentHTML('beforeend', `<div class="starts" role="status"><span>${name(i)}</span><b>COMEÇA</b><small>Toque para jogar</small></div>`);
+  const shownAt = Date.now();
+  layer.onclick = () => {
+    if (Date.now() - shownAt < 400) return; // evita fechar com o toque que pulou o sorteio
+    $('.starts', el).remove();
+    panels.forEach(p => p.classList.remove('lit', 'winner'));
+    table.classList.remove('drawing'); menuBtn.hidden = false;
+    layer.onclick = null; layer.className = ''; close();
+  };
+}
+
 function die() {
   page(`<h1>d20</h1><div class="spacer"></div><div class="result" aria-live="polite">${random(20) + 1}</div><div class="spacer"></div>
     <button class="wide dark" data-act="again">Rolar de novo</button>
-    <button class="wide" data-act="close">Voltar à mesa</button>`, b => b.dataset.act === 'again' ? die() : close());
-}
-function pickStarter() {
-  close();
-  const el = panels[random(state.count)];
-  panels.forEach(p => p.classList.remove('picked'));
-  void el.offsetWidth; // reinicia a animação
-  el.classList.add('picked');
-  $('.head', el).insertAdjacentHTML('beforeend', '<span class="delta">Começa!</span>');
-  setTimeout(() => { el.classList.remove('picked'); update(); }, 3000);
+    <button class="wide" data-act="close">Voltar à mesa</button>`, b => b.dataset.act === 'again' ? die() : toTable());
 }
 
 function describe(e) {
@@ -328,7 +508,7 @@ const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 
 function timeline() {
   const items = state.events.map((e, k) => {
     const d = describe(e);
-    return `<div class="event${e.undone ? ' undone' : ''}"><span class="badge" style="--c:${COLORS[e.p]}">${d.badge}</span>
+    return `<div class="event${e.undone ? ' undone' : ''}"><span class="badge" style="--c:${color(e.p)}">${d.badge}</span>
       <div><span class="title">${d.title}</span><small>${d.kind}, ${e.undone ? 'desfeito' : ago(e.t)}</small></div>
       <button data-k="${k}">${e.undone ? 'Refazer' : 'Desfazer'}</button></div>`;
   }).reverse().join('');
@@ -336,9 +516,9 @@ function timeline() {
   page(`<div><h1>Linha do tempo</h1><p>Partida com ${min} min</p></div>
     <div class="list">${items || '<p>Nada aconteceu ainda. Cada mudança na mesa aparece aqui.</p>'}</div>
     <button class="wide" data-act="close">Voltar à mesa</button>`, b => {
-    if (b.dataset.act) return close();
+    if (b.dataset.act) return toTable();
     const e = state.events[+b.dataset.k];
-    e.undone = !e.undone; e.t = e.t - MERGE_MS; // não volta a se fundir com toques novos
+    e.undone = !e.undone; e.sealed = true; // não volta a se fundir com toques novos
     const top = $('.list', layer).scrollTop;
     save(); update(); timeline();
     $('.list', layer).scrollTop = top;
@@ -355,7 +535,8 @@ document.addEventListener('visibilitychange', keepAwake);
 document.addEventListener('pointerup', keepAwake);
 
 menuBtn.addEventListener('click', menu);
-addEventListener('resize', () => { close(); layout(); });
+// O teclado do iPhone também dispara resize: só as folhas (medidas em px) precisam fechar
+addEventListener('resize', () => { if ($('.sheet', layer)) close(); layout(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 build();

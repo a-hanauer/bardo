@@ -1,4 +1,4 @@
-const CACHE = 'bardo-v1';
+const CACHE = 'bardo-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-512.png',
   'fonts/bricolage-grotesque-latin-600-normal.woff2', 'fonts/bricolage-grotesque-latin-800-normal.woff2'];
@@ -6,7 +6,11 @@ const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest'
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(
+  // O domínio é dividido com outros apps: só apaga caches do próprio Bardo
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('bardo-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim())
+));
 
 // Rede primeiro (atualizações aparecem na hora); sem internet, usa a cópia salva
 self.addEventListener('fetch', e => {
