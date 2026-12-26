@@ -539,7 +539,7 @@ function playerSheet(i, tab) {
 
   const paint = () => {
     const now = situation();
-    const tabs = [['dano', 'sword', 'Dano'], ['mesa', 'burst', 'Mesa']].map(([t, g, label]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('');
+    const tabs = [['dano', 'sword', 'Individual'], ['mesa', 'burst', 'Global']].map(([t, g, label]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('');
     box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="Voltar">${icon('back')}</button><h2>Colocar um extra</h2>`
       : `<span class="me" style="--c:${color(i)}">${name(i)}</span><div class="tabs">${tabs}</div>`}
       <button class="sq exit" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
