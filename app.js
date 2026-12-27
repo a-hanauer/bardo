@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 37; // a mesma do CACHE em sw.js
+const VERSION = 38; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1205,7 +1205,7 @@ const linkRow = (attr, label, note = '', color = '', end = 'go') => `<button cla
 const people = n => `${n} ${n === 1 ? 'jogador' : 'jogadores'}`;
 const failed = e => e.status === 404 ? 'Não achei esse grupo. Confira o código.' : e.status ? 'Não deu certo. Tente de novo.' : 'Sem internet agora.';
 // Depois de criar ou entrar: quem é você, e então a página do grupo
-const goUp = () => opening ? homePage() : settings();
+const goUp = () => settings();
 function welcome(id) {
   Grupos.use(id);
   if (opening) chooseSpace(id); // quem cria ou entra antes de jogar quer jogar nele
@@ -1324,7 +1324,7 @@ function homePage() {
       <div class="group">${linkRow('data-act="seats"', 'Nomes e cores', `<span class="hues">${cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('')}</span>`)}</div>
       <h2>Vida inicial</h2><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
       <div class="group">${goRow('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock')}${switchRow('draw', 'Sortear quem começa', '', 'start')}</div>
-      <h2>Mais</h2><div class="group">${moreRows()}</div>`,
+`,
     foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Começar outra</button>' : '<button class="wide" data-act="start">Começar</button>' }, b => {
     const d = b.dataset;
     if (d.act === 'resume') return resume();
@@ -1399,11 +1399,10 @@ const titleOf = (list, v) => list.find(o => o[0] === v)[1];
 
 const goRow = (to, label, value, ic) => `<button class="line" data-to="${to}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}</span><em>${value}</em>${icon('go')}</button>`;
 const switchRow = (key, label, note, ic) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}${note ? `<small>${note}</small>` : ''}</span><i class="switch"></i></button>`;
-// O mesmo bloco na abertura e em Ajustes
 function moreRows() {
   const n = Grupo.list().length, me = Grupo.me();
   return (Grupo.sync.code ? goRow('perfil', 'Meu perfil', me ? esc(me.name) : 'Escolher', 'person') : '') + goRow('grupos', 'Grupos', Grupos.ids.length > 1 ? `${Grupos.ids.length} grupos` : Grupos.ids.length ? esc(Grupos.all[Grupos.ids[0]].title()) : 'Nenhum', 'people')
-    + goRow('historico', 'Histórico', n ? `${n} ${n > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + goRow('ajuda', 'Como usar', '', 'help');
+    + goRow('historico', 'Histórico', n ? `${n} ${n > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist');
 }
 function goTo(to) {
   if (to === 'ajuda') return Ajuda.open();
@@ -1427,9 +1426,9 @@ function settings(where = 'lista') {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
     lista: () => ['Ajustes', [
       ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock')]]),
+      ['Grupos e histórico', 'paper', moreRows()],
       ['Na mesa', 'start', toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + go('menu', 'Menu virado para', faced[1], 'turn')],
-      ...(opening ? [] : [['Mais', 'paper', moreRows()]])
+      ['Aplicativo', 'time', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
     mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
     nomes: () => ['Jogadores', `${Grupos.ids.length && !opening ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<p>Toque na cor para trocar.</p>${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>

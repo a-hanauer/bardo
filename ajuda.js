@@ -67,7 +67,7 @@ const Ajuda = (() => {
     ]],
     ['Grupo', [
       ['lista', 'Jogadores', 'Na tela de abertura, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
-      ['grupo', 'Mesmo grupo, vários celulares', 'Em Grupos, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
+      ['grupo', 'Mesmo grupo, vários celulares', 'Em Ajustes, Grupos, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
       ['escolha', 'De qual grupo é a partida?', 'Na tela de abertura, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
   ];
