@@ -14,10 +14,11 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Dano e taxa:** toque no centro do painel: no número, no nome ou nos três pontos. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
 - **Lira (botão central):** desfazer, dados, ajustes e encerrar. O histórico fica em Ajustes.
-- **Ajustes:** jogadores, formato da mesa, nomes, cores, vida inicial, turnos e cronômetro, contadores e o lado para onde o menu abre.
+- **Ajustes:** o que vale para a partida atual (formato, jogadores, turnos) e as preferências (som, Pauta, contadores, lado do menu).
+- **Partida em aberto:** se a mesa parar no meio, o app guarda a partida e pergunta se é para continuar, salvar ou descartar.
 
-- **Jogadores recorrentes:** em Ajustes → Jogadores, toque em quem já jogou para sentar a pessoa. O retrospecto de cada um fica no Histórico.
-- **Novo jogador:** em Ajustes → Jogadores ou no Grupo, cadastre amigos antes mesmo da primeira partida.
+- **Jogadores recorrentes:** na abertura, toque em quem já jogou para sentar a pessoa. O retrospecto de cada um fica no Histórico.
+- **Novo jogador:** na abertura ou no Grupo, cadastre amigos antes mesmo da primeira partida.
 - **Meu perfil:** em Ajustes, diga quem você é, com nome e cor. Ao entrar num grupo, o app pergunta isso.
 - **Jogadores repetidos:** o criador do grupo une os cadastros em Ajustes → Grupo.
 - **Grupos:** cada turma pode ter o seu. Ao começar uma partida, escolha o grupo ou jogue sem grupo, com jogadores avulsos.

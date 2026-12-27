@@ -61,13 +61,13 @@ const Ajuda = (() => {
       ['segundo', 'Dois comandantes', 'Ao atacar com o segundo, toque em + 2º comandante. Vale até o fim da partida.'],
       ['fora', 'Eliminação', 'O app pergunta quando a vida zera, com 21 de dano do mesmo comandante ou com 10 de veneno. Quem sai encolhe e os outros ganham espaço.'],
       ['marcas', 'Coroa e iniciativa', 'Para passar a outro jogador, toque no símbolo ao lado do nome.'],
-      ['turnos', 'Turnos e tempo', 'Ligue em Ajustes. Quem está na vez toca em PASSAR ao terminar. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
-      ['lado', 'Senta de lado?', 'Em Ajustes, Mais opções, escolha para qual lugar o menu fica virado.'],
+      ['turnos', 'Turnos e tempo', 'Ligue na tela de abertura ou em Ajustes. Quem está na vez toca em PASSAR ao terminar. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
+      ['lado', 'Senta de lado?', 'Em Ajustes, escolha para qual lugar o menu fica virado.'],
       ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. O Histórico guarda as vitórias, o tempo e o retrospecto de cada um.']
     ]],
     ['Grupo', [
-      ['lista', 'Jogadores', 'Em Ajustes, Jogadores, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
-      ['grupo', 'Mesmo grupo, vários celulares', 'Crie um grupo em Ajustes e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
+      ['lista', 'Jogadores', 'Na tela de abertura, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
+      ['grupo', 'Mesmo grupo, vários celulares', 'Em Grupos, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
       ['escolha', 'De qual grupo é a partida?', 'Na tela de abertura, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
   ];

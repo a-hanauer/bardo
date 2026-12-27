@@ -476,8 +476,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .chart .grid{stroke:#35303F;stroke-width:1.500}
 .chart .skull{fill:var(--ink)}
 .chart text{fill:var(--muted);font-size:12px}
-.legend{display:flex;flex-wrap:wrap;gap:8px}
-.legend span{flex:1 0 auto;padding:8px 14px;border-radius:16px;background:var(--c);color:var(--ink);font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
+.legend span{min-width:0;padding:8px 14px;border-radius:16px;background:var(--c);color:var(--ink);font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .legend b{font-family:Numeros,serif;font-size:22px;line-height:1}
 .pairBtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .flow:has(.chart){gap:14px}
@@ -547,3 +547,10 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home header{min-height:52px}
 .side.home .from,.side.home .from svg{width:40px;height:40px}
 .side.home h1{font-size:34px}
+.paused{flex:none;background:var(--card);border-radius:24px;padding:16px 18px 18px;display:flex;flex-direction:column}
+.paused>b{font-family:Titulo,serif;font-weight:900;font-size:20px;color:var(--paper)}
+.paused>small{margin:2px 0 12px;font-size:14px;color:var(--muted)}
+.amount{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:76px;border-radius:24px;background:var(--card);overflow:hidden}
+.amount button{height:100%;font-size:32px;font-weight:800;touch-action:none}
+.amount button:active{background:rgb(255 255 255/.08)}
+.amount output{min-width:104px;text-align:center;font-family:Numeros,Titulo,serif;font-weight:900;font-size:46px;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
