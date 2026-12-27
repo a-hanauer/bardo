@@ -563,3 +563,21 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .legend span{white-space:nowrap}
 .side .paused .legend span{font-size:13px;padding:8px 10px;gap:4px}
 .side .paused .legend b{font-size:20px}
+
+/* O começo da partida: mesa apagada, um dado por jogador */
+.prelude .panel{background:#1B1725;color:var(--c);transition:background-color .5s,color .3s,opacity .4s}
+.prelude .panel::before{display:none}
+.prelude .panel:not(.awake) .inner>:not(.fate){visibility:hidden}
+.prelude .panel.beaten{opacity:.4}
+.prelude .panel:is(.awake,.chosen){background:var(--c);color:var(--ink);opacity:1}
+.fate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:8px 8px 10px;touch-action:none;z-index:1}
+.fate>:is(b,small){position:relative}
+.fate>b{flex:none;margin-top:auto;font-size:16px;font-weight:800;line-height:1.2}
+.fate canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fate>small{flex:none;min-height:18px;font-size:14px;line-height:18px;color:#fff}
+@media (prefers-reduced-motion:no-preference){
+  .fate.idle canvas{animation:breathe 2.6s ease-in-out infinite}
+  .fate.idle>small{animation:invite 2.6s ease-in-out infinite}
+}
+@keyframes breathe{0%,100%{scale:.94}50%{scale:1.02}}
+@keyframes invite{0%,100%{opacity:.55}50%{opacity:1}}

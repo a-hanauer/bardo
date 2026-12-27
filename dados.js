@@ -94,41 +94,41 @@ const Dados = (() => {
 
   /* ---- a rolagem: cai de cima, quica três vezes, cada vez mais baixo, e se fecha no resultado ---- */
   const T = 1250, CLOSE = 320;
-  let raf = 0, last = null;
-  function play(canvas, sides, value, { still = false, now = null, done } = {}) {
-    cancelAnimationFrame(raf);
-    const list = diceFor(sides, value), many = list.length > 1, heard = [], hit = (id, f) => { if (!still && now === null && !heard.includes(id)) { heard.push(id); f(); } };
+  const busy = new WeakMap(), last = new WeakMap(); // cada canvas rola por conta própria
+  function play(canvas, sides, value, { still = false, now = null, done, color, side = 0, base = 0, unrolled = false, foot = 0 } = {}) {
+    cancelAnimationFrame(busy.get(canvas));
+    const list = diceFor(sides, value).map(d => color ? { ...d, color } : d), many = list.length > 1, heard = [], hit = (id, f) => { if (!still && now === null && !heard.includes(id)) { heard.push(id); f(); } };
     const way = Math.random() < .5 ? 1 : -1, spin = unit([Math.random() + .4, way * (Math.random() + .6), Math.random() - .5]);
     const frame = t => {
       // Medidas de layout: a tela pode estar girada e ampliada para quem está sentado de lado
       const W = canvas.clientWidth, H = canvas.clientHeight, dpr = Math.min(4, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width * canvas.getBoundingClientRect().height / (W * H || 1)) ** .5), w = Math.round(W * dpr), h = Math.round(H * dpr), g = canvas.getContext('2d');
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      const R = Math.min(W * (many ? .21 : .33), H * .41), k = clamp(t / T), close = ease(clamp((t - T) / CLOSE));
+      const R = Math.min(W * (many ? .21 : .33), (H - foot) * (color ? .45 : .41)), k = clamp(t / T), close = ease(clamp((t - T) / CLOSE));
       list.forEach((die, i) => {
-        const to = home(die); let x = W / 2 + (many ? (i - .5) * R * 2.2 : 0), y = H / 2, M = mm(to.tilt(1 - close), to.flat), zoom = 1;
+        const to = home(die); if (unrolled) to.flat = mm(turn([1, .45, .2], .62), to.flat); let x = W / 2 + (many ? (i - .5) * R * 2.2 : 0), y = (H - foot) / 2, M = mm(to.tilt(1 - close), to.flat), zoom = 1;
         if (k < 1) {
           const marks = [0, .42, .7, .87, 1], b = marks.findIndex(q => k < q) - 1, u = (k - marks[b]) / (marks[b + 1] - marks[b]), up = [1.1, .42, .16, .05][b] * (b ? 4 * u * (1 - u) : 1 - u * u);
           zoom = 1 + up * .5; x += way * (1 - ease(k)) * W * .95; y -= up * H * .14 - (1 - ease(k)) * H * .1;
           M = mm(turn(spin, Math.pow(1 - k, 1.7) * (die.kind === 2 ? 19 : 15)), M);
-          if (b) hit(i + 'b' + b, () => Som.pluck([0, 0, 3, 5][b], 0, [0, .8, .5, .3][b]));
+          if (b) hit(i + 'b' + b, () => Som.pluck([0, 0, 3, 5][b] + base, 0, [0, .8, .5, .3][b], side));
         }
         draw(g, die, x, y, R * zoom, M, close);
       });
-      if (t >= T) hit('fim', () => [6, 6 + Som.fifth(), 12].forEach((n, i) => Som.pluck(n, i * .05, .6)));
+      if (t >= T) hit('fim', () => [6, 6 + Som.fifth(), 12].forEach((n, i) => Som.pluck(n + base, i * .05, .6, side)));
       return t >= T + CLOSE;
     };
-    last = () => frame(1e5);
+    const rest = () => frame(unrolled ? T : 1e5); // por rolar: em volume, com as faces à vista; rolado: fechado no resultado last.set(canvas, rest);
     if (now !== null) return frame(now);
-    if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) { last(); raf = 0; if (done) done(); return; }
+    if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) { rest(); busy.set(canvas, 0); if (done) done(); return; }
     const t0 = performance.now(); let told = false;
     const loop = n => {
-      if (!canvas.isConnected) { raf = 0; return; }
+      if (!canvas.isConnected) return;
       const t = Math.max(0, n - t0), over = frame(t);
       if (!told && t >= T) { told = true; if (done) done(); }
-      raf = over ? 0 : requestAnimationFrame(loop);
+      busy.set(canvas, over ? 0 : requestAnimationFrame(loop));
     };
-    raf = requestAnimationFrame(loop);
+    busy.set(canvas, requestAnimationFrame(loop));
   }
-  return { play, redraw: () => { if (!raf && last) last(); }, COLOR };
+  return { play, redraw: canvas => { if (!busy.get(canvas) && last.has(canvas)) last.get(canvas)(); }, COLOR };
 })();

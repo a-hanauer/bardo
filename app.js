@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 38; // a mesma do CACHE em sw.js
+const VERSION = 39; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -215,6 +215,7 @@ function build() {
   });
   squeezed = totals().map(p => p.out).join();
   layout(); update();
+  prelude();
 }
 
 /* Área ocupada pelos painéis (já sem a barra de status) */
@@ -380,7 +381,7 @@ function update() {
     const time = `<span class="clock" data-p="${i}"></span>`;
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
       (p.out ? '<span class="tag">ELIMINADO</span>'
-        : choosing && !mine ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
+        : choosing && !mine && (state.starter === i || state.starter === null || !state.rolled) ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
         : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
         : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first"><b>COMEÇOU</b><i aria-hidden="true">1º</i></span>' : '') +
@@ -395,6 +396,7 @@ function update() {
   tick();
   drawCord();
   checkSoon();
+  fateText();
 }
 
 // Zerados: 'dim' = só um sinal discreto, 'show' = com número, 'hide' = somem
@@ -840,6 +842,7 @@ function markSheet(mark) {
    A lira é o único menu. Cada ação abre uma tela só, com o mesmo nome e o mesmo ícone.
    ✕ volta à mesa; a seta, nas telas internas de Ajustes, volta um nível. */
 const ICONS = {
+  skip: '<path d="M8 5.500l10 6.500-10 6.500z"/>',
   home: '<path d="M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1h-4.500V14h-5v6.500H5a1 1 0 0 1-1-1z"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 20.500c.8-4 4-6 8-6s7.200 2 8 6"/>',
   undo: '<path d="M8 5L3 10l5 5M3 10h11a6 6 0 010 12h-3"/>', redo: '<path d="M16 5l5 5-5 5M21 10H10a6 6 0 000 12h3"/>',
@@ -848,6 +851,7 @@ const ICONS = {
   hist: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
+ICONS.all = ICONS.dice;
 Object.assign(ICONS, {
   table: '<rect x="3" y="3" width="7.500" height="18" rx="2"/><rect x="13.500" y="3" width="7.500" height="18" rx="2"/>',
   people: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 010 7M18.500 14.500c2.200 1 3.500 3.300 3.500 6.500"/>',
@@ -860,7 +864,7 @@ Object.assign(ICONS, {
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
-const TINT = { time: '#5990FE', dice: '#EFA91E', start: '#D2A2D2', gear: '#2E9E8E', flag: '#E2603C', paper: '#EDEFD6' };
+const TINT = { all: '#EFA91E', time: '#5990FE', dice: '#EFA91E', start: '#D2A2D2', gear: '#2E9E8E', flag: '#E2603C', paper: '#EDEFD6' };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 // O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
@@ -928,8 +932,8 @@ function menu() {
   const last = lastEvent();
   const tile = (k, label, note, cls = '') => `<button data-act="${k}" style="--a:${TINT[k] || 'var(--ink)'}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
   open(`<div class="menu" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit})">
-    ${tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'hot up')}
-    ${tile('dice', 'Dados', canPick() ? 'Moeda e quem começa' : 'Moeda e sorteio', 'up')}
+    ${state.waiting ? tile('skip', 'Pular', 'Começar sem rolar', 'hot up') : tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'hot up')}
+    ${state.waiting ? tile('all', 'Rolar por todos', 'De uma vez', 'up') : tile('dice', 'Dados', canPick() ? 'Moeda e quem começa' : 'Moeda e sorteio', 'up')}
     ${tile('gear', 'Ajustes', state.count + ' jogadores', 'down')}
     ${state.events.length ? tile('flag', 'Encerrar', duration(Date.now() - began()) + ' de partida', 'down') : tile('flag', 'Início', 'Mesa, jogadores e vida', 'down').replace(icon('flag'), icon('home'))}
     <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${x}px;top:${y}px">${icon('x')}</button></div>`);
@@ -937,7 +941,7 @@ function menu() {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
     ({ undo: () => { Som.undo(); last.undone = true; last.sealed = true; save(); update(); toTable(); flash(last); offerRedo(() => { last.undone = false; Som.turn(); save(); update(); flash(last); }); },
-      dice: () => dice(), gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null) })[b.dataset.act]();
+      dice: () => dice(), all: () => { toTable(); rollAll(); }, skip: () => { close(); lights(); }, gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null) })[b.dataset.act]();
   };
 }
 
@@ -960,14 +964,11 @@ function flash(e) {
 }
 
 /* Volta à mesa; partida nova ainda sem quem começa: sorteia agora */
-let needsDraw = false;
 function toTable() {
   if (opening) return homePage(); // sem partida, o ✕ das outras telas volta à abertura
   if (draft) skipIdle();
   draft = null; close(); // sair sem salvar é seguir com a partida que estava em aberto
-  const draw = needsDraw && cfg.draw && !state.events.length;
-  needsDraw = false;
-  if (draw) drawStarter();
+  prelude();
 }
 
 function lastEvent() { return state.events.filter(e => !e.undone).pop(); }
@@ -980,7 +981,7 @@ function startGame(count, done) {
   const space = matchSpace();
   state = { ...fresh(count), space }; offerRedo(null);
   deltas.forEach(d => d && clearTimeout(d.timer)); deltas.length = 0;
-  needsDraw = true; tune(); save(); build(); done();
+  tune(); save(); build(); done();
 }
 
 /* ---------- Fim de partida e histórico ---------- */
@@ -1000,14 +1001,14 @@ function finishPage(winner, count = state.count) {
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
     if (b.dataset.act === 'listen') return score(() => paint());
     if (b.dataset.act === 'later') { keepPaused(snapshot()); return goHome(); }
-    if (b.dataset.act === 'drop') { if (!draft) return goHome(); bring(draft); needsDraw = true; return launch(); }
+    if (b.dataset.act === 'drop') { if (!draft) return goHome(); bring(draft); return launch(); }
     Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
       ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
       lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket });
     cfg.bracket = bracket; saveCfg();
     state.began = began();
     state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null }; save();
-    if (draft) { bring(draft); needsDraw = true; return launch(); }
+    if (draft) { bring(draft); return launch(); }
     Som.open(); resultPage(count);
   });
   paint();
@@ -1323,9 +1324,9 @@ function homePage() {
       ${who && (Grupo.sync.code || Grupo.roster().length) ? seatChips() : Grupos.ids.length ? '<p>Jogadores avulsos. O resultado fica só neste aparelho.</p>' : ''}
       <div class="group">${linkRow('data-act="seats"', 'Nomes e cores', `<span class="hues">${cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('')}</span>`)}</div>
       <h2>Vida inicial</h2><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
-      <div class="group">${goRow('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock')}${switchRow('draw', 'Sortear quem começa', '', 'start')}</div>
+      <div class="group">${goRow('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock')}${switchRow('draw', 'Rolar para começar', 'Um d20 por jogador, o maior começa', 'start')}</div>
 `,
-    foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Começar outra</button>' : '<button class="wide" data-act="start">Começar</button>' }, b => {
+    foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Criar outra</button>' : '<button class="wide" data-act="start">Criar partida</button>' }, b => {
     const d = b.dataset;
     if (d.act === 'resume') return resume();
     if (d.act === 'start') return paused ? askPaused() : launch();
@@ -1366,11 +1367,11 @@ function skipIdle() { // o tempo parado não conta como tempo de jogo
   state.events.forEach(e => { e.t += gap; }); if (state.began) state.began += gap; state.startedAt += gap; state.live = true; save();
 }
 function resume() {
-  bring(paused); skipIdle(); keepPaused(null); opening = needsDraw = false; toTable();
+  bring(paused); skipIdle(); keepPaused(null); opening = false; toTable();
 }
 const whenLeft = t => { const day = d => new Date(d).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return `${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : ''}<small>${whenLeft(lastTime(paused.state))}, ${duration(paused.ms)} de jogo</small><div class="legend">${paused.lives.map((v, i) => `<span style="--c:${paused.players[i].color}">${esc(paused.players[i].name.trim() || 'Jogador ' + (i + 1))} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div></div>`;
-function launch() { opening = false; state.live = true; state.startedAt = Date.now(); save(); toTable(); }
+function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); }
 function askPaused() {
   screen({ title: 'Partida em aberto', upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>Antes de começar outra, salve o resultado desta ou descarte.</p>`,
     foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Toque de novo para descartar">Descartar</button>` }, b => {
@@ -1387,7 +1388,7 @@ function begin() {
   if (state.events.length && !done) keepPaused(snapshot());
   goHome();
 }
-function goHome() { opening = true; if (state.events.length) startGame(state.count, homePage); else { needsDraw = true; homePage(); } }
+function goHome() { opening = true; dropFate(); startGame(state.count, homePage); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') begin(); }); // o app pode ter ficado aberto de um dia para o outro
 
 /* ---------- Ajustes ---------- */
@@ -1535,8 +1536,11 @@ let rolls = [], sidesNow = 20; // as rolagens ficam enquanto o app estiver abert
 function dice() {
   const label = n => n === 2 ? 'Moeda' : 'd' + n, say = r => r.sides === 2 ? ['Cara', 'Coroa'][r.v - 1] : r.v, all = [4, 6, 8, 10, 12, 20, 100, 2];
   const el = screen({ title: 'Dados', mark: 'dice', body: `<button class="result" data-act="roll"><canvas></canvas></button><p class="say" role="status"></p><div class="rolls" aria-label="Rolagens anteriores"></div>`,
-    foot: `<div class="seg" style="--n:4">${all.map(n => `<button data-sides="${n}">${label(n)}</button>`).join('')}</div><button class="wide dark" data-act="draw">${canPick() ? 'Sortear quem começa' : 'Sortear um jogador'}</button>` }, b => {
-    if (b.dataset.act === 'draw') { close(); return drawStarter(); }
+    foot: `<div class="seg" style="--n:4">${all.map(n => `<button data-sides="${n}">${label(n)}</button>`).join('')}</div><button class="wide dark" data-act="draw">${canPick() ? 'Rolar para ver quem começa' : 'Sortear um jogador'}</button>` }, b => {
+    if (b.dataset.act === 'draw') {
+      if (!canPick()) { close(); return drawStarter(); }
+      state.waiting = true; state.starter = null; save(); update(); return toTable();
+    }
     if (b.dataset.sides) sidesNow = +b.dataset.sides;
     roll();
   });
@@ -1555,7 +1559,7 @@ function dice() {
   show(rolls);
   text.textContent = 'Toque no dado para rolar';
   document.fonts.load('900 40px Numeros', '0123456789').then(() => { if (text.textContent.startsWith('Toque')) Dados.play(canvas, sidesNow, sidesNow === 2 ? 1 : sidesNow, { still: true }); });
-  new ResizeObserver(() => Dados.redraw()).observe(canvas);
+  new ResizeObserver(() => Dados.redraw(canvas)).observe(canvas);
 }
 
 function describe(e) {

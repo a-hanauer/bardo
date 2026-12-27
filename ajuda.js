@@ -31,7 +31,7 @@ const Ajuda = (() => {
     pauta: () => art(box(16, 14, 288, 120, '#0E0C13', 24) + [[O, 44], [B, 64], [G, 84], [R, 104]].map(([c, y]) => `<path d="M26 ${y}H${y === 84 ? 226 : 294}" stroke="${c}" stroke-width="2.500" stroke-linecap="round"/>`).join('')
       + [[O, 52, 44], [B, 74, 64], [R, 96, 104], [O, 196, 44], [B, 262, 64]].map(([c, x, y]) => `<circle cx="${x}" cy="${y}" r="4.500" fill="${c}"/>`).join('') + `<rect x="116" y="40" width="7" height="68" rx="3.500" fill="#fff"/>` + badge('sword', 150, 64, B) + badge('heart', 182, 104, R) + badge('skull', 226, 84, '#fff')
       + drag(70, 130, 180, 0)),
-    primeiro: () => art(seat(16, 8, 140, 134, O, '', 40, 54, 14) + seat(164, 8, 140, 134, B, '', 40, 54, 14) + txt(52, 34, 'Ana', 13) + pill(102, 34, 'COMEÇA', 62) + txt(212, 34, 'Caio', 13) + `<rect x="236" y="22" width="32" height="24" rx="12" fill="none" stroke="${INK}" stroke-opacity=".45" stroke-width="2"/>` + txt(252, 34, '1º', 12) + tap(136, 50)),
+    primeiro: () => art([[16, O, 'Ana', 17], [164, B, 'Caio', 8]].map(([x, c, who, v]) => box(x, 8, 140, 134, '#0E0C13') + txt(x + 70, 26, who, 13, c) + `<path d="M${x + 70} 42l34 19.500v39L${x + 70} 120l-34-19.500v-39z" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>` + num(x + 70, 81, v, 40)).join('') + tap(286, 112)),
     segundo: () => art(txt(160, 20, '+ 2º comandante', 13, MUTED) + box(16, 40, 288, 70, O, 22) + num(48, 75, '−', 26) + num(272, 75, '+', 26) + num(160, 75, 5, 52) + box(16, 118, 288, 26, PAPER, 13) + txt(160, 131, 'Bia: vida 33 → 28', 12) + tap(236, 24)),
     marcas: () => art(seat(16, 8, 140, 134, G, '', 40, 54, 14) + seat(164, 8, 140, 134, R, '', 40, 54, 14) + txt(62, 34, 'Davi', 13) + mark('monarch', 102, 34) + txt(212, 34, 'Bia', 13) + mark('monarch', 250, 34, true) + tap(122, 50)),
     turnos: () => art(box(16, 8, 288, 134, B, 26) + txt(112, 36, 'Caio', 13) + pill(172, 36, 'PASSAR', 66) + num(160, 88, 40, 62) + num(44, 88, '−', 32) + num(276, 88, '+', 32) + tap(210, 48)),
@@ -57,7 +57,7 @@ const Ajuda = (() => {
         () => `<div class="keys">${key('sword', B, 'Dano de comandante')}${key('burst', O, 'Perda grande')}${key('heart', R, 'Ganho grande')}${key('skull', '#fff', 'Eliminação')}<span><i class="bar"></i>Dano na mesa inteira</span></div>`]
     ]],
     ['Na partida', [
-      ['primeiro', 'Quem começa', 'Antes da primeira jogada, toque no 1º ao lado do nome. Para sortear, toque na lira e em Dados.'],
+      ['primeiro', 'Quem começa', 'Com a mesa criada, cada um toca no seu painel quando estiver pronto e rola um d20. O maior começa. Na lira dá para rolar por todos ou pular.'],
       ['segundo', 'Dois comandantes', 'Ao atacar com o segundo, toque em + 2º comandante. Vale até o fim da partida.'],
       ['fora', 'Eliminação', 'O app pergunta quando a vida zera, com 21 de dano do mesmo comandante ou com 10 de veneno. Quem sai encolhe e os outros ganham espaço.'],
       ['marcas', 'Coroa e iniciativa', 'Para passar a outro jogador, toque no símbolo ao lado do nome.'],
