@@ -40,6 +40,7 @@ const Ajuda = (() => {
     lista: () => art([['Ana', O, 1], ['Caio', B, 1], ['Bia', R, 0]].map(([t, c, on], i) => { const x = 16 + i * 98; return box(x, 24, 90, 42, on ? c : CARD, 21) + `<circle cx="${x + 22}" cy="45" r="6" fill="${on ? INK : c}"/>` + txt(x + 52, 45, t, 14, on ? INK : '#fff'); }).join('')
       + `<rect x="17" y="83" width="160" height="42" rx="21" fill="none" stroke="#6F6884" stroke-width="2" stroke-dasharray="6 5"/>` + txt(97, 104, '+ Novo jogador', 14, MUTED) + tap(292, 64)),
     grupo: () => art([[34, O], [214, B]].map(([x, c]) => box(x, 8, 72, 134, CARD, 16) + box(x + 6, 14, 60, 122, '#0E0C13', 11) + [0, 1, 2].map(i => box(x + 14, 30 + i * 26, [44, 32, 22][i], 14, [O, B, R][i], 7)).join('') + badge('monarch', x + 36, 116, PAPER, 10)).join('') + dots('M118 48H202') + dots('M118 102H202') + pill(160, 75, 'ABCD EFGH', 88, PAPER)),
+    escolha: () => art([['Quinta do Magic', 1], ['Trabalho', 0], ['Sem grupo', 0]].map(([t, on], i) => box(16, 8 + i * 46, 288, 40, on ? PAPER : CARD, 16) + txt(34, 28 + i * 46, t, 14, on ? INK : '#fff', 'start') + (on ? line('check', 280, 28, 20, INK) : '')).join('') + tap(262, 76)),
     fim: () => art(box(16, 14, 138, 122, CARD, 22) + badge('monarch', 85, 48, O, 18) + `<text class="n" x="85" y="92" font-size="17" fill="${PAPER}">Ana venceu</text>` + txt(85, 112, '48 min', 12, MUTED) + box(166, 14, 138, 122, CARD, 22)
       + [[O, 'M180 50L208 46 236 62 264 58 290 60'], [B, 'M180 50L204 66 230 78 256 108 268 118'], [G, 'M180 50L214 58 240 92 250 118'], [R, 'M180 50L200 74 222 86 282 118']].map(([c, d]) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`).join(''))
   };
@@ -66,7 +67,8 @@ const Ajuda = (() => {
     ]],
     ['Grupo', [
       ['lista', 'Jogadores', 'Em Ajustes, Jogadores, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
-      ['grupo', 'Mesmo grupo, vários celulares', 'Crie um grupo em Ajustes e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos.']
+      ['grupo', 'Mesmo grupo, vários celulares', 'Crie um grupo em Ajustes e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
+      ['escolha', 'De qual grupo é a partida?', 'Ao começar outra, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
   ];
   let at = 0;

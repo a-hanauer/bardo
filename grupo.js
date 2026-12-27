@@ -1,31 +1,32 @@
-/* Jogadores recorrentes e partidas salvas, com sincronização opcional por grupo (Firestore, via REST).
-   Tudo funciona sem internet: grava no aparelho e envia quando der. */
-const PEOPLE_KEY = 'bardo.people', GAMES_KEY = 'bardo.history', SYNC_KEY = 'bardo.sync';
-const Grupo = {
+/* Jogadores recorrentes e partidas salvas, com sincronização por grupo (Firestore, via REST).
+   Tudo funciona sem internet: grava no aparelho e envia quando der.
+   Cada grupo é um espaço separado, com jogadores, partidas e código próprios. O espaço 'local' é o "Sem grupo":
+   fica só no aparelho. `Grupo` é sempre o espaço que está sendo mostrado; `Grupos` cuida da coleção. */
+const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const Space = {
   // Estes valores são públicos por natureza; quem protege os dados são as regras do banco
   api: 'AIzaSyCKhXThjcX4eBk-nXlmp21Vz_Dvh3KKONI', root: 'projects/bardo-e937b/databases/(default)/documents',
-  people: {}, games: {}, sync: {}, status: 'off', onChange: () => {},
+  onChange: () => {}, // chamado com (chegou novidade, espaço)
 
-  load() {
-    const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-    this.people = get(PEOPLE_KEY) || {};
-    this.sync = { code: null, since: {}, dirty: {}, ...get(SYNC_KEY) };
+  load(data) {
+    this.people = data.people || {};
+    this.sync = { code: null, since: {}, dirty: {}, ...data.sync };
     this.games = {}; let old = false;
-    (get(GAMES_KEY) || []).forEach(g => {
+    (data.games || []).forEach(g => {
       if (!g.id) { old = true; g = { ...g, id: 'g' + g.t, u: g.t, ids: this.seats(g.names, g.colors, g.t) }; this.mark('games', g.id); } // versões antigas não ligavam a partida aos jogadores
       this.games[g.id] = g;
     });
-    if (old) this.store();
     this.status = this.sync.code ? 'wait' : 'off';
+    if (old) this.store();
+    return this;
   },
   store() {
-    try {
-      localStorage.setItem(PEOPLE_KEY, JSON.stringify(this.people));
-      localStorage.setItem(GAMES_KEY, JSON.stringify(Object.values(this.games)));
-      localStorage.setItem(SYNC_KEY, JSON.stringify(this.sync));
-    } catch (e) { /* aparelho sem espaço: segue em memória */ }
+    if (this.closed) return; // saiu do grupo enquanto sincronizava
+    try { localStorage.setItem('bardo.s.' + this.id, JSON.stringify({ people: this.people, games: Object.values(this.games), sync: this.sync })); } catch (e) { /* aparelho sem espaço: segue em memória */ }
   },
-  mark(kind, id) { this.sync.dirty[kind + '/' + id] = 1; },
+  title() { return (this.games.info || {}).title || (this.sync.code ? 'Grupo ' + this.sync.code.slice(0, 4) : 'Sem grupo'); },
+  rename(title) { this.touch('games', { id: 'info', title: title.trim().slice(0, 20) }); }, // o nome do grupo viaja junto com as partidas
+  mark(kind, id) { if (this.sync.code) this.sync.dirty[kind + '/' + id] = 1; },
   touch(kind, item) { item.u = Date.now(); this[kind === 'players' ? 'people' : 'games'][item.id] = item; this.mark(kind, item.id); this.store(); this.soon(); return item; },
 
   /* ---- jogadores ---- */
@@ -42,7 +43,8 @@ const Grupo = {
     this.people[id] = { id, name: name.trim().slice(0, 12), color, u: when || Date.now() }; this.mark('players', id);
     return id;
   },
-  seats(names, colors, when) { const ids = names.map((n, i) => this.byName(n, colors[i], when)); return ids.map((id, i) => ids.indexOf(id) === i ? id : null); },
+  // Num grupo, nome novo vira jogador ao salvar. Sem grupo, só se liga a quem já foi cadastrado: visita não enche a lista
+  seats(names, colors, when) { const ids = names.map((n, i) => this.sync.code || when ? this.byName(n, colors[i], when) : (this.find(n) || {}).id || null); return ids.map((id, i) => ids.indexOf(id) === i ? id : null); },
   real(id) { let p = this.people[id], n = 0; while (p && p.into && n++ < 20) p = this.people[p.into]; return p; }, // segue nomes unificados
   edit(id, change) { return this.touch('players', { ...this.people[id], ...change }); },
 
@@ -66,8 +68,13 @@ const Grupo = {
   roster() { const s = this.stats(), mine = (this.me() || {}).id; return Object.values(this.people).filter(p => !p.gone).map(p => ({ ...p, ...(s[p.id] || { games: 0, wins: 0, last: 0 }) })).sort((a, b) => (b.id === mine) - (a.id === mine) || b.last - a.last || a.name.localeCompare(b.name)); },
 
   /* ---- partidas ---- */
-  list() { return Object.values(this.games).filter(g => !g.gone).sort((a, b) => a.t - b.t); },
+  list() { return Object.values(this.games).filter(g => g.names && !g.gone).sort((a, b) => a.t - b.t); },
   save(g) { return this.touch('games', { ...g, id: 'g' + g.t, ids: this.seats(g.names, g.colors), gone: false }); },
+  // Leva para este grupo o que foi salvo sem grupo
+  bring(from) {
+    from.list().forEach(g => this.save({ ...g, names: g.names.map((n, i) => { const p = g.ids[i] && from.real(g.ids[i]); return p ? p.name : n; }) }));
+    from.people = {}; from.games = {}; from.sync.me = null; from.store();
+  },
   drop(id, gone = true) { this.touch('games', { ...this.games[id], gone }); },
   stats() {
     const s = {};
@@ -89,52 +96,31 @@ const Grupo = {
     if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status, info: await r.text().catch(() => '') });
     return r.json();
   },
-  async token() { // conta anônima do aparelho: ninguém digita nada
-    const s = this.sync;
+  token() { return Grupos.asking = Grupos.asking || this.ask().finally(() => { Grupos.asking = null; }); },
+  async ask() { // conta anônima do aparelho, uma só para todos os grupos: ninguém digita nada
+    const s = Grupos.auth;
     if (s.token && s.until > Date.now() + 60000) return s.token;
     if (s.refresh) {
       try {
         const r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + this.api, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.refresh) });
-        if (r.ok) { const t = await r.json(); Object.assign(s, { token: t.id_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000 }); this.store(); return s.token; }
+        if (r.ok) { const t = await r.json(); Object.assign(s, { token: t.id_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000 }); Grupos.store(); return s.token; }
         if (r.status < 500) s.refresh = null; else throw new Error('refresh');
       } catch (e) { if (s.refresh) throw e; }
     }
     const t = await this.call('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + this.api, { returnSecureToken: true });
-    Object.assign(s, { token: t.idToken, refresh: t.refreshToken, until: Date.now() + t.expiresIn * 1000 }); this.store();
+    Object.assign(s, { token: t.idToken, refresh: t.refreshToken, until: Date.now() + t.expiresIn * 1000 }); Grupos.store();
     return s.token;
   },
   url(path, verb = '') { return `https://firestore.googleapis.com/v1/${this.root}${path}${verb}`; },
   stamp: [{ fieldPath: 's', setToServerValue: 'REQUEST_TIME' }],
 
-  async create() {
-    const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => this.letters[b % 32]).join('');
-    await this.call(this.url('', ':commit'), { writes: [{ update: { name: `${this.root}/groups/${code}`, fields: {} }, updateTransforms: this.stamp, currentDocument: { exists: false } }] }, await this.token());
-    this.sync.made = true;
-    return this.enter(code);
-  },
-  async join(text) {
-    const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 12) throw Object.assign(new Error('code'), { status: 404 });
-    await this.call(this.url('/groups/' + code), null, await this.token());
-    this.sync.made = false;
-    return this.enter(code);
-  },
-  enter(code) { // o que já está no aparelho vai junto para o grupo
-    // A marca de criador é de cada grupo. O recuo de 1 ms deixa a cópia do próprio grupo prevalecer, se ele já conhecia a pessoa
-    Object.values(this.people).filter(p => p.owner).forEach(p => { this.people[p.id] = { ...p, owner: false, u: p.u - 1 }; });
-    Object.assign(this.sync, { code, since: {}, dirty: {} });
-    Object.keys(this.people).forEach(id => this.mark('players', id)); Object.keys(this.games).forEach(id => this.mark('games', id));
-    this.store(); return this.run();
-  },
-  leave() { Object.assign(this.sync, { code: null, since: {}, made: false }); this.status = 'off'; this.store(); },
-
   soon() { clearTimeout(this.timer); if (this.sync.code) this.timer = setTimeout(() => this.run(), 1200); },
   // Ao abrir o app e as telas que mostram dados do grupo: busca o que os outros aparelhos salvaram
   fresh() { if (this.sync.code && !this.busy && Date.now() - (this.tried || 0) > 15000) this.run(); },
   async run() {
-    if (!this.sync.code) return;
+    if (!this.sync.code || this.closed) return;
     if (this.busy) { this.again = true; return; }
-    this.busy = true; this.tried = Date.now(); this.status = 'busy'; this.onChange();
+    this.busy = true; this.tried = Date.now(); this.status = 'busy'; this.onChange(false, this);
     try {
       const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0;
       for (const kind of ['players', 'games']) news += await this.pull(kind, base, auth);
@@ -148,9 +134,9 @@ const Grupo = {
         part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x || x.u === sent[k]) delete this.sync.dirty[k]; });
       }
       this.sync.at = Date.now(); this.status = 'ok'; this.store();
-      if (news) this.onChange(true);
+      if (news) this.onChange(true, this);
     } catch (e) { this.status = navigator.onLine === false || !e.status ? 'offline' : 'error'; this.error = e; }
-    this.busy = false; this.onChange();
+    this.busy = false; this.onChange(false, this);
     if (this.again) { this.again = false; this.soon(); }
   },
   async pull(kind, base, auth) {
@@ -174,6 +160,7 @@ const Grupo = {
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '#8D94C0', str = v => String(v || '').slice(0, 12);
     if (!x || !id(x.id)) return null;
     if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}) };
+    if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
     return { id: x.id, t: n(x.t), ms: n(x.ms), u: n(x.u), names: each(i => str(x.names[i])), colors: each(i => hue((x.colors || [])[i])), lives: each(i => n((x.lives || [])[i])), ids: each(i => id((x.ids || [])[i])),
@@ -190,6 +177,48 @@ const Grupo = {
     });
   }
 };
-Grupo.load();
-addEventListener('online', () => Grupo.run());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Grupo.fresh(); });
+
+let Grupo; // o espaço em uso
+const Grupos = {
+  all: {}, ids: [], auth: {}, asking: null, // ids: os códigos, na ordem em que a pessoa entrou
+  open(id, data = {}) { const g = Object.create(Space); g.id = id; this.all[id] = g; return g.load(data); },
+  load() {
+    const saved = readKey('bardo.spaces');
+    if (saved) {
+      this.auth = saved.auth || {}; this.ids = saved.ids || [];
+      ['local', ...this.ids].forEach(id => this.open(id, readKey('bardo.s.' + id) || {}));
+    } else { // até a versão 33 havia um espaço só, com ou sem grupo
+      const { token, refresh, until, ...sync } = readKey('bardo.sync') || {}, data = { people: readKey('bardo.people'), games: readKey('bardo.history'), sync };
+      this.auth = token ? { token, refresh, until } : {};
+      this.open('local', sync.code ? {} : data);
+      if (sync.code) { this.ids = [sync.code]; this.open(sync.code, data); }
+      Object.values(this.all).forEach(g => g.store()); this.store();
+    }
+    this.use(this.ids[0]);
+  },
+  store() { try { localStorage.setItem('bardo.spaces', JSON.stringify({ ids: this.ids, auth: this.auth })); } catch (e) { /* segue em memória */ } },
+  use(id) { return (Grupo = this.all[id] || this.all.local); },
+  mine() { for (const id of this.ids) { const p = this.all[id].me(); if (p) return p; } return null; }, // como a pessoa se chama nos outros grupos
+  enter(code, made) { const g = this.open(code, { sync: { code, made } }); this.ids.push(code); this.store(); g.store(); return this.use(code); },
+  async create(title) {
+    const S = Space, code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => S.letters[b % 32]).join('');
+    await S.call(S.url('', ':commit'), { writes: [{ update: { name: `${S.root}/groups/${code}`, fields: {} }, updateTransforms: S.stamp, currentDocument: { exists: false } }] }, await S.token());
+    const g = this.enter(code, true); g.rename(title); await g.run(); return g;
+  },
+  async join(text) {
+    const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 12) throw Object.assign(new Error('code'), { status: 404 });
+    if (this.all[code]) return this.use(code); // já está nele
+    await Space.call(Space.url('/groups/' + code), null, await Space.token());
+    const g = this.enter(code, false); await g.run(); return g;
+  },
+  leave(id) {
+    this.all[id].closed = true; delete this.all[id]; this.ids = this.ids.filter(x => x !== id); this.store();
+    try { localStorage.removeItem('bardo.s.' + id); } catch (e) { /* nada a apagar */ }
+    this.use('local');
+  },
+  each(f) { this.ids.forEach(id => f(this.all[id])); }
+};
+Grupos.load();
+addEventListener('online', () => Grupos.each(g => g.run()));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Grupos.each(g => g.fresh()); });

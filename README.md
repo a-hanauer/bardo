@@ -19,7 +19,8 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Novo jogador:** em Ajustes → Jogadores ou no Grupo, cadastre amigos antes mesmo da primeira partida.
 - **Meu perfil:** em Ajustes, diga quem você é, com nome e cor. Ao entrar num grupo, o app pergunta isso.
 - **Jogadores repetidos:** o criador do grupo une os cadastros em Ajustes → Grupo.
-- **Grupo:** em Ajustes → Grupo, crie um grupo e use o código nos outros aparelhos. Jogadores, partidas e estatísticas ficam iguais em todos; a partida em andamento fica só no aparelho em que está sendo jogada.
+- **Grupos:** cada turma pode ter o seu. Ao começar uma partida, escolha o grupo ou jogue sem grupo, com jogadores avulsos.
+- **Código do grupo:** em Ajustes → Grupos, crie um grupo e use o código nos outros aparelhos. Jogadores, partidas e estatísticas ficam iguais em todos; a partida em andamento fica só no aparelho em que está sendo jogada.
 
 Sem grupo, tudo fica salvo só no aparelho. Com grupo, os dados vão para o Firestore (projeto `bardo-e937b`) e quem tem o código pode ver e alterar.
 

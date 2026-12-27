@@ -317,6 +317,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .friends button[aria-pressed="true"]{background:var(--c);color:var(--ink)}
 .friends button[aria-pressed="true"]::before{background:var(--ink)}
 .friends button:disabled{opacity:.45}
+.friends .plain{--c:var(--paper)}
+.friends .plain::before{content:none}
 .friends .fresh{background:none;border:2px dashed #4A4558;color:var(--muted)}
 .friends .fresh::before{content:none}
 .friends .fresh .ic{width:18px;height:18px}

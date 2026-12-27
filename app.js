@@ -974,15 +974,22 @@ function changeCount(count) {
     foot: `<button class="wide" data-act="save">Salvar o resultado</button>
     <button class="wide dark" data-act="go">Descartar</button>` }, b => b.dataset.act === 'go' ? startGame(count, mesa) : finishPage(alive().length === 1 ? alive()[0] : null, count));
 }
+/* A partida pertence a um grupo, ou a nenhum. As telas de grupo e histórico podem mostrar outro sem mudar isso */
+function matchSpace() {
+  if (state.space === undefined) state.space = Grupos.ids[0] || 'local';
+  return Grupos.all[state.space] ? state.space : 'local';
+}
+function newTable() { if (Grupos.ids.length) setupPage(); else toTable(); }
 function startGame(count, done) {
-  state = fresh(count); offerRedo(null);
+  const space = matchSpace();
+  state = { ...fresh(count), space }; offerRedo(null);
   deltas.forEach(d => d && clearTimeout(d.timer)); deltas.length = 0;
   needsDraw = true; tune(); save(); build(); done();
 }
 
 /* ---------- Fim de partida e histórico ---------- */
 function finishPage(winner, count = state.count) {
-  if (!state.events.length) return startGame(count, toTable); // nada aconteceu: só recomeça
+  if (!state.events.length) return startGame(count, newTable); // nada aconteceu: só recomeça
   if (state.result && state.result.at === state.events.length) return resultPage(count);
   let bracket = cfg.bracket;
   const turn = turnInfo(), end = Date.now();
@@ -996,8 +1003,8 @@ function finishPage(winner, count = state.count) {
     if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
     if (b.dataset.act === 'listen') return score(() => paint());
-    if (b.dataset.act === 'drop') return startGame(count, toTable);
-    Grupo.save({ t: began(), // salvar de novo a mesma partida substitui
+    if (b.dataset.act === 'drop') return startGame(count, newTable);
+    Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
       ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
       lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket });
     cfg.bracket = bracket; saveCfg();
@@ -1036,7 +1043,7 @@ function resultPage(count = state.count) {
     const act = b.dataset.act;
     if (act === 'listen') return score(() => resultPage(count));
     if (act === 'image') return saveImage();
-    if (act === 'again') startGame(count, toTable);
+    if (act === 'again') startGame(count, newTable);
   });
 }
 /* Imagem do resultado, no formato 4:5 */
@@ -1086,12 +1093,15 @@ function historyPage(erased = null) {
   const list = Grupo.list(), rank = Grupo.roster().filter(p => p.games).sort((a, b) => b.wins - a.wins || a.games - b.games);
   const known = list.filter(g => g.starter !== null && g.winner >= 0);
   const avg = list.length ? list.reduce((a, g) => a + g.ms, 0) / list.length : 0;
-  const body = !list.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' :
+  const spaces = [...Grupos.ids, ...(Grupos.all.local.list().length || !Grupos.ids.length || Grupo.id === 'local' ? ['local'] : [])];
+  const pickSpace = spaces.length > 1 ? `<div class="friends">${spaces.map(id => `<button class="plain" data-space="${id}" aria-pressed="${id === Grupo.id}">${esc(Grupos.all[id].title())}</button>`).join('')}</div>` : '';
+  const body = pickSpace + (!list.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' :
     `<div class="stats"><div><b>${list.length}</b>${list.length > 1 ? 'partidas' : 'partida'}</div><div><b>${duration(avg)}</b>em média</div>
       <div><b>${known.length ? Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%' : '–'}</b>quem começou venceu</div></div>
-    <h2>Vitórias</h2>${rank.length ? `<div class="group">${rank.map(p => `<button class="line rank" data-who="${p.id}" style="--c:${p.color}"><span>${esc(p.name)}</span><i><u style="width:${100 * p.wins / p.games}%"></u></i><b>${p.wins}/${p.games}</b>${icon('go')}</button>`).join('')}</div>` : '<p>Dê nome aos jogadores, em Ajustes, para acompanhar as vitórias de cada um.</p>'}
-    <h2>Partidas</h2>${list.map(gameRow).reverse().join('')}`;
-  screen({ title: 'Histórico', note: Grupo.sync.code ? 'Partidas de todo o grupo' : '', back: () => settings(), body, foot: erased ? toast('Partida apagada') : '' }, b => {
+    <h2>Vitórias</h2>${rank.length ? `<div class="group">${rank.map(p => `<button class="line rank" data-who="${p.id}" style="--c:${p.color}"><span>${esc(p.name)}</span><i><u style="width:${100 * p.wins / p.games}%"></u></i><b>${p.wins}/${p.games}</b>${icon('go')}</button>`).join('')}</div>` : `<p>${Grupo.sync.code ? 'Dê nome aos jogadores, em Ajustes, para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>`}
+    <h2>Partidas</h2>${list.map(gameRow).reverse().join('')}`);
+  screen({ title: 'Histórico', note: Grupo.sync.code ? `Todas as partidas de ${esc(Grupo.title())}` : Grupos.ids.length ? 'Só neste aparelho' : '', back: () => settings(), body, foot: erased ? toast('Partida apagada') : '' }, b => {
+    if (b.dataset.space) { Grupos.use(b.dataset.space); return historyPage(); }
     if (b.dataset.who) return playerPage(b.dataset.who, () => historyPage());
     if (b.dataset.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
     Grupo.drop(b.dataset.game); historyPage(b.dataset.game);
@@ -1127,11 +1137,13 @@ function playerPage(id, back, { colors = false, msg = '' } = {}) {
   };
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
-function renameSeats(from, to) { cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(from)) q.name = to; }); saveCfg(); update(); }
+function renameSeats(from, to) { if (Grupo.id !== matchSpace()) return; cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(from)) q.name = to; }); saveCfg(); update(); }
 
 /* ---------- Quem é você: ao entrar num grupo ou abrir o perfil pela primeira vez ---------- */
 function whoPage(done, { typed = '', hue = null, msg = '' } = {}) {
   const list = Grupo.roster(), used = list.map(p => p.color);
+  const other = !typed && !hue && Grupos.mine(); // nome e cor de outro grupo já vêm preenchidos
+  if (other && !Grupo.find(other.name)) { typed = other.name; if (!used.includes(other.color)) hue = other.color; }
   hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[0];
   const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${esc(p.name)}</button>`).join('')}</div>` : '<p>Seu nome e sua cor aparecem para todos do grupo.</p>'}
     <h2>${list.length ? 'Não estou na lista' : 'Seu nome'}</h2><div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
@@ -1142,8 +1154,8 @@ function whoPage(done, { typed = '', hue = null, msg = '' } = {}) {
     if (b.dataset.act === 'skip') return done();
     if (b.dataset.am) { Grupo.setMe(b.dataset.am); return done(); }
     if (!name || /^jogador \d$/i.test(name)) return whoPage(done, { hue, msg: 'Escreva o seu nome.' });
-    const other = Grupo.find(name);
-    if (other) return whoPage(done, { typed: name, hue, msg: `${esc(other.name)} já está na lista. Se é você, toque no nome. Se não, use outro.` });
+    const same = Grupo.find(name);
+    if (same) return whoPage(done, { typed: name, hue, msg: `${esc(same.name)} já está na lista. Se é você, toque no nome. Se não, use outro.` });
     const id = Grupo.byName(name, hue); Grupo.edit(id, { name, color: hue }); Grupo.setMe(id); done();
   });
   $('input', el).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
@@ -1190,53 +1202,131 @@ function mergePage(pick, keep, back, undo = null) {
   });
 }
 
-/* ---------- Grupo: os mesmos jogadores e partidas em vários aparelhos ---------- */
-const GROUP_STATE = { off: 'Só neste aparelho', wait: 'Aguardando', busy: 'Sincronizando', ok: 'Sincronizado', offline: 'Sem internet', error: 'Falhou' };
+/* ---------- Grupos: os mesmos jogadores e partidas em vários aparelhos ---------- */
+const linkRow = (attr, label, note = '', color = '', end = 'go') => `<button class="line" ${attr}>${color ? `<u class="dot" style="background:${color}"></u>` : ''}<span>${label}</span><em>${note}</em>${icon(end)}</button>`;
+const people = n => `${n} ${n === 1 ? 'jogador' : 'jogadores'}`;
+const failed = e => e.status === 404 ? 'Não achei esse grupo. Confira o código.' : e.status ? 'Não deu certo. Tente de novo.' : 'Sem internet agora.';
+// Depois de criar ou entrar: quem é você, e então a página do grupo
+function welcome(id) { Grupos.use(id); if (Grupo.me()) groupPage(); else whoPage(() => { Grupos.use(id); groupPage(); }); }
+function groupsPage({ msg = '', typed = '', busy = false } = {}) {
+  const el = screen({ title: 'Grupos', upright: true, tint: TINT.paper, back: () => settings(), body: `${Grupos.ids.length ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
+      '<p>Com um grupo, jogadores, partidas e vitórias ficam iguais nos celulares de todos. Dá para ter vários: um para cada turma.</p>'}
+      <h2>Entrar num grupo</h2><div class="person"><input maxlength="16" value="${esc(typed)}" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true" ${busy ? 'disabled' : ''}>Entrar</button></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
+    foot: '<button class="wide" data-act="create">Criar um grupo</button>' }, async b => {
+    if (b.dataset.open) { Grupos.use(b.dataset.open); Grupo.fresh(); return Grupo.me() ? groupPage() : welcome(Grupo.id); }
+    if (b.dataset.act === 'create') return createPage();
+    const code = $('input', el).value;
+    groupsPage({ typed: code, busy: true, msg: 'Um instante…' });
+    try { const g = await Grupos.join(code); welcome(g.id); } catch (e) { groupsPage({ typed: code, msg: failed(e) }); }
+  });
+  $('input', el).onkeydown = e => { if (e.key === 'Enter') $('[data-act=join]', el).click(); };
+}
+function createPage({ msg = '', typed = '', busy = false } = {}) {
+  const el = screen({ title: 'Novo grupo', upright: true, tint: TINT.paper, back: () => groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(typed)}" placeholder="Nome, como Quinta do Magic" aria-label="Nome do grupo" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>${msg ? `<p role="status">${msg}</p>` : ''}
+      <p>O grupo começa vazio. Depois, envie o código para quem joga com você.</p>`,
+    foot: `<button class="wide" data-act="make" ${busy ? 'disabled' : ''}>${busy ? 'Um instante…' : 'Criar'}</button>` }, async () => {
+    const title = $('input', el).value.trim();
+    if (!title) return createPage({ msg: 'Dê um nome ao grupo.' });
+    createPage({ typed: title, busy: true });
+    try { const g = await Grupos.create(title); welcome(g.id); } catch (e) { createPage({ typed: title, msg: failed(e) }); }
+  });
+  $('input', el).onkeydown = e => { if (e.key === 'Enter') $('[data-act=make]', el).click(); };
+}
+let told = { msg: '', t: 0 }; // o aviso continua na tela enquanto a sincronização redesenha a página
 function groupPage(msg = '') {
-  const code = Grupo.sync.code, busy = Grupo.status === 'busy' || msg === 'wait', left = Object.keys(Grupo.sync.dirty).length, me = Grupo.me(), list = Grupo.roster();
-  const state = { ok: 'Tudo sincronizado.', busy: 'Sincronizando…', wait: 'Aguardando.', offline: `Sem internet. ${left ? 'O que falta será enviado depois.' : ''}`, error: 'A sincronização falhou. Tente de novo.' }[Grupo.status];
-  const row = (attr, label, note = '', color = '') => `<button class="line" ${attr}>${color ? `<u class="dot" style="background:${color}"></u>` : ''}<span>${label}</span><em>${note}</em>${icon('go')}</button>`;
-  const el = screen({ title: 'Grupo', upright: true, tint: TINT.paper, back: () => settings(), body: code ? `<div class="code">${Grupo.pretty(code)}</div><p class="turnLine">${msg || state}</p>
-      ${me ? '' : `<div class="group">${row('data-act="who"', 'Dizer quem sou eu')}</div>`}
-      <h2>Jogadores</h2>${list.length ? `<div class="group">${list.map(p => row(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${row('data-act="new"', 'Adicionar jogador').replace(/<svg.*<\/svg>/, icon('plus'))}</div>` : `<div class="group">${row('data-act="new"', 'Adicionar jogador').replace(/<svg.*<\/svg>/, icon('plus'))}</div>`}
-      ${Grupo.isOwner() && list.length > 1 ? `<div class="group">${row('data-act="merge"', 'Unir jogadores repetidos')}</div>` : !Grupo.hasOwner() ? `<div class="group">${row('data-act="own"', 'Fui eu que criei o grupo')}</div>` : ''}
-      <div class="group">${row(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${row('data-act="leave" data-sure="Toque de novo para sair"', 'Sair do grupo')}</div>
-      <p>Quem tem o código entra no grupo e vê os jogadores e as partidas.</p>` :
-      `<p>Com um grupo, jogadores, partidas e vitórias ficam iguais em todos os aparelhos. O que já está neste aparelho entra junto.</p>
-      <h2>Entrar num grupo</h2><div class="person"><input maxlength="16" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true">Entrar</button></div>${msg && msg !== 'wait' ? `<p role="status">${msg}</p>` : ''}`,
-    foot: code ? `<button class="wide" data-act="share">${navigator.share ? 'Enviar código' : 'Copiar código'}</button>` : `<button class="wide" data-act="create" ${busy ? 'disabled' : ''}>${busy ? 'Um instante…' : 'Criar um grupo'}</button>` }, async b => {
-    const act = b.dataset.act, home = () => groupPage();
+  if (msg) told = { msg, t: Date.now() }; else if (Date.now() - told.t < 6000) msg = told.msg;
+  const g = Grupo, code = g.sync.code; if (!code) return groupsPage();
+  const busy = g.status === 'busy', left = Object.keys(g.sync.dirty).length, me = g.me(), list = g.roster(), boss = g.isOwner(), loose = Grupos.all.local.list().length;
+  const now = { ok: 'Tudo sincronizado.', busy: 'Sincronizando…', wait: 'Aguardando.', offline: `Sem internet. ${left ? 'O que falta será enviado depois.' : ''}`, error: 'A sincronização falhou. Tente de novo.' }[g.status];
+  const el = screen({ title: 'Grupo', upright: true, tint: TINT.paper, back: () => groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(g.title())}" aria-label="Nome do grupo" ${boss ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+      <div class="code">${g.pretty(code)}</div><p class="turnLine">${msg || now}</p>
+      ${me ? '' : `<div class="group">${linkRow('data-act="who"', 'Dizer quem sou eu')}</div>`}
+      <h2>Jogadores</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div>
+      ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', 'Unir jogadores repetidos')}</div>` : !g.hasOwner() ? `<div class="group">${linkRow('data-act="own"', 'Fui eu que criei o grupo')}</div>` : ''}
+      ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Toque de novo para trazer"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
+      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${linkRow('data-act="leave" data-sure="Toque de novo para sair"', 'Sair do grupo')}</div>
+      <p>Quem tem o código entra no grupo e vê os jogadores e as partidas.</p>`,
+    foot: `<button class="wide" data-act="share">${navigator.share ? 'Enviar código' : 'Copiar código'}</button>` }, async b => {
+    const act = b.dataset.act, home = () => { Grupos.use(g.id); groupPage(); };
     if (b.dataset.who) return playerPage(b.dataset.who, home);
     if (act === 'who') return whoPage(home);
     if (act === 'new') return addPage(home);
     if (act === 'merge') return mergePage([], null, home);
-    if (act === 'own') { Grupo.sync.made = true; if (me) Grupo.setMe(me.id); Grupo.store(); return groupPage(); }
+    if (act === 'bring') { g.bring(Grupos.all.local); return groupPage('Partidas trazidas para o grupo.'); }
+    if (act === 'own') { g.sync.made = true; if (me) g.setMe(me.id); g.store(); return groupPage(); }
     if (act === 'share') {
-      const text = Grupo.pretty(code);
-      try { if (navigator.share) await navigator.share({ text: `Código do nosso grupo no Bardo: ${text}` }); else { await navigator.clipboard.writeText(text); groupPage('Código copiado.'); } } catch (e) { /* a pessoa desistiu */ }
+      const text = g.pretty(code);
+      try { if (navigator.share) await navigator.share({ text: `Código do grupo ${g.title()} no Bardo: ${text}` }); else { await navigator.clipboard.writeText(text); groupPage('Código copiado.'); } } catch (e) { /* a pessoa desistiu */ }
       return;
     }
-    if (act === 'sync') return Grupo.run();
-    if (act === 'leave') { Grupo.leave(); return groupPage(); }
-    const typed = act === 'join' ? $('input', el).value : '';
-    groupPage('wait');
-    try {
-      await (act === 'create' ? Grupo.create() : Grupo.join(typed));
-      const now = Grupo.me();
-      if (now) { Grupo.setMe(now.id); groupPage(); } else whoPage(home); // quem já tem perfil entra direto
+    if (act === 'sync') return g.run();
+    if (act === 'leave') {
+      if (Object.keys(g.sync.dirty).length) { await g.run(); if (Object.keys(g.sync.dirty).length) return groupPage('Há dados que ainda não foram enviados. Conecte-se à internet antes de sair.'); }
+      Grupos.leave(g.id); save(); return groupsPage();
     }
-    catch (e) { groupPage(e.status === 404 ? 'Não achei esse grupo. Confira o código.' : e.status ? 'Não deu certo. Tente de novo.' : 'Sem internet agora.'); if (typed) $('.page input', layer).value = typed; }
   });
   const big = $('.code', el); // letras largas (M, W) não podem estourar a largura
-  if (big) for (let f = parseFloat(getComputedStyle(big).fontSize); big.scrollWidth > big.clientWidth && f > 14; f--) big.style.fontSize = f - 1 + 'px';
-  const input = $('input', el); if (input) input.onkeydown = e => { if (e.key === 'Enter') $('[data-act=join]', el).click(); };
+  for (let f = parseFloat(getComputedStyle(big).fontSize); big.scrollWidth > big.clientWidth && f > 14; f--) big.style.fontSize = f - 1 + 'px';
+  const input = $('input', el);
+  input.onchange = () => { const to = input.value.trim(); if (to && to !== g.title()) g.rename(to); else input.value = g.title(); };
+  input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
-Grupo.onChange = news => {
-  const at = ($('.page', layer) || { dataset: {} }).dataset.key;
-  if (at === 'Grupo' && Grupo.sync.code) groupPage();
+Space.onChange = (news, g) => {
+  const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.danger', layer); // não interrompe quem digita ou confirma
+  if (typing) return;
+  if (at === 'Grupos' && news) return groupsPage();
+  if (g !== Grupo) return;
+  if (at === 'Grupo') groupPage();
   else if (news && at === 'Histórico') historyPage();
-  else if (news && at === 'Jogadores' && editing === null && document.activeElement.tagName !== 'INPUT') settings('nomes'); // não interrompe quem está digitando
+  else if (news && at === 'Nova partida') setupPage();
+  else if (news && at === 'Jogadores' && editing === null) settings('nomes');
 };
+
+/* ---------- Sentar jogadores: um toque ocupa o primeiro lugar sem nome, outro toque libera ---------- */
+const seatOf = p => cfg.players.findIndex((q, i) => i < state.count && Grupo.key(q.name) === Grupo.key(p.name));
+const freeSeat = () => cfg.players.findIndex((q, i) => i < state.count && !q.name.trim());
+function seatChips() {
+  const list = Grupo.roster(), free = freeSeat();
+  return `<div class="friends">${list.map(p => `<button data-friend="${p.id}" style="--c:${p.color}" aria-pressed="${seatOf(p) >= 0}" ${seatOf(p) < 0 && free < 0 ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}<button class="fresh" data-act="new">${icon('plus')}Novo jogador</button></div>
+      ${list.length ? `<p>${free < 0 ? 'Mesa completa. Toque em alguém para liberar o lugar.' : 'Toque para sentar no próximo lugar livre.'}</p>` : ''}`;
+}
+function toggleSeat(id) {
+  const p = Grupo.people[id], at = seatOf(p), free = freeSeat();
+  if (at >= 0) cfg.players[at].name = '';
+  else if (free >= 0) {
+    const other = cfg.players.find(q => q.color === p.color); // cor em uso: os dois trocam
+    if (other) other.color = color(free);
+    Object.assign(cfg.players[free], { name: p.name, color: p.color }); build();
+  }
+  saveCfg(); update();
+}
+
+/* ---------- Nova partida: de qual grupo é, quantos e quem joga ---------- */
+const spaceList = () => `<div class="group" role="radiogroup">${[...Grupos.ids, 'local'].map(id => { const g = Grupos.all[id], on = id === matchSpace(); return `<button class="line" role="radio" aria-checked="${on}" data-space="${id}"><span>${esc(g.title())}<small>${id === 'local' ? 'Jogadores avulsos, salva só neste aparelho' : people(g.roster().length)}</small></span>${on ? icon('check') : ''}</button>`; }).join('')}</div>`;
+function chooseSpace(id) {
+  if (id === matchSpace()) return;
+  state.space = id; Grupos.use(id);
+  if (!state.events.length) cfg.players.forEach(q => { if (!Grupo.find(q.name)) q.name = ''; }); // outra turma: os lugares voltam a Jogador 1, 2…
+  save(); saveCfg(); update();
+}
+let settingUp = false; // Jogadores aberto a partir daqui volta para cá
+function setupPage() {
+  settingUp = true; Grupos.use(matchSpace()); Grupo.fresh();
+  screen({ title: 'Nova partida', mark: 'dice', body: `<h2>Grupo</h2>${spaceList()}
+      <h2>Jogadores</h2><div class="seg" style="--n:5">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
+      ${Grupo.sync.code || Grupo.roster().length ? seatChips() : ''}
+      <div class="group">${linkRow('data-act="seats"', 'Nomes e cores')}</div>`,
+    foot: '<button class="wide" data-act="start">Começar</button>' }, b => {
+    const d = b.dataset;
+    if (d.act === 'start') return toTable();
+    if (d.act === 'seats') return settings('nomes');
+    if (d.act === 'new') return addPage(() => { Grupos.use(matchSpace()); setupPage(); });
+    if (d.space) chooseSpace(d.space);
+    if (d.count && +d.count !== state.count) return startGame(+d.count, setupPage);
+    if (d.friend) toggleSeat(d.friend);
+    setupPage();
+  });
+}
 
 /* ---------- Ajustes ---------- */
 let editing = null; // jogador com a paleta aberta
@@ -1247,6 +1337,8 @@ const TURNS = [['off', 'Desligado', 'Ninguém precisa passar a vez'], ['count', 
 const titleOf = (list, v) => list.find(o => o[0] === v)[1];
 
 function settings(where = 'lista') {
+  if (['lista', 'nomes', 'grupo'].includes(where)) Grupos.use(matchSpace());
+  if (where === 'lista') settingUp = false;
   if (where === 'nomes') Grupo.fresh();
   const go = (to, label, value, ic) => `<button class="line" data-to="${to}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}</span><em>${value}</em>${icon('go')}</button>`;
   const toggle = (key, label, note, ic) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}<small>${note}</small></span><i class="switch"></i></button>`;
@@ -1256,9 +1348,6 @@ function settings(where = 'lista') {
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
   const games = Grupo.list().length;
-  // A lista: um toque senta no primeiro lugar sem nome, outro toque libera o lugar
-  const friends = where === 'nomes' ? Grupo.roster() : [], seatOf = p => cfg.players.findIndex((q, i) => i < state.count && Grupo.key(q.name) === Grupo.key(p.name));
-  const free = cfg.players.findIndex((q, i) => i < state.count && !q.name.trim());
   const facing = [[-1, 'Não girar', ''], ...panels.map((_, i) => [i, name(i), ''])];
   const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
@@ -1267,15 +1356,15 @@ function settings(where = 'lista') {
       ['Esta mesa', 'dice', go('mesa', 'Mesa', `${state.count}, ${currentLayout().name.toLowerCase()}`, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('vida', 'Vida inicial', cfg.life, 'heart')],
       ['Como jogamos', 'time', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('draw', 'Sortear quem começa', 'A cada nova partida', 'start') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull')],
       ['Toque e aparência', 'start', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + toggle('cord', 'Pauta na mesa', 'Uma corda por jogador, com cada jogada', 'staff') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('mais', 'Mais opções', '', 'zeros')],
-      ['Mais', 'paper', go('perfil', 'Meu perfil', Grupo.me() ? esc(Grupo.me().name) : 'Escolher', 'people') + go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + go('grupo', 'Grupo', GROUP_STATE[Grupo.status], 'turn') + go('ajuda', 'Como usar', '', 'help')]
+      ['Mais', 'paper', go('perfil', 'Meu perfil', Grupo.me() ? esc(Grupo.me().name) : 'Escolher', 'people') + go('historico', 'Histórico', games ? `${games} ${games > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist') + go('grupos', 'Grupos', Grupos.ids.length ? Grupos.ids.length > 1 ? `${Grupos.ids.length} grupos` : esc(Grupos.all[Grupos.ids[0]].title()) : 'Nenhum', 'turn') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('')],
     mesa: () => ['Mesa', `<h2>Quantos jogadores</h2>${seg('data-count', [2, 3, 4, 5, 6], state.count)}
       <h2>Formato</h2><div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
       <span class="mini" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<span style="${seatStyle(s)};--c:${color(i)}"><b style="transform:rotate(${s[4]}deg)">${state.start}</b></span>`).join('')}</span>${l.name}</button>`).join('')}</div>`],
-    nomes: () => ['Jogadores', `<p>Toque na cor para trocar.</p>${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>
+    grupo: () => ['Grupo da partida', spaceList()],
+    nomes: () => ['Jogadores', `${Grupos.ids.length && !settingUp ? `<div class="group">${go('grupo', 'Grupo da partida', esc(Grupo.title()))}</div>` : ''}<p>Toque na cor para trocar.</p>${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>
       <input data-name="${i}" maxlength="12" value="${esc(cfg.players[i].name)}" placeholder="Jogador ${i + 1}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-      ${editing === i ? `<div class="palette">${PALETTE.map((c, k) => `<button data-color="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>` : ''}`).join('')}<h2>Escolher da lista</h2><div class="friends">${friends.map(p => `<button data-friend="${p.id}" style="--c:${p.color}" aria-pressed="${seatOf(p) >= 0}" ${seatOf(p) < 0 && free < 0 ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}<button class="fresh" data-act="new">${icon('plus')}Novo jogador</button></div>
-      ${friends.length ? `<p>${free < 0 ? 'Mesa completa. Toque em alguém para liberar o lugar.' : 'Toque para sentar no próximo lugar livre.'}</p>` : ''}`],
+      ${editing === i ? `<div class="palette">${PALETTE.map((c, k) => `<button data-color="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>` : ''}`).join('')}<h2>Escolher da lista</h2>${seatChips()}`],
     vida: () => ['Vida inicial', choose('life', LIFE) + (state.events.length && state.start !== cfg.life ? `<p>Esta partida segue com ${state.start}. A mudança vale na próxima.</p>` : '')],
     turnos: () => ['Turnos e tempo', choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>Minutos por turno</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
     som: () => ['Som', `<h2>Volume</h2>${choose('sound', [[0, 'Desligado', ''], [1, 'Baixo', ''], [2, 'Normal', '']])}
@@ -1287,21 +1376,13 @@ function settings(where = 'lista') {
   };
   const [title, body] = pages[where](), root = where === 'lista';
   const area = { mesa: 'dice', nomes: 'dice', vida: 'dice', turnos: 'time', som: 'start', mais: 'start', segurar: 'start', zeros: 'start', menu: 'start' }[where]; // a cor da seção de onde veio
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : () => settings(['zeros', 'menu'].includes(where) ? 'mais' : 'lista') }, b => {
+  const el = screen({ title, body, upright: where === 'nomes', exit: () => { settingUp = false; toTable(); }, mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : where === 'nomes' && settingUp ? setupPage : () => settings(where === 'grupo' ? 'nomes' : ['zeros', 'menu'].includes(where) ? 'mais' : 'lista') }, b => {
     const d = b.dataset;
-    if (d.to) return d.to === 'ajuda' ? Ajuda.open() : d.to === 'historico' ? historyPage() : d.to === 'perfil' ? (Grupo.me() ? playerPage(Grupo.me().id, () => settings()) : whoPage(() => settings())) : d.to === 'grupo' ? groupPage() : settings(d.to);
+    if (d.to) return d.to === 'ajuda' ? Ajuda.open() : d.to === 'historico' ? historyPage() : d.to === 'perfil' ? (Grupo.me() ? playerPage(Grupo.me().id, () => settings()) : whoPage(() => settings())) : d.to === 'grupos' ? groupsPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }
     if (d.act === 'new') return addPage(() => settings('nomes'));
-    if (d.friend) {
-      const p = Grupo.people[d.friend], at = seatOf(p);
-      if (at >= 0) cfg.players[at].name = '';
-      else {
-        const other = cfg.players.find(q => q.color === p.color); // cor em uso: os dois trocam
-        if (other) other.color = color(free);
-        Object.assign(cfg.players[free], { name: p.name, color: p.color }); build();
-      }
-      update();
-    }
+    if (d.space) { chooseSpace(d.space); return settings('nomes'); }
+    if (d.friend) toggleSeat(d.friend);
     else if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }
     else if (d.edit) editing = editing === +d.edit ? null : +d.edit;
     else if (d.color) {
@@ -1779,4 +1860,5 @@ build();
 cfg.players.forEach((p, i) => { if (p.partner && i < state.count && !pinned(i).includes('duo')) pin(i, 'duo', true); delete p.partner; });
 saveCfg();
 keepAwake();
-Grupo.fresh();
+matchSpace();
+Grupos.each(g => g.fresh());
