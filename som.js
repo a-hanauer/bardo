@@ -3,18 +3,18 @@
 const SCALES = {
   dorico: { name: 'Aventura', note: 'Modo dórico', root: 220, steps: [0, 3, 5, 7, 9, 10] },
   mixolidio: { name: 'Taverna', note: 'Modo mixolídio', root: 196, steps: [0, 2, 4, 7, 9, 10] },
-  lidio: { name: 'Encanto', note: 'Modo lídio', root: 174.61, steps: [0, 2, 4, 6, 7, 9] },
+  lidio: { name: 'Encanto', note: 'Modo lídio', root: 174.61, steps: [0, 2, 4, 7, 9, 11] },
   frigio: { name: 'Trevas', note: 'Modo frígio', root: 164.81, steps: [0, 1, 3, 5, 7, 10] },
   eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] }
 };
 // Perto da morte a escala escurece: a mesma tônica e a mesma quinta, com os outros graus mais baixos
-const SHADES = { dorico: [0, 3, 5, 7, 8, 10], mixolidio: [0, 2, 3, 7, 8, 10], lidio: [0, 2, 3, 5, 7, 8], frigio: [0, 1, 3, 5, 7, 8], eolio: [0, 3, 5, 7, 8, 11] };
+const SHADES = { dorico: [0, 3, 5, 7, 8, 10], mixolidio: [0, 2, 3, 7, 8, 10], lidio: [0, 2, 3, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8], eolio: [0, 3, 5, 7, 8, 11] };
 const PHRASES = [[0, 2, 3, 6, 4], [8, 7, 9, 6, 7], [4, 6, 3, 5, 2], [12, 10, 11, 9, 10], [14, 12, 13, 10, 11], [6, 4, 5, 2, 0]]; // graus da escala da partida
 // Salão de pedra: tempo da cauda, atraso até o eco chegar, brilho no começo e no fim da cauda, batidas nas paredes, volume do eco
 const HALL = { time: 2.2, gap: .02, open: .5, close: .06, early: 7, wet: .6 };
 const SNAP = .42; // a corda arrebenta junto com a segunda batida do acorde
 const Som = {
-  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, dark: false, scale: 'dorico', queue: [],
+  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, dark: false, scale: 'dorico', seed: 1, show: null,
   phrase: p => PHRASES[p], // o app troca pela frase que o jogador compôs
 
   /* O navegador só libera áudio dentro de um toque: isto roda a cada toque, até dar certo */
@@ -55,7 +55,8 @@ const Som = {
   sleep() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
 
   steps() { return this.dark ? SHADES[this.scale] : SCALES[this.scale].steps; },
-  freq(d) { const { root } = SCALES[this.scale], steps = this.steps(), o = Math.floor(d / 6); return root * Math.pow(2, (steps[d - o * 6] + 12 * o) / 12); },
+  pitch(semi) { return SCALES[this.scale].root * Math.pow(2, semi / 12); },
+  freq(d) { const o = Math.floor(d / 6); return this.pitch(this.steps()[d - o * 6] + 12 * o); },
   fifth() { return this.steps().indexOf(7); },
   third() { return this.steps().findIndex(x => x === 3 || x === 4); },
 
@@ -80,27 +81,30 @@ const Som = {
     for (let k = 0; k < n; k++) a[k] *= .85 / peak * Math.min(1, k / 40, (n - k) / (sr * .2));
     return (this.strings[key] = buf);
   },
-  pluck(d, when = 0, vol = .7, side = 0) {
-    if (!this.level || !this.ctx || this.voices > 32) return;
+  // len: depois disso o dedo abafa a corda. Sem abafar, uma nota embola na outra
+  pluck(d, when = 0, vol = .7, side = 0, len = 0) { if (this.level && this.ctx) this.sound(this.freq(Math.max(0, Math.min(19, Math.round(d)))), when, vol, side, len); },
+  note(semi, when, vol, side, len, to) { this.sound(this.pitch(semi), when, vol, side, len, to); },
+  sound(f, when, vol, side, len, to = this.out) {
+    if (!this.level || !this.ctx || this.voices > 56) return;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .005 + when;
-    s.buffer = this.string(this.freq(Math.max(0, Math.min(19, Math.round(d)))));
-    g.gain.value = vol;
+    s.buffer = this.string(f);
+    g.gain.setValueAtTime(vol, t); if (len) g.gain.setTargetAtTime(0, t + len, .06);
     let end = g;
     if (side && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = side; g.connect(p); end = p; }
-    s.connect(g); end.connect(this.out);
+    s.connect(g); end.connect(to);
     this.voices++; s.onended = () => { this.voices--; };
-    s.start(t);
+    s.start(t); if (len) s.stop(t + len + .45);
   },
   run(list, gap, vol, side) { list.forEach((d, i) => this.pluck(d, i * gap, vol, side)); },
 
   /* Cada jogador tem a sua frase de cinco notas. A vida diz em que nota ela está: perder anda para a frente, ganhar volta */
   life(p, life, n, side, when = 0) {
     const dir = Math.sign(n), size = Math.abs(n), own = this.phrase(p), k = size < 5 ? 1 : Math.min(6, Math.ceil(size / 2));
-    for (let i = 0; i < k; i++) this.pluck(own[(((dir * (k - 1 - i) - life) % 5) + 5) % 5], when + i * .055, .75 - i * .04, side);
+    for (let i = 0; i < k; i++) this.pluck(own[(((dir * (k - 1 - i) - life) % 5) + 5) % 5], when + i * .055, .75 - i * .04, side, i < k - 1 ? .09 : 0);
   },
   attack(n, from, to, when = 0) {
     const k = Math.max(3, Math.min(7, n));
-    for (let i = 0; i < k; i++) this.pluck(6 + k - i, when + i * .042, .4 + i * .05, from);
+    for (let i = 0; i < k; i++) this.pluck(6 + k - i, when + i * .042, .4 + i * .05, from, .08);
     this.pluck(0, when + k * .042 + .03, .95, to); this.pluck(this.fifth(), when + k * .042 + .03, .7, to);
   },
   /* Quintas e oitavas abertas, como no canto medieval */
@@ -117,33 +121,36 @@ const Som = {
     this.snap(side, when + SNAP);
   },
   /* A corda arrebenta: o estalo seco e a ponta solta, que afrouxa e desafina */
-  snap(side = 0, when = 0) {
+  snap(side = 0, when = 0, to = this.out) {
     if (!this.level || !this.ctx) return;
     const c = this.ctx, t = c.currentTime + .005 + when, n = Math.floor(c.sampleRate * .09), buf = c.createBuffer(1, n, c.sampleRate), a = buf.getChannelData(0);
     for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
     const crack = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
     if (pan.pan) pan.pan.value = side;
     crack.buffer = buf; hp.type = 'bandpass'; hp.frequency.value = 2600; hp.Q.value = .6; g.gain.value = 1.1;
-    crack.connect(hp); hp.connect(g); g.connect(pan); pan.connect(this.out); crack.start(t);
+    crack.connect(hp); hp.connect(g); g.connect(pan); pan.connect(to); crack.start(t);
     const loose = c.createBufferSource(), lg = c.createGain();
     loose.buffer = this.string(this.freq(6 + this.fifth()));
     loose.playbackRate.setValueAtTime(1.9, t); loose.playbackRate.exponentialRampToValueAtTime(.32, t + .5);
     lg.gain.setValueAtTime(.6, t); lg.gain.exponentialRampToValueAtTime(.001, t + .62);
     loose.connect(lg); lg.connect(pan); loose.start(t); loose.stop(t + .7);
   },
-  /* A mesa inteira ao fundo, uma nota por jogador vivo. A cada eliminação, o acorde perde uma voz */
-  bed(seats, when = 0, vol = .2) { const q = this.fifth(), t = this.third(), tones = [0, q, 6, 6 + t, 6 + q, 12]; seats.forEach((p, i) => this.pluck(tones[p], when + i * .02, vol, this.sideOf(p))); },
-  sideOf: () => 0,
-  /* O tema de quem venceu: a frase sozinha, depois outra vez com a harmonia, e o acorde final. Devolve a duração */
-  hymn(p) {
-    this.dark = false;
-    const own = this.phrase(p), q = this.fifth(), t = this.third(), beat = .21, again = 5.6 * beat, end = again + 5.4 * beat;
-    own.forEach((d, i) => this.pluck(d, i * beat, .75));
-    this.pluck(0, 0, .45); this.pluck(q, 2 * beat, .35);
-    own.forEach((d, i) => { const at = again + i * beat * (i === 4 ? 1.05 : 1); this.pluck(d, at, .8); this.pluck(d + 6 > 19 ? d - 6 : d + 6, at + .012, .4, .3); this.pluck(d > 1 ? d - 2 : d + 2, at + .02, .42, -.3); });
-    [0, q, 0, q].forEach((d, i) => this.pluck(d, again + i * beat * 1.25, .5));
-    [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, end + i * .045, .7, (i - 3) * .12));
-    return end + 1.6;
+  /* O tema de quem venceu, em quatro compassos (musica.js). Devolve a duração */
+  hymn(p) { this.dark = false; const a = Musica.anthem(this.phrase(p), this.scale, this.seed); this.perform(a); return a.total; },
+  /* Toca uma música pronta pelo relógio do áudio: as notas são marcadas um pouco antes da hora, e o ritmo não treme
+     mesmo se a tela engasgar. from: segundo em que começa; lead: espera antes da primeira nota */
+  perform(song, from = 0, lead = .12) {
+    if (this.show) this.show.stop();
+    const c = this.ctx; if (!this.level || !c) return null;
+    song.notes.forEach(n => { if (!n.snap) this.string(this.pitch(n.s)); }); // as cordas ficam prontas antes de começar
+    const bus = c.createGain(), base = c.currentTime + lead - from; bus.connect(this.out);
+    let i = song.notes.findIndex(n => n.t >= from - .001), timer = null; if (i < 0) i = song.notes.length;
+    const at = () => c.currentTime - base, feed = () => {
+      for (; i < song.notes.length && song.notes[i].t < at() + .35; i++) { const n = song.notes[i], when = Math.max(0, n.t - at()); if (n.snap) this.snap(n.side, when, bus); else this.note(n.s, when, n.v * .7, n.side, n.len, bus); }
+      if (i >= song.notes.length) { clearInterval(timer); timer = null; }
+    };
+    timer = setInterval(feed, 60); feed();
+    return (this.show = { at, stop: () => { clearInterval(timer); timer = null; const t = c.currentTime; bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + .09); setTimeout(() => bus.disconnect(), 400); } });
   },
   roll() { for (let i = 0; i < 7; i++) this.pluck(Math.floor(Math.random() * 13), i * .045, .32); this.pluck(12, .36, .6); },
   scales() { this.run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], .09, .5); this.chord(1.35); }

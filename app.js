@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 42; // a mesma do CACHE em sw.js
+const VERSION = 43; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -532,7 +532,7 @@ function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som
 const side = i => Math.max(-.5, Math.min(.5, (panels[i].box.left + panels[i].box.w / 2 - frame.cx) / frame.w * 1.4));
 function tune() {
   if (!SCALES[state.scale]) { const keys = Object.keys(SCALES); state.scale = keys[random(keys.length)]; save(); }
-  Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: SCALES[cfg.scale] ? cfg.scale : state.scale });
+  Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: SCALES[cfg.scale] ? cfg.scale : state.scale, seed: Math.floor(began() / 1000) });
 }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
   const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
@@ -623,7 +623,7 @@ function bindPanel(el, i) {
     clearTimeout(g.hold);
     if (!g.drag) { g.drag = true; strike.start(i, g.x, g.y); }
     const over = panelAt(e.clientX, e.clientY), all = overMenu(e.clientX, e.clientY);
-    if (over !== el) g.left = true;
+    if (over !== el || all) g.left = true; // a lira fica sobre a borda do painel: chegar nela já é sair, mesmo num gesto rápido
     strike.move(e.clientX, e.clientY, all ? menuBtn : over !== el ? over : null);
   });
   el.addEventListener('pointerup', e => {
@@ -635,14 +635,14 @@ function bindPanel(el, i) {
     end();
     if (drag) {
       const over = panelAt(e.clientX, e.clientY);
-      if (overMenu(e.clientX, e.clientY)) playerSheet(i, 'mesa');
+      if (overMenu(e.clientX, e.clientY)) playerSheet(i, true);
       else if (over && over !== el) damageSheet(i, +over.dataset.i);
     } else if (!held) {
       if (small) smallTap(small);
-      else if (el.classList.contains('out')) playerSheet(i, 'dano');
+      else if (el.classList.contains('out')) playerSheet(i);
       else if (step) { changeLife(i, step); last = { step, t: Date.now() }; }
       else if (strip) { // toques rápidos que escorregam para o centro continuam contando vida
-        if (Date.now() - last.t < 400) { changeLife(i, last.step); last.t = Date.now(); } else playerSheet(i, 'dano');
+        if (Date.now() - last.t < 400) { changeLife(i, last.step); last.t = Date.now(); } else playerSheet(i);
       }
     }
   });
@@ -653,9 +653,9 @@ function bindPanel(el, i) {
     if (e.detail !== 0) return;
     const half = e.target.closest('.half'), small = e.target.closest('.pass,.mark,.begin');
     if (small) smallTap(small);
-    else if (el.classList.contains('out')) playerSheet(i, 'dano');
+    else if (el.classList.contains('out')) playerSheet(i);
     else if (half) changeLife(i, +half.dataset.step);
-    else if (e.target.closest('.strip')) playerSheet(i, 'dano');
+    else if (e.target.closest('.strip')) playerSheet(i);
   });
 }
 const smallTap = b => b.classList.contains('begin') ? pickStarter(+b.closest('.panel').dataset.i) : b.classList.contains('pass') ? passTurn() : markSheet(b.dataset.mark);
@@ -726,10 +726,10 @@ function damageSheet(from, to) {
   };
 }
 
-/* Área do jogador. Dano: um cartão por oponente, taxa e os extras que ele colocar. Mesa: efeitos em grupo. */
+/* Área do jogador. Um cartão por oponente, taxa e os extras que ele colocar. Com all, só o dano na mesa inteira: é o golpe solto na lira */
 const EXTRAS = ['duo', 'poison', 'energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
 const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: 'Dia e noite' }, duo: { name: '2º comandante' } };
-function playerSheet(i, tab) {
+function playerSheet(i, all = false) {
   const box = sheet(i), wide = box.classList.contains('wideSheet');
   box.classList.add('dark');
   let amount = 1, picking = false;
@@ -777,11 +777,10 @@ function playerSheet(i, tab) {
 
   const paint = () => {
     const now = situation();
-    const tabs = [['dano', 'sword', 'Individual'], ['mesa', 'burst', 'Global']].map(([t, g, label]) => `<button data-tab="${t}" aria-pressed="${t === tab}">${glyph(g)}${label}</button>`).join('');
     box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="Voltar">${icon('back')}</button><h2>Colocar um extra</h2>`
-      : `<span class="me" style="--c:${color(i)}">${name(i)}</span><div class="tabs">${tabs}</div>`}
+      : `<span class="me" style="--c:${color(i)}">${name(i)}</span><h2>${all ? 'Dano na mesa' : wide ? '' : name(i)}</h2>`}
       <button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
-      <div class="body">${picking ? picker(now) : tab === 'mesa' ? mesa(now) : damage(now)}</div>`;
+      <div class="body">${picking ? picker(now) : all ? mesa(now) : damage(now)}</div>`;
   };
   paint();
   box.onclick = e => {
@@ -789,7 +788,6 @@ function playerSheet(i, tab) {
     const d = b.dataset, now = situation(), p = now.players[i];
     if (d.act === 'close') return close();
     if (d.act === 'pick' || d.act === 'unpick') picking = d.act === 'pick';
-    else if (d.tab) tab = d.tab;
     else if (d.amount) amount = Math.max(1, amount + +d.amount);
     else if (d.group) { group(i, d.group, amount); return close(); }
     else if (d.act === 'out') { if (!p.out) return askOut(i); close(); return setOut(i, false); }
@@ -1009,14 +1007,14 @@ function finishPage(winner, count = state.count) {
     if (b.dataset.act === 'drop') { if (!draft) return goHome(); bring(draft); return launch(); }
     state.began = began();
     state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null };
-    const tale = Balada.facts(); state.result.song = Balada.write(tale); save();
+    const tale = Balada.facts(); state.result.song = Balada.write(tale, Grupos.use(matchSpace()).list().slice(-8).map(g => g.song)); save();
     Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
       ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
       lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket,
       song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
     cfg.bracket = bracket; saveCfg();
     if (draft) { bring(draft); return launch(); }
-    if (winner >= 0) Som.hymn(winner); else Som.open(); resultPage(count);
+    tune(); if (winner >= 0) Som.hymn(winner); else Som.open(); resultPage(count);
   });
   paint();
 }
@@ -1902,28 +1900,35 @@ function score(back) {
     return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + ' min' : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
       <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#EFA91E">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
-  let at = 0, on = true, timer = null; const id = ++concert, gap = Math.max(110, Math.min(300, 40000 / list.length));
-  const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { concert++; back(); }, exit: () => { concert++; toTable(); }, body: `<div class="score">${systems}</div>`,
-    foot: `<div class="now" aria-live="off"><span class="badge"></span><div><b></b><small></small></div><button class="round play" data-act="play"></button></div>` }, () => { on = !on; if (on && at >= list.length) at = 0; tell(); clearTimeout(timer); if (on) step(); });
+  let at = 0, on = true, timer = null; const id = ++concert, song = songOf(48); let show = null, from = 0;
+  const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
+    foot: `<div class="now" aria-live="off"><span class="badge"></span><div><b></b><small></small></div><button class="round play" data-act="play"></button></div>` }, () => { on = !on; if (on && at >= list.length) { at = 0; el.querySelectorAll('.played').forEach(q => q.classList.remove('played')); } tell(); if (on) play(); else rest(); });
   const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); };
-  const step = () => {
-    if (id !== concert || !el.isConnected) return;
-    if (at >= list.length) { const w = champion(); Som.dark = false; if (w >= 0) Som.hymn(w); else Som.chord(.1, .6); on = false; return tell(); }
+  // O relógio é o do áudio: cada nota da partitura acende na hora em que a jogada soa
+  const rest = () => { clearInterval(timer); if (show) show.stop(); show = null; }, hush = () => { concert++; rest(); };
+  const play = () => {
+    rest(); Som.wake(); from = at ? song.cue.get(list[at]) : 0; show = Som.perform(song, from, at ? .12 : .4); if (!show) { on = false; return tell(); }
+    timer = setInterval(() => {
+      if (id !== concert || !el.isConnected) return rest();
+      const s = show.at(); while (at < list.length && song.cue.get(list[at]) <= s + .02) mark();
+      if (at >= list.length && s > song.total) { rest(); on = false; tell(); }
+    }, 30);
+  };
+  const mark = () => {
     const k = list[at], e = state.events[k], d = describe(e), note = $(`.note[data-k="${k}"]`, el);
     el.querySelectorAll('.note.live,.cord.hum').forEach(z => z.classList.remove('live', 'hum'));
     if (note) {
       note.classList.add('live', 'played');
       const row = note.closest('.system'); effects(e).forEach(([p]) => { const c = $(`.cord[data-p="${p}"]`, row); if (c) c.classList.add('hum'); });
       const box = $('.list', el); // só rola quando muda de linha
-      if (row !== step.row) { step.row = row; const r = [...row.parentNode.children].indexOf(row), hgt = row.clientHeight || row.getBoundingClientRect().height / unit; box.scrollTo({ top: Math.max(0, r * (row.parentNode.scrollHeight / row.parentNode.children.length) - box.clientHeight / 2 + hgt / 2), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+      if (row !== mark.row) { mark.row = row; const r = [...row.parentNode.children].indexOf(row), hgt = row.clientHeight || row.getBoundingClientRect().height / unit; box.scrollTo({ top: Math.max(0, r * (row.parentNode.scrollHeight / row.parentNode.children.length) - box.clientHeight / 2 + hgt / 2), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
     }
     $('.badge', now).style.setProperty('--c', isOut(e) ? '#fff' : hue(e)); $('.badge', now).innerHTML = d.badge;
     $('b', now).innerHTML = d.title; $('small', now).textContent = `${at + 1} de ${list.length}`;
-    playEvent(e, k); if (at % 4 === 0 && !isOut(e)) bedAt(k); at++;
-    timer = setTimeout(step, gap * (e.type === 'life' && Math.abs(e.n) < 5 ? 1 : 2));
+    at++;
   };
-  $('.score', el).onclick = e => { const z = e.target.closest('.note'); if (!z) return; clearTimeout(timer); at = list.indexOf(+z.dataset.k); el.querySelectorAll('.played').forEach(q => { if (list.indexOf(+q.dataset.k) >= at) q.classList.remove('played'); }); on = true; tell(); step(); };
-  tell(); timer = setTimeout(step, 450);
+  $('.score', el).onclick = e => { const z = e.target.closest('.note'); if (!z) return; at = list.indexOf(+z.dataset.k); el.querySelectorAll('.played').forEach(q => { if (list.indexOf(+q.dataset.k) >= at) q.classList.remove('played'); }); on = true; tell(); play(); };
+  tell(); play();
 }
 
 /* ---------- Tela sempre acesa ---------- */

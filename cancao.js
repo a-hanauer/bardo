@@ -7,6 +7,16 @@ const gloomy = () => totals().some(p => !p.out && danger(p).level > 0);
 const champion = () => state.result && state.result.at === state.events.length ? state.result.winner : alive().length === 1 ? alive()[0] : -1;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+// A partida como música: as jogadas da Pauta viram compassos (musica.js)
+function songOf(limit) {
+  const keep = viewAt, moves = cordEvents().filter(k => !state.events[k].undone).map(k => {
+    const e = state.events[k], n = e.type === 'life' ? e.n : -(e.n || 0); viewAt = k; const dark = gloomy(), left = alive().length; viewAt = keep;
+    return { k, p: e.p, from: e.type === 'cmd' ? e.from : undefined, n, dark, alive: left, kind: isOut(e) ? 'out' : e.type === 'group' && e.n >= 3 ? 'all' : Math.abs(n) >= (e.type === 'cmd' ? 5 : 7) ? 'key' : 'small' };
+  });
+  viewAt = keep;
+  return Musica.write({ moves, tunes: panels.map((_, i) => themeOf(i)), sides: panels.map((_, i) => side(i)), winner: champion(), scale: Som.scale, seed: Math.floor(began() / 1000), limit });
+}
+
 /* ---------- A corda que arrebenta ---------- */
 const snapping = new Set(); // cordas que ainda vão arrebentar, junto com a segunda batida do acorde
 const curl = (len, amp) => Array.from({ length: 13 }, (_, k) => { const t = k / 12; return [len * t, amp * Math.sin(t * 9) * Math.sqrt(t)]; }); // a ponta solta, enrolada
@@ -43,7 +53,7 @@ function strumAt(e) {
 }
 const canStrum = () => path && !cordEvents().length;
 function bindSong() { // chamada pelo app quando a mesa já existe
-  Som.phrase = themeOf; Som.sideOf = i => side(i);
+  Som.phrase = themeOf;
   cord.addEventListener('pointerdown', e => { if (!canStrum() || strum) return; Som.wake(); strum = { id: e.pointerId }; try { cord.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ } strumAt(e); });
   cord.addEventListener('pointermove', e => { if (strum && strum.id === e.pointerId && canStrum()) strumAt(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cord.addEventListener(t, e => { if (strum && strum.id === e.pointerId) strum = null; }));
@@ -108,11 +118,11 @@ function filmPage(back) {
   const el = screen({ title: 'Canção', mark: 'sound', upright: true, back: quit, exit: quit, body: `<canvas class="film" width="${W}" height="${H}"></canvas>`, foot: '<button class="wide" data-act="send" disabled>Gravando</button>' }, () => { if (job && job.file) deliver(job.file); });
   const cv = $('.film', el), g = cv.getContext('2d'), btn = $('[data-act=send]', el);
   // Linha do tempo: cada jogada tem a sua hora e o seu lugar na partitura
-  const cost = k => state.events[k].type === 'life' && Math.abs(state.events[k].n) < 5 ? 1 : 2, beats = list.reduce((s, k) => s + cost(k), 0), beat = Math.max(.09, Math.min(.3, 24 / beats));
-  let t = 1.1, x = 0; const notes = list.map((k, j) => { const e = state.events[k], big = effects(e).some(z => keyIcon(e, z[1])), o = { k, e, big, t, x: x += big ? 34 : 24, j }; x += big ? 34 : 24; t += beat * cost(k); return o; });
-  const finale = t + .5, total = finale + 6, keep = viewAt; const lives = notes.map(o => { viewAt = o.k; return situation().players.map(p => ({ life: p.life, out: p.out })); }); viewAt = keep;
+  const LEAD = 1.1, song = songOf(24);
+  let x = 0; const notes = list.map((k, j) => { const e = state.events[k], big = effects(e).some(z => keyIcon(e, z[1])), o = { k, e, big, t: LEAD + song.cue.get(k), x: x += big ? 34 : 24, j }; x += big ? 34 : 24; return o; });
+  const finale = LEAD + song.finale, total = LEAD + song.total + .3, keep = viewAt; const lives = notes.map(o => { viewAt = o.k; return situation().players.map(p => ({ life: p.life, out: p.out })); }); viewAt = keep;
   const died = {}; notes.forEach(o => { if (isOut(o.e)) died[o.e.p] = o; else if (o.e.type === 'out') delete died[o.e.p]; });
-  const song = Balada.read(state.result && state.result.song || Balada.write()), lyre = [...menuBtn.querySelectorAll('path')].map(q => ({ d: new Path2D(q.getAttribute('d')), stroke: q.getAttribute('stroke') }));
+  const tale = Balada.read(state.result && state.result.song || Balada.write()), lyre = [...menuBtn.querySelectorAll('path')].map(q => ({ d: new Path2D(q.getAttribute('d')), stroke: q.getAttribute('stroke') }));
   const lane = n > 4 ? 68 : n > 2 ? 88 : 120, top = 400 + (500 - (n - 1) * lane) / 2, y = p => top + order.indexOf(p) * lane, head = 250, cols = n > 4 ? 3 : n, bw = (W - 96 - 14 * (cols - 1)) / cols;
   const xAt = s => { if (!notes.length || s <= notes[0].t) return (notes[0] ? notes[0].x : 0) - (notes[0] ? (notes[0].t - s) * 90 : 0); for (let j = notes.length - 1; j >= 0; j--) if (s >= notes[j].t) { const a = notes[j], b = notes[j + 1]; return b ? a.x + (b.x - a.x) * (s - a.t) / (b.t - a.t) : a.x + (s - a.t) * 60; } };
   const say = (text, px, py, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(text, px, py); };
@@ -131,7 +141,7 @@ function filmPage(back) {
         const cut = died[p] && died[p].t <= s ? head + died[p].x - cam : W, hot = last && s - last.t < .5 && effects(last.e).some(z => z[0] === p) ? (1 - (s - last.t) / .5) : 0;
         g.strokeStyle = color(p); g.globalAlpha = (1 - end) * (.5 + .5 * hot); g.lineWidth = 4; g.beginPath(); g.moveTo(24, y(p));
         for (let q = 24; q <= Math.min(cut, W); q += 12) g.lineTo(q, y(p) + hot * 6 * Math.sin(q * .06) * Math.sin(s * 70)); g.stroke();
-        if (cut < W) { const since = Math.max(0, s - died[p].t - SNAP), wild = 1 + 3 * Math.exp(-since * 4) * Math.cos(since * 28); g.beginPath(); curl(70, 11 * wild).forEach(([a, b], j) => g[j ? 'lineTo' : 'moveTo'](cut + 26 + a, y(p) + b)); g.stroke(); }
+        if (cut < W) { const since = Math.max(0, s - LEAD - song.snaps.get(died[p].k)), wild = 1 + 3 * Math.exp(-since * 4) * Math.cos(since * 28); g.beginPath(); curl(70, 11 * wild).forEach(([a, b], j) => g[j ? 'lineTo' : 'moveTo'](cut + 26 + a, y(p) + b)); g.stroke(); }
       });
       notes.forEach(o => {
         const nx = head + o.x - cam; if (nx < -40 || nx > W + 40 || o.e.type === 'out' && !o.e.v) return;
@@ -150,7 +160,7 @@ function filmPage(back) {
     if (end > 0) {
       g.globalAlpha = end; const title = w >= 0 ? `${rawName(w)} venceu` : state.result ? 'Empate' : 'A partida continua';
       say(title, 48, 330, fitText(title, W - 96, 96, '900 Titulo,serif'), w >= 0 ? color(w) : '#EDEFD6');
-      if (state.result || w >= 0) versesOn(g, song.slice(-2), 48, 430, W - 96, 40, 56, 32);
+      if (state.result || w >= 0) versesOn(g, tale.slice(-2), 48, 430, W - 96, 40, 56, 32);
     }
     // Vidas
     const now = last ? lives[last.j] : panels.map(() => ({ life: state.start, out: false })), rows = Math.ceil(n / cols), bh = rows > 1 ? 150 : 210, y0 = H - 80 - rows * bh - (rows - 1) * 14;
@@ -171,25 +181,23 @@ function filmPage(back) {
   // O áudio só abre dentro do toque: vem antes de esperar as fontes
   const level = Som.level; if (!level) Som.level = 2;
   Som.wake(); const c = Som.ctx, tap = c.createMediaStreamDestination(), full = Som.out.gain.value; Som.out.gain.value = .8; Som.limit.connect(tap); if (!level) Som.limit.disconnect(c.destination);
-  const tidy = () => { try { Som.limit.disconnect(tap); } catch (e) { /* já solto */ } if (!level) Som.limit.connect(c.destination); Som.level = level; Som.out.gain.value = full; Som.dark = false; };
-  job = { stop: () => tidy() };
+  const tidy = () => { if (show) show.stop(); try { Som.limit.disconnect(tap); } catch (e) { /* já solto */ } if (!level) Som.limit.connect(c.destination); Som.level = level; Som.out.gain.value = full; Som.dark = false; };
+  job = { stop: () => tidy() }; let show = null;
   Promise.all(['900 90px Titulo', '900 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
     if (!cv.isConnected) return;
     paint(0);
     let rec; const kind = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)), parts = [];
     try { const film = cv.captureStream(30); tap.stream.getAudioTracks().forEach(a => film.addTrack(a)); rec = new MediaRecorder(film, { ...(kind ? { mimeType: kind } : {}), videoBitsPerSecond: 5e6, audioBitsPerSecond: 160000 }); } catch (e) { tidy(); return fail('Este aparelho não grava vídeo'); }
-    let over = false, next = 0, ended = false, raf = 0; const t0 = performance.now();
+    let over = false, raf = 0;
     const stop = gone => { if (over) return; over = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', away); job.dead = !!gone; if (rec.state !== 'inactive') rec.stop(); tidy(); };
     const away = () => { if (document.visibilityState === 'hidden') { stop(true); fail('Gravação interrompida'); } };
     document.addEventListener('visibilitychange', away);
     rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
     rec.onstop = () => { if (job.dead) return; const type = (rec.mimeType || kind || 'video/mp4').split(';')[0]; job.file = new File([new Blob(parts, { type })], 'bardo-cancao.' + (type.includes('webm') ? 'webm' : 'mp4'), { type }); btn.disabled = false; btn.textContent = navigator.canShare && navigator.canShare({ files: [job.file] }) ? 'Enviar' : 'Baixar'; };
-    job.stop = stop; rec.start(1000);
+    job.stop = stop; rec.start(1000); show = Som.perform(song, 0, LEAD); const t0 = performance.now();
     const loop = now => {
       if (over) return; if (!cv.isConnected) return stop(true);
       const s = (now - t0) / 1000;
-      while (next < notes.length && notes[next].t <= s) { const o = notes[next]; playEvent(o.e, o.k); if (next % 4 === 0 && !isOut(o.e)) bedAt(o.k); next++; }
-      if (!ended && s >= finale) { ended = true; if (w >= 0) Som.hymn(w); else Som.chord(0, .6); }
       paint(s); btn.textContent = `Gravando, faltam ${Math.max(1, Math.ceil(total - s))} s`;
       if (s >= total) return stop();
       raf = requestAnimationFrame(loop);
@@ -197,5 +205,3 @@ function filmPage(back) {
     raf = requestAnimationFrame(loop);
   });
 }
-// O acorde de fundo de quem ainda estava vivo naquela jogada
-function bedAt(k) { const keep = viewAt; viewAt = k; const seats = alive(); viewAt = keep; Som.bed(seats); }
