@@ -91,17 +91,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 #menuBtn{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:#fff;border:4px solid var(--bg);display:flex;align-items:center;justify-content:center;z-index:2;scale:var(--u)}
 #menuBtn svg{width:42px;height:42px;overflow:visible}
-#menuBtn[data-day="night"]{background:#2B2F77;color:#fff}
 #menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#EFA91E;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
 #menuBtn[data-day="night"]::after{content:"☾\FE0E";background:#fff}
-/* De quem é a vez: a lira vira uma palheta na cor do jogador, com a ponta para o painel dele */
+/* De quem é a vez: a lira vira uma palheta com a ponta para o painel do jogador. Fica sempre branca */
 #menuBtn .plectrum{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;z-index:-1;pointer-events:none;opacity:0}
-.plectrum path{fill:var(--c,#fff);stroke:var(--bg);stroke-width:8;stroke-linejoin:round;paint-order:stroke}
-#menuBtn.turn,#menuBtn.turn[data-day="night"]{background:none;border-color:transparent;color:var(--ink)}
+.plectrum path{fill:#fff;stroke:var(--bg);stroke-width:8;stroke-linejoin:round;paint-order:stroke}
+#menuBtn.turn{background:none;border-color:transparent;color:var(--ink)}
 #menuBtn.turn>svg:first-child{width:40px;height:40px}
 #menuBtn.turn .plectrum{opacity:1}
 #menuBtn.turn.east::after{right:auto;left:-14px}
-@media (prefers-reduced-motion:no-preference){.plectrum{transition:transform .5s cubic-bezier(.34,1.35,.5,1)}.plectrum path{transition:fill .3s}}
+@media (prefers-reduced-motion:no-preference){.plectrum{transition:transform .5s cubic-bezier(.34,1.35,.5,1)}}
 body:has(.menu) #menuBtn{visibility:hidden}
 #menuBtn.aim{transform:scale(1.25);z-index:4}
 

@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 45; // a mesma do CACHE em sw.js
+const VERSION = 46; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -371,7 +371,7 @@ function aim(i = aim.at) {
   const b = panels[i].box, x = parseFloat(menuBtn.style.left), y = parseFloat(menuBtn.style.top), q = 46 * unit, into = (v, a, len) => Math.max(a + Math.min(q, len / 2), Math.min(a + len - Math.min(q, len / 2), v));
   const to = Math.atan2(into(y, b.top, b.h) - y, into(x, b.left, b.w) - x) * 180 / Math.PI, was = aim.deg === undefined ? to : aim.deg;
   aim.deg = was + ((to - was) % 360 + 540) % 360 - 180;
-  const pick = $('.plectrum', menuBtn); pick.style.transform = `rotate(${aim.deg}deg)`; pick.style.setProperty('--c', color(i));
+  const pick = $('.plectrum', menuBtn); pick.style.transform = `rotate(${aim.deg}deg)`;
   menuBtn.classList.toggle('east', Math.cos(to * Math.PI / 180) > .3);
 }
 function update() {
