@@ -576,3 +576,33 @@ body:has(.menu) #menuBtn{visibility:hidden}
 }
 @keyframes breathe{0%,100%{scale:.94}50%{scale:1.02}}
 @keyframes invite{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* A parte musical: ponta solta, tema, balada, epíteto, vídeo */
+#cord svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#cord svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#cord .loose path{opacity:.6}
+.prelude~#cord u{opacity:.85}
+.system .loose{opacity:.7;stroke-linecap:round}
+.ballad{flex:none;display:flex;flex-direction:column;gap:16px;padding:20px;border-radius:24px;background:var(--card)}
+.ballad p{margin:0;font-size:17px;line-height:1.45;font-weight:600;color:var(--paper);text-wrap:pretty}
+.ballad b{font-weight:800}
+.fame{flex:none;padding:16px 18px;border-radius:20px;background:var(--a);color:var(--ink)}
+.fame b{display:block;font-family:Titulo,serif;font-weight:900;font-size:22px;line-height:1.15}
+.fame small{display:block;margin-top:4px;font-size:14px;line-height:1.3}
+.rank small{display:block;font-size:12px;line-height:1.2;color:var(--muted)}
+.miniTune{flex:none;width:52px;height:24px}
+.trio .sweep{gap:6px;font-size:14px}
+.trio{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+.loom{flex:none;display:block;width:100%;max-width:420px;height:auto;align-self:center;border-radius:24px;background:var(--card);touch-action:none;cursor:pointer}
+.loom .cord{stroke:#6F6884;stroke-width:1.500;opacity:.55}
+.loom .root{stroke:var(--paper);stroke-width:2;opacity:.6}
+.loom .link{fill:none;stroke:var(--a);stroke-width:3;stroke-linejoin:round;opacity:.45}
+.loom .bead{outline:none}
+.loom .bead circle{fill:var(--a);transform-box:fill-box;transform-origin:center}
+.loom .bead:focus-visible circle{stroke:#fff;stroke-width:3}
+.loom.blank .bead circle{fill:var(--card);stroke:var(--a);stroke-width:2.500;stroke-dasharray:5 5}
+.loom.blank .link{opacity:.2}
+@media (prefers-reduced-motion:no-preference){.loom .live{animation:bead .35s ease-out}}
+@keyframes bead{0%{scale:1.500}100%{scale:1}}
+.film{box-shadow:0 0 0 2px #35303F;flex:none;display:block;align-self:center;height:min(calc(58vh / var(--u)),640px);aspect-ratio:9/16;border-radius:24px;background:var(--bg)}
+.side .flow>:is(.ballad,.loom,.film,.fame){grid-column:1/-1}

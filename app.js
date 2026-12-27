@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 40; // a mesma do CACHE em sw.js
+const VERSION = 41; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -380,7 +380,7 @@ function update() {
     const timed = !['off', 'count'].includes(cfg.turnMode);
     const time = `<span class="clock" data-p="${i}"></span>`;
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
-      (p.out ? '<span class="tag">ELIMINADO</span>'
+      (p.out ? '<span class="tag">FORA</span>'
         : choosing && !mine && (state.starter === i || state.starter === null || !state.rolled) ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
         : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
@@ -393,6 +393,7 @@ function update() {
     fit(el);
     pulse(el, p);
   });
+  Som.dark = gloomy();
   tick();
   drawCord();
   checkSoon();
@@ -516,7 +517,7 @@ function askOut(i, why, stay = () => {}) {
 }
 function setOut(i, v) {
   if (!v) state.stay = { ...state.stay, [i]: reasons(totals()[i]).map(r => r[0]) };
-  if (v) Som.fall(side(i)); else Som.undo();
+  if (v) { Som.fall(side(i)); snapCord(i); } else Som.undo();
   add({ type: 'out', p: i, v, n: 0 }, false);
 }
 
@@ -534,6 +535,7 @@ function tune() {
   Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: SCALES[cfg.scale] ? cfg.scale : state.scale });
 }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
+  const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
   else if (e.type === 'cmd') Som.attack(Math.abs(e.n), side(e.from), side(e.p), when);
   else if (e.type === 'group') Som.chord(when);
@@ -861,6 +863,9 @@ Object.assign(ICONS, {
   share: '<path d="M12 15V3M7.500 7L12 2.800 16.500 7M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', play: '<path d="M7 4.500l12 7.500-12 7.500z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   sound: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500zM16.500 9a4.500 4.500 0 010 6M19 6a9 9 0 010 12"/>',
   zeros: '<circle cx="4.500" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.500" cy="12" r="2"/>', turn: '<path d="M20 12a8 8 0 11-2.500-5.800M20 3v4.500h-4.500"/>',
+  note: '<path d="M9 18V5.500l10-2V16"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+  scroll: '<path d="M7 4h11a2 2 0 012 2v2h-4M7 4a2 2 0 00-2 2v11M16 8V6M16 8v10a2 2 0 01-2 2H5a2 2 0 01-2-2v-1h9v1a2 2 0 002 2M8 9h4.500M8 13h4.500"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
@@ -1002,14 +1007,16 @@ function finishPage(winner, count = state.count) {
     if (b.dataset.act === 'listen') return score(() => paint());
     if (b.dataset.act === 'later') { keepPaused(snapshot()); return goHome(); }
     if (b.dataset.act === 'drop') { if (!draft) return goHome(); bring(draft); return launch(); }
+    state.began = began();
+    state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null };
+    const tale = Balada.facts(); state.result.song = Balada.write(tale); save();
     Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
       ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
-      lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket });
+      lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket,
+      song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
     cfg.bracket = bracket; saveCfg();
-    state.began = began();
-    state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null }; save();
     if (draft) { bring(draft); return launch(); }
-    Som.open(); resultPage(count);
+    if (winner >= 0) Som.hymn(winner); else Som.open(); resultPage(count);
   });
   paint();
 }
@@ -1028,26 +1035,26 @@ function chart(W, H, pad = 0) { // devolve as linhas prontas para SVG e para a i
   return { x, y, marks: [0, state.start / 2, state.start], lines: panels.map((_, i) => { const end = died[i] || n; return { i, end, gone: !!died[i], pts: rows.slice(0, end + 1).map((r, k) => [x(k), y(r[i])]) }; }) };
 }
 function resultPage(count = state.count) {
-  const { winner, ms, rounds } = state.result, W = 340, H = 220, c = chart(W, H, 12), blows = cordEvents().map(k => state.events[k]).filter(e => !e.undone && loss(e) > 0);
-  const top = blows.sort((a, b) => loss(b) - loss(a))[0], order = winner < 0 ? c.lines : [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner));
+  const { winner, ms, rounds, song } = state.result, W = 340, H = 220, c = chart(W, H, 12), order = winner < 0 ? c.lines : [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner));
   screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: `${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`,
     body: `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vida de cada jogador durante a partida">
       ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${v}</text>`).join('')}
       ${order.map(l => `<path d="M${l.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" stroke="${color(l.i)}" stroke-width="${l.i === winner ? 6 : 4}"/>`).join('')}
       ${c.lines.map(l => { const [x, y] = l.pts[l.pts.length - 1]; return l.gone ? `<g transform="translate(${x} ${y})"><circle r="10" fill="${color(l.i)}"/><path class="skull" transform="translate(-6.500 -6.500) scale(.54)" fill-rule="evenodd" d="${GLYPHS.skull}"/></g>` : `<circle cx="${x}" cy="${y}" r="7" fill="${color(l.i)}"/>`; }).join('')}</svg>
       <div class="legend">${totals().map((p, i) => `<span style="--c:${color(i)}">${name(i)} <b>${String(p.life).replace('-', '−')}</b></span>`).join('')}</div>
-      ${top ? `<div class="event"><span class="badge" style="--c:${hue(top)}">−${loss(top)}</span><div><span class="title">${describe(top).title}</span><small>Maior golpe da partida</small></div></div>` : ''}
-      <div class="pairBtns">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir a partida</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Guardar imagem</button></div>`,
+      <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
+      ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
     foot: '<button class="wide" data-act="again">Voltar ao início</button>' }, b => {
     const act = b.dataset.act;
     if (act === 'listen') return score(() => resultPage(count));
     if (act === 'image') return saveImage();
+    if (act === 'film') return filmPage(() => resultPage(count));
     if (act === 'again') goHome();
   });
 }
 /* Imagem do resultado, no formato 4:5 */
 async function saveImage() {
-  const { winner, ms, rounds } = state.result, W = 1080, H = 1350, cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
+  const { winner, ms, rounds, song } = state.result, W = 1080, H = song ? 1920 : 1350, tall = song ? 440 : 640, cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
   await Promise.all(['900 90px Titulo', '800 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {});
   const text = (t, x, y, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(t, x, y); };
   g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
@@ -1055,7 +1062,7 @@ async function saveImage() {
   do { g.font = `900 ${size}px Titulo,serif`; size -= 4; } while (g.measureText(title).width > W - 160 && size > 40);
   text(title, 80, 190, g.font, winner < 0 ? '#EDEFD6' : color(winner));
   text(`${new Date(began()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`, 80, 250, '600 36px Bricolage,sans-serif', '#B4AFC2');
-  const c = chart(W - 160, 640), ox = 80, oy = 340;
+  const c = chart(W - 160, tall), ox = 80, oy = 330;
   g.lineCap = g.lineJoin = 'round';
   c.marks.forEach(v => { g.strokeStyle = '#35303F'; g.lineWidth = 3; g.beginPath(); g.moveTo(ox, oy + c.y(v)); g.lineTo(W - 80, oy + c.y(v)); g.stroke(); });
   [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner)).forEach(l => {
@@ -1067,12 +1074,13 @@ async function saveImage() {
   });
   const n = panels.length, cols = n > 4 ? 3 : n, cw = (W - 160 - 20 * (cols - 1)) / cols, rows = Math.ceil(n / cols), ch = rows > 1 ? 104 : 170;
   totals().forEach((p, i) => {
-    const x = 80 + (i % cols) * (cw + 20), y = 1040 + Math.floor(i / cols) * (ch + 16);
+    const x = 80 + (i % cols) * (cw + 20), y = oy + tall + 50 + Math.floor(i / cols) * (ch + 16);
     g.fillStyle = color(i); g.beginPath(); g.roundRect(x, y, cw, ch, 32); g.fill();
     let f = 32; do { g.font = `600 ${f}px Bricolage,sans-serif`; f -= 2; } while (g.measureText(rawName(i)).width > cw - 32 && f > 16);
     text(rawName(i), x + cw / 2, y + (rows > 1 ? 36 : 50), g.font, '#14121A', 'center');
     text(String(p.life).replace('-', '−'), x + cw / 2, y + ch - (rows > 1 ? 16 : 28), `800 ${rows > 1 ? 58 : 96}px Numeros,serif`, '#14121A', 'center');
   });
+  if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
   text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#EFA91E', 'right');
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
@@ -1086,9 +1094,13 @@ const when = g => `${new Date(g.t).toLocaleDateString('pt-BR', { day: 'numeric',
 const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(p ? p.name : g.names[i]); };
 const gameRow = g => `<div class="event"><span class="badge" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : glyph('monarch')}</span>
       <div><span class="title">${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}</span><small>${when(g)}</small></div>
-      <span class="tools"><button class="flip" data-game="${g.id}" aria-label="Apagar partida">${icon('trash')}</button></span></div>`;
+      <span class="tools">${g.song ? `<button class="flip" data-song="${g.id}" aria-label="Ler a balada">${icon('scroll')}</button>` : ''}<button class="flip" data-game="${g.id}" aria-label="Apagar partida">${icon('trash')}</button></span></div>`;
+function balladPage(id, back) {
+  const g = Grupo.games[id], list = g.names.map((_, i) => seatName(g, i));
+  screen({ title: 'A balada', mark: 'scroll', tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], note: when(g), back, body: `${Balada.html(g.song, list, g.colors)}<div class="legend">${g.lives.map((v, i) => `<span style="--c:${g.colors[i]}">${list[i]} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div>` });
+}
 function historyPage(erased = null) {
-  Grupo.fresh();
+  Grupo.fresh(); const titles = epithets(Grupo);
   const list = Grupo.list(), rank = Grupo.roster().filter(p => p.games).sort((a, b) => b.wins - a.wins || a.games - b.games);
   const known = list.filter(g => g.starter !== null && g.winner >= 0);
   const avg = list.length ? list.reduce((a, g) => a + g.ms, 0) / list.length : 0;
@@ -1097,11 +1109,12 @@ function historyPage(erased = null) {
   const body = pickSpace + (!list.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' :
     `<div class="stats"><div><b>${list.length}</b>${list.length > 1 ? 'partidas' : 'partida'}</div><div><b>${duration(avg)}</b>em média</div>
       <div><b>${known.length ? Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%' : '–'}</b>quem começou venceu</div></div>
-    <h2>Vitórias</h2>${rank.length ? `<div class="group">${rank.map(p => `<button class="line rank" data-who="${p.id}" style="--c:${p.color}"><span>${esc(p.name)}</span><i><u style="width:${100 * p.wins / p.games}%"></u></i><b>${p.wins}/${p.games}</b>${icon('go')}</button>`).join('')}</div>` : `<p>${Grupo.sync.code ? 'Dê nome aos jogadores, em Ajustes, para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>`}
+    <h2>Vitórias</h2>${rank.length ? `<div class="group">${rank.map(p => `<button class="line rank" data-who="${p.id}" style="--c:${p.color}"><span>${esc(p.name)}${titles[p.id] ? `<small>${titles[p.id].title}</small>` : ''}</span><i><u style="width:${100 * p.wins / p.games}%"></u></i><b>${p.wins}/${p.games}</b>${icon('go')}</button>`).join('')}</div>` : `<p>${Grupo.sync.code ? 'Dê nome aos jogadores, em Ajustes, para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>`}
     <h2>Partidas</h2>${list.map(gameRow).reverse().join('')}`);
   screen({ title: 'Histórico', note: Grupo.sync.code ? `Todas as partidas de ${esc(Grupo.title())}` : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, body, foot: erased ? toast('Partida apagada') : '' }, b => {
     if (b.dataset.space) { Grupos.use(b.dataset.space); return historyPage(); }
     if (b.dataset.who) return playerPage(b.dataset.who, () => historyPage());
+    if (b.dataset.song) return balladPage(b.dataset.song, () => historyPage());
     if (b.dataset.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
     Grupo.drop(b.dataset.game); historyPage(b.dataset.game);
   });
@@ -1113,17 +1126,21 @@ function playerPage(id, back, { colors = false, msg = '' } = {}) {
   const p = Grupo.real(id), s = Grupo.stats()[p.id] || { games: 0, wins: 0, ms: 0, best: 0, foes: {} };
   const me = (Grupo.me() || {}).id === p.id, boss = Grupo.manages(), edits = me || boss;
   const foes = Object.entries(s.foes).map(([k, f]) => ({ ...Grupo.people[k], ...f })).filter(f => !f.gone).sort((a, b) => b.games - a.games);
-  const mine = Grupo.list().filter(g => g.ids.some(x => x && (Grupo.real(x) || {}).id === p.id));
+  const mine = Grupo.list().filter(g => g.ids.some(x => x && (Grupo.real(x) || {}).id === p.id)), fame = epithets(Grupo)[p.id];
   const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch" data-act="colors" style="--c:${p.color}" aria-label="Cor" aria-expanded="${colors}" ${edits ? '' : 'disabled'}></button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${colors ? palette(p.color, 'data-paint') : ''}${msg ? `<p role="status">${msg}</p>` : ''}
+    ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
+    ${edits ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
     <div class="stats"><div><b>${s.games}</b>${s.games === 1 ? 'partida' : 'partidas'}</div><div><b>${s.wins}</b>${s.wins === 1 ? 'vitória' : 'vitórias'}</div><div><b>${s.games ? Math.round(100 * s.wins / s.games) + '%' : '–'}</b>de vitórias</div>
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${s.games ? duration(s.ms / s.games) : '–'}</b>por partida</div><div><b>${s.games ? duration(s.ms) : '–'}</b>de jogo</div></div>
     ${foes.length ? `<h2>Contra cada um</h2><div class="group">${foes.map(f => `<div class="line"><u class="dot" style="background:${f.color}"></u><span>${esc(f.name)}<small>${f.games} ${f.games > 1 ? 'partidas juntos' : 'partida juntos'}</small></span><em>venceu ${f.beat}, perdeu ${f.lost}</em></div>`).join('')}</div>` : ''}
-    ${mine.length ? `<h2>Partidas</h2>${mine.map(gameRow).reverse().join('').replace(/<span class="tools">.*?<\/span>/gs, '')}` : ''}`,
+    ${mine.length ? `<h2>Partidas</h2>${mine.map(gameRow).reverse().join('').replace(/<button class="flip" data-game.*?<\/button>/gs, '')}` : ''}`,
     foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {
     const act = b.dataset.act;
     if (b.dataset.paint) { Grupo.edit(p.id, { color: PALETTE[+b.dataset.paint] }); return playerPage(p.id, back); }
     if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
+    if (act === 'tune') return themePage(p.id, () => playerPage(p.id, back));
+    if (b.dataset.song) return balladPage(b.dataset.song, () => playerPage(p.id, back));
     if (act === 'swap') return whoPage(() => settings());
     if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
     Grupo.edit(p.id, { gone: true }); back();
@@ -1477,6 +1494,7 @@ function settings(where = 'lista') {
    Antes da primeira jogada, cada painel mostra um 1º: tocar escolhe, tocar de novo desmarca. O sorteio fica em Dados */
 function canPick() { return viewAt === null && (!state.events.length || cfg.turnMode !== 'off' && state.starter === null); } // os turnos precisam de um ponto de partida
 function pickStarter(i) {
+  state.roll = null;
   state.starter = state.starter === i ? null : i;
   if (!state.events.length) state.began = Date.now(); // o relógio do primeiro turno conta daqui
   Som.turn(); save(); update();
@@ -1572,7 +1590,7 @@ function describe(e) {
     case 'group': return { badge: '−' + abs, title: e.targets.includes(e.p) ? `Todos perderam ${abs}` : `Oponentes de ${who} perderam ${abs}`, kind: e.gain ? `${who} ganhou ${e.gain}` : '' };
     case 'mark': return { badge: glyph(e.mark), title: e.p === null ? `Ninguém com ${e.mark === 'monarch' ? 'a coroa' : 'a iniciativa'}` : `${who} ${e.mark === 'monarch' ? 'virou monarca' : 'tomou a iniciativa'}` };
     case 'day': return { badge: e.v ? glyph(e.v === 'night' ? 'moon' : 'sun') : '–', title: { day: 'Virou dia', night: 'Virou noite' }[e.v] || 'Ciclo de dia e noite encerrado' };
-    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? 'foi eliminado' : 'voltou ao jogo'}` };
+    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? 'caiu' : 'voltou ao jogo'}` };
     case 'turn': return { badge: e.round, title: `Vez de ${who}`, kind: 'Rodada ' + e.round };
     case 'reset': return { badge: '0', title: `${who} zerou storm e mana` };
     case 'blessing': return { badge: sign, title: `${who} ${e.n > 0 ? 'recebeu' : 'perdeu'} a bênção da cidade` };
@@ -1664,10 +1682,11 @@ function cordMarks() {
   barsUntil(Infinity);
   return { list, marks, bars };
 }
+const laneAt = p => (reach() - staffWidth() / 2 + 10 + path.order.indexOf(p) * laneGap()) * unit;
 function drawCord() {
   if (!path) return;
   const { list, marks, bars } = cordMarks(), u = unit, y = path.axis === 'y', ev = state.events, W = staffWidth(), R = reach();
-  const lane = p => (R - W / 2 + 10 + path.order.indexOf(p) * laneGap()) * u, long = path.to - path.from;
+  const lane = laneAt, long = path.to - path.from;
   const put = (at, c, l, t) => y ? `top:${at - l / 2}px;left:${c - t / 2}px;height:${l}px;width:${t}px` : `left:${at - l / 2}px;top:${c - t / 2}px;width:${l}px;height:${t}px`;
   const grew = list.length > cordSize && viewAt === null, last = marks[marks.length - 1], hit = grew && last ? effects(ev[list[last.b]]).map(x => x[0]) : [];
   const out = situation().players.map(p => p.out);
@@ -1676,7 +1695,7 @@ function drawCord() {
     const c = e.targets.map(lane), a = Math.min(...c), z = Math.max(...c);
     return `<i class="chord${big ? ' key' : ''}${cls}" style="${put(at, (a + z) / 2, (big ? 21 : 6) * u, z - a + (big ? 21 : 9) * u)};background:${e.undone ? '#6F6884' : '#fff'}">${big ? glyph('burst') : ''}</i>`;
   };
-  const ends = {};
+  const ends = path.ends = {};
   marks.forEach(m => {
     const at = m.at - path.from, seen = {}, all = [], isNew = grew && m === last ? ' new' : '';
     for (let j = m.a; j <= m.b; j++) {
@@ -1698,12 +1717,17 @@ function drawCord() {
   });
   const measure = bars.map(b => `<em class="${b.strong ? 'strong' : ''}" style="${put(b.at - path.from, R * u, (b.strong ? 2 : 1.5) * u, ((path.order.length - 1) * laneGap() + (b.strong ? 14 : 8)) * u)}"></em>`).join('');
   const strings = path.order.map(p => {
-    const end = out[p] && ends[p] !== undefined ? ends[p] - path.from : null, a = 10 * u, z = long - 10 * u;
+    const end = out[p] && ends[p] !== undefined && !snapping.has(p) ? ends[p] - path.from : null, a = 10 * u, z = long - 10 * u;
     const from = end !== null && path.back ? end : a, to = end !== null && !path.back ? end : z;
     return `<u class="${hit.includes(p) ? 'hum' : ''}" style="${put((from + to) / 2, lane(p), Math.max(0, to - from), 2 * u)};background:${color(p)}"></u>`;
   }).join('');
+  // A corda que arrebentou fica com a ponta solta, enrolada logo depois da caveira
+  const loose = path.order.filter(p => out[p] && ends[p] !== undefined && !snapping.has(p)).map(p => {
+    const dir = path.back ? -1 : 1, a = ends[p] + dir * 11 * u, stop = path.back ? path.from + 8 * u : path.to - 8 * u, wall = (path.lyre - ends[p]) * dir > 0 ? path.lyre - dir * 42 * u : stop, len = Math.min(26 * u, (wall - a) * dir, (stop - a) * dir);
+    return len < 8 * u ? '' : `<path stroke="${color(p)}" stroke-width="${2 * u}" d="M${curl(len, 3.4 * u).map(([d, w]) => { const s = a - path.from + dir * d, c = lane(p) + w; return y ? `${c.toFixed(1)} ${s.toFixed(1)}` : `${s.toFixed(1)} ${c.toFixed(1)}`; }).join('L')}"/>`;
+  }).join('');
   cord.className = y ? '' : 'flat';
-  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${measure}${strings}${notes}`;
+  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${measure}${strings}${loose ? `<svg class="loose">${loose}</svg>` : ''}${notes}`;
   cordSize = list.length;
   cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? 'jogadas' : 'jogada'}` : 'Nenhuma jogada');
 }
@@ -1844,7 +1868,7 @@ function bindScrub(el) {
   });
 }
 $('.tip .gl', arrow).innerHTML = $('path', Object.assign(document.createElement('div'), { innerHTML: glyph('sword') })).outerHTML;
-bindScrub(cord);
+bindScrub(cord); bindSong();
 /* Partitura: a partida inteira em linhas, uma corda por jogador, com a lira no lugar da clave.
    Cada nota acende quando toca; tocar numa nota recomeça dali */
 let concert = 0;
@@ -1873,7 +1897,7 @@ function score(back) {
     const strings = order.map(p => {
       if (gone[p]) return '';
       const end = row.find(([k]) => state.events[k].p === p && isOut(state.events[k])); if (end) gone[p] = true;
-      return `<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
+      return `${end && W - 4 - end[1] > 22 ? `<path class="cord loose" transform="translate(${end[1] + 12} ${y(p)})" stroke="${color(p)}" d="M${curl(Math.min(26, W - 16 - end[1]), 3.6).map(q => q.map(v => v.toFixed(1)).join(' ')).join('L')}"/>` : ''}<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
     }).join('');
     return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + ' min' : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
       <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#EFA91E">${clef}</svg>${measure}${strings}${notes}</svg>`;
@@ -1884,7 +1908,7 @@ function score(back) {
   const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); };
   const step = () => {
     if (id !== concert || !el.isConnected) return;
-    if (at >= list.length) { Som.chord(.1, .6); on = false; return tell(); }
+    if (at >= list.length) { const w = champion(); Som.dark = false; if (w >= 0) Som.hymn(w); else Som.chord(.1, .6); on = false; return tell(); }
     const k = list[at], e = state.events[k], d = describe(e), note = $(`.note[data-k="${k}"]`, el);
     el.querySelectorAll('.note.live,.cord.hum').forEach(z => z.classList.remove('live', 'hum'));
     if (note) {
@@ -1895,7 +1919,7 @@ function score(back) {
     }
     $('.badge', now).style.setProperty('--c', isOut(e) ? '#fff' : hue(e)); $('.badge', now).innerHTML = d.badge;
     $('b', now).innerHTML = d.title; $('small', now).textContent = `${at + 1} de ${list.length}`;
-    playEvent(e, k); at++;
+    playEvent(e, k); if (at % 4 === 0 && !isOut(e)) bedAt(k); at++;
     timer = setTimeout(step, gap * (e.type === 'life' && Math.abs(e.n) < 5 ? 1 : 2));
   };
   $('.score', el).onclick = e => { const z = e.target.closest('.note'); if (!z) return; clearTimeout(timer); at = list.indexOf(+z.dataset.k); el.querySelectorAll('.played').forEach(q => { if (list.indexOf(+q.dataset.k) >= at) q.classList.remove('played'); }); on = true; tell(); step(); };

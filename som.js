@@ -7,11 +7,15 @@ const SCALES = {
   frigio: { name: 'Trevas', note: 'Modo frígio', root: 164.81, steps: [0, 1, 3, 5, 7, 10] },
   eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] }
 };
+// Perto da morte a escala escurece: a mesma tônica e a mesma quinta, com os outros graus mais baixos
+const SHADES = { dorico: [0, 3, 5, 7, 8, 10], mixolidio: [0, 2, 3, 7, 8, 10], lidio: [0, 2, 3, 5, 7, 8], frigio: [0, 1, 3, 5, 7, 8], eolio: [0, 3, 5, 7, 8, 11] };
 const PHRASES = [[0, 2, 3, 6, 4], [8, 7, 9, 6, 7], [4, 6, 3, 5, 2], [12, 10, 11, 9, 10], [14, 12, 13, 10, 11], [6, 4, 5, 2, 0]]; // graus da escala da partida
 // Salão de pedra: tempo da cauda, atraso até o eco chegar, brilho no começo e no fim da cauda, batidas nas paredes, volume do eco
 const HALL = { time: 2.2, gap: .02, open: .5, close: .06, early: 7, wet: .6 };
+const SNAP = .42; // a corda arrebenta junto com a segunda batida do acorde
 const Som = {
-  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, scale: 'dorico', queue: [],
+  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, dark: false, scale: 'dorico', queue: [],
+  phrase: p => PHRASES[p], // o app troca pela frase que o jogador compôs
 
   /* O navegador só libera áudio dentro de um toque: isto roda a cada toque, até dar certo */
   wake() {
@@ -20,7 +24,7 @@ const Som = {
     if (!C) return false;
     this.session();
     if (!this.ctx || this.ctx.state === 'closed') {
-      const c = this.ctx = new C(), limit = c.createDynamicsCompressor(), room = c.createConvolver(), wet = c.createGain();
+      const c = this.ctx = new C(), limit = this.limit = c.createDynamicsCompressor(), room = c.createConvolver(), wet = c.createGain();
       this.strings = {}; this.voices = 0;
       this.out = c.createGain();
       limit.threshold.value = -14; limit.ratio.value = 6;
@@ -50,8 +54,10 @@ const Som = {
   session() { try { if (navigator.audioSession) navigator.audioSession.type = this.loud ? 'playback' : 'ambient'; } catch (e) { /* navegador sem esse controle */ } },
   sleep() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
 
-  freq(d) { const { root, steps } = SCALES[this.scale], o = Math.floor(d / 6); return root * Math.pow(2, (steps[d - o * 6] + 12 * o) / 12); },
-  fifth() { return SCALES[this.scale].steps.indexOf(7); },
+  steps() { return this.dark ? SHADES[this.scale] : SCALES[this.scale].steps; },
+  freq(d) { const { root } = SCALES[this.scale], steps = this.steps(), o = Math.floor(d / 6); return root * Math.pow(2, (steps[d - o * 6] + 12 * o) / 12); },
+  fifth() { return this.steps().indexOf(7); },
+  third() { return this.steps().findIndex(x => x === 3 || x === 4); },
 
   /* Corda pulsada: um ruído curto circula num anel do tamanho da nota e perde brilho a cada volta */
   string(f) {
@@ -89,7 +95,7 @@ const Som = {
 
   /* Cada jogador tem a sua frase de cinco notas. A vida diz em que nota ela está: perder anda para a frente, ganhar volta */
   life(p, life, n, side, when = 0) {
-    const dir = Math.sign(n), size = Math.abs(n), own = PHRASES[p], k = size < 5 ? 1 : Math.min(6, Math.ceil(size / 2));
+    const dir = Math.sign(n), size = Math.abs(n), own = this.phrase(p), k = size < 5 ? 1 : Math.min(6, Math.ceil(size / 2));
     for (let i = 0; i < k; i++) this.pluck(own[(((dir * (k - 1 - i) - life) % 5) + 5) % 5], when + i * .055, .75 - i * .04, side);
   },
   attack(n, from, to, when = 0) {
@@ -105,9 +111,39 @@ const Som = {
   tick(up) { this.pluck(up ? 13 : 11, 0, .35); },
   /* Eliminação: um acorde cheio e grave, rasgueado em duas batidas, no tom da partida */
   fall(side = 0, when = 0) {
-    const q = this.fifth(), t = SCALES[this.scale].steps.findIndex(x => x === 3 || x === 4);
+    const q = this.fifth(), t = this.third();
     [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, when + i * .018, .8, side * (1 - i / 6)));
     [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + .42 + i * .022, .95, side * (1 - i / 4)));
+    this.snap(side, when + SNAP);
+  },
+  /* A corda arrebenta: o estalo seco e a ponta solta, que afrouxa e desafina */
+  snap(side = 0, when = 0) {
+    if (!this.level || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime + .005 + when, n = Math.floor(c.sampleRate * .09), buf = c.createBuffer(1, n, c.sampleRate), a = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    const crack = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    if (pan.pan) pan.pan.value = side;
+    crack.buffer = buf; hp.type = 'bandpass'; hp.frequency.value = 2600; hp.Q.value = .6; g.gain.value = 1.1;
+    crack.connect(hp); hp.connect(g); g.connect(pan); pan.connect(this.out); crack.start(t);
+    const loose = c.createBufferSource(), lg = c.createGain();
+    loose.buffer = this.string(this.freq(6 + this.fifth()));
+    loose.playbackRate.setValueAtTime(1.9, t); loose.playbackRate.exponentialRampToValueAtTime(.32, t + .5);
+    lg.gain.setValueAtTime(.6, t); lg.gain.exponentialRampToValueAtTime(.001, t + .62);
+    loose.connect(lg); lg.connect(pan); loose.start(t); loose.stop(t + .7);
+  },
+  /* A mesa inteira ao fundo, uma nota por jogador vivo. A cada eliminação, o acorde perde uma voz */
+  bed(seats, when = 0, vol = .2) { const q = this.fifth(), t = this.third(), tones = [0, q, 6, 6 + t, 6 + q, 12]; seats.forEach((p, i) => this.pluck(tones[p], when + i * .02, vol, this.sideOf(p))); },
+  sideOf: () => 0,
+  /* O tema de quem venceu: a frase sozinha, depois outra vez com a harmonia, e o acorde final. Devolve a duração */
+  hymn(p) {
+    this.dark = false;
+    const own = this.phrase(p), q = this.fifth(), t = this.third(), beat = .21, again = 5.6 * beat, end = again + 5.4 * beat;
+    own.forEach((d, i) => this.pluck(d, i * beat, .75));
+    this.pluck(0, 0, .45); this.pluck(q, 2 * beat, .35);
+    own.forEach((d, i) => { const at = again + i * beat * (i === 4 ? 1.05 : 1); this.pluck(d, at, .8); this.pluck(d + 6 > 19 ? d - 6 : d + 6, at + .012, .4, .3); this.pluck(d > 1 ? d - 2 : d + 2, at + .02, .42, -.3); });
+    [0, q, 0, q].forEach((d, i) => this.pluck(d, again + i * beat * 1.25, .5));
+    [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, end + i * .045, .7, (i - 3) * .12));
+    return end + 1.6;
   },
   roll() { for (let i = 0; i < 7; i++) this.pluck(Math.floor(Math.random() * 13), i * .045, .32); this.pluck(12, .36, .6); },
   scales() { this.run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], .09, .5); this.chord(1.35); }

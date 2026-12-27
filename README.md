@@ -7,6 +7,8 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Vida:** toque nas laterais do seu painel, em + ou −. Segure para mudar de 5 em 5 ou de 10 em 10.
 - **Abertura:** sem partida em andamento, o app abre numa tela para escolher mesa, jogadores, vida e turnos.
 - **Quem começa:** com a mesa criada, cada um rola um d20 no próprio painel e o maior começa. Dá para pular, e corrigir tocando no 1º ao lado do nome.
+- **A partida vira canção:** cada jogador tem um tema de cinco notas, que pode compor no perfil. A corda de quem cai arrebenta, a música escurece perto da morte e quem vence ouve o próprio tema por inteiro.
+- **Balada, epítetos e vídeo:** o resultado traz quadras com o que aconteceu de verdade, o histórico dá um título a cada jogador, e a partida pode ser gravada em vídeo no próprio aparelho.
 - **Corrigir jogadas antigas:** deslize pela Pauta para corrigir, remover ou voltar até uma jogada.
 - **Dano de comandante:** arraste do painel do atacante até o de quem levou.
 - **Dois comandantes:** ao atacar, toque em "+ 2º comandante". Vale até o fim da partida. A taxa dele também entra por "+ Extra".

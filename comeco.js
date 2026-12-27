@@ -55,13 +55,13 @@ function judgeFate() {
 }
 // O vencedor acende primeiro
 function crown(w) {
-  state.starter = w; state.rolled = true; save();
+  state.starter = w; state.rolled = true; state.roll = fate.rolls[w]; save();
   layer.className = 'clear'; open(''); menuBtn.hidden = true;
   fate.in = [w]; fateText();
   const p = panels[w], b = $('.fate', p);
   p.classList.add('chosen');
   b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>COMEÇA</b><small>com ${fate.rolls[w]} no dado</small></div>`;
-  Som.open();
+  Som.dark = false; Som.open();
   const next = setTimeout(() => lights(w), 2000), at = Date.now();
   layer.onclick = () => { if (Date.now() - at > 500) { clearTimeout(next); lights(w); } };
 }

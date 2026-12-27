@@ -1,0 +1,201 @@
+/* A parte musical da mesa: o tema de cada jogador, a corda que arrebenta, a lira na espera e a canção em vídeo */
+
+// A frase de cada lugar: a que a pessoa compôs no perfil, ou a do assento
+const themeOf = i => { const p = Grupos.all[matchSpace()].find(rawName(i)); return p && p.tune || PHRASES[i]; };
+// Alguém por um fio: a música da mesa escurece
+const gloomy = () => totals().some(p => !p.out && danger(p).level > 0);
+const champion = () => state.result && state.result.at === state.events.length ? state.result.winner : alive().length === 1 ? alive()[0] : -1;
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- A corda que arrebenta ---------- */
+const snapping = new Set(); // cordas que ainda vão arrebentar, junto com a segunda batida do acorde
+const curl = (len, amp) => Array.from({ length: 13 }, (_, k) => { const t = k / 12; return [len * t, amp * Math.sin(t * 9) * Math.sqrt(t)]; }); // a ponta solta, enrolada
+function snapCord(i) {
+  if (!cfg.cord || still()) return;
+  snapping.add(i);
+  setTimeout(() => {
+    snapping.delete(i); if (!path || !totals()[i].out) return drawCord();
+    drawCord();
+    const end = path.ends && path.ends[i]; if (end === undefined) return;
+    const y = path.axis === 'y', u = unit, far = (path.back ? path.from + 10 * u : path.to - 10 * u) - path.from, a = end - path.from, lane = laneAt(i), t0 = performance.now(), time = 780;
+    cord.insertAdjacentHTML('beforeend', `<svg class="whip"><path stroke="${color(i)}" stroke-width="${2 * u}"/></svg>`);
+    const line = $('.whip path', cord), svg = line.parentNode;
+    const frame = now => {
+      const t = Math.min(1, (now - t0) / time); if (!svg.isConnected) return; if (t === 1) return svg.remove();
+      const free = a + (far - a) * (1 - Math.pow(1 - t, 2.2)), pts = [];
+      for (let k = 0; k <= 26; k++) { const s = k / 26, d = free + (far - free) * s, w = 11 * u * (1 - s) * (1 - t * .6) * Math.sin(s * 11 - t * 26); pts.push(y ? `${(lane + w).toFixed(1)} ${d.toFixed(1)}` : `${d.toFixed(1)} ${(lane + w).toFixed(1)}`); }
+      line.setAttribute('d', 'M' + pts.join('L')); svg.style.opacity = 1 - t * t * .8; requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, SNAP * 1000);
+}
+
+/* ---------- Enquanto ninguém joga, a Pauta é um instrumento: cada corda toca o tema do seu dono ---------- */
+let strum = null;
+function strumAt(e) {
+  const y = path.axis === 'y', u = unit, across = ((y ? e.clientX : e.clientY) - path.cross) / u + (path.order.length - 1) * laneGap() / 2, d = (y ? e.clientY : e.clientX) - path.from;
+  const n = Math.max(0, Math.min(path.order.length - 1, Math.round(across / laneGap()))), p = path.order[n], k = Math.max(0, Math.min(4, Math.floor(5 * (path.back ? path.to - path.from - d : d) / (path.to - path.from))));
+  if (strum.p === p && strum.k === k) return;
+  // Um gesto rápido pula cordas: soam todas as do caminho
+  const from = strum.n === undefined ? n : strum.n, way = Math.sign(n - from), run = []; for (let m = from + way; way && m !== n; m += way) run.push(m); run.push(n);
+  run.forEach((m, j) => { const q = path.order[m]; Som.pluck(themeOf(q)[k], j * .03, .6, side(q)); const s = cord.querySelectorAll('u')[m]; s.classList.remove('hum'); void s.offsetWidth; s.classList.add('hum'); });
+  Object.assign(strum, { p, k, n });
+}
+const canStrum = () => path && !cordEvents().length;
+function bindSong() { // chamada pelo app quando a mesa já existe
+  Som.phrase = themeOf; Som.sideOf = i => side(i);
+  cord.addEventListener('pointerdown', e => { if (!canStrum() || strum) return; Som.wake(); strum = { id: e.pointerId }; try { cord.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ } strumAt(e); });
+  cord.addEventListener('pointermove', e => { if (strum && strum.id === e.pointerId && canStrum()) strumAt(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cord.addEventListener(t, e => { if (strum && strum.id === e.pointerId) strum = null; }));
+}
+
+/* ---------- Compor o próprio tema: treze cordas, cinco notas ---------- */
+const miniTune = (tune, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${tune.map((d, i) => `<circle cx="${6 + i * 10}" cy="${21 - d * 1.500}" r="3" fill="${c}"/>`).join('')}</svg>`;
+function themePage(id, back) {
+  const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 300, X = i => 38 + i * 66, Y = d => H - 18 - d * 22;
+  let tune = p.tune ? [...p.tune] : [6, 6, 6, 6, 6], own = !!p.tune, timers = [];
+  const el = screen({ title: me ? 'Meu tema' : `Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>Cinco notas que soam quando a vida de ${me ? 'você' : esc(p.name)} muda. Deslize o dedo pelas cordas.</p>
+    <svg class="loom" viewBox="0 0 ${W} ${H}" role="group" aria-label="Notas do tema">
+      ${Array.from({ length: 13 }, (_, d) => `<path class="cord${d % 6 ? '' : ' root'}" data-d="${d}" d="M10 ${Y(d)}H${W - 10}"/>`).join('')}
+      <path class="link"/>${tune.map((_, i) => `<g class="bead" tabindex="0" role="slider" aria-label="Nota ${i + 1}" aria-valuemin="1" aria-valuemax="13" data-n="${i}"><circle r="13"/></g>`).join('')}</svg>
+    ${cfg.sound ? '' : '<p role="status">O som está desligado. Ligue em Ajustes, Som, para ouvir.</p>'}
+    <div class="pairBtns"><button class="sweep" data-act="play">${icon('play')}Ouvir</button><button class="sweep" data-act="win">${icon('flag')}Na vitória</button></div>
+    <p>A escala muda a cada partida, e o tema muda junto. Quem vence ouve o seu por inteiro.</p>`,
+    foot: `<button class="wide" data-act="done">Pronto</button>${own ? '<button class="wide dark" data-act="none" data-sure="Toque de novo para apagar">Apagar o tema</button>' : ''}` }, b => {
+    const act = b.dataset.act;
+    if (act === 'play') { Som.dark = false; tune.forEach((d, i) => { Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * 200)); }); return; }
+    if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; Som.hymn(0); Som.phrase = keep; return; }
+    if (act === 'none') { Grupo.edit(p.id, { tune: undefined }); return themePage(id, back); }
+    timers.forEach(clearTimeout); back();
+  });
+  const loom = $('.loom', el), beads = [...loom.querySelectorAll('.bead')];
+  const ring = i => { const c = $(`[data-d="${tune[i]}"]`, loom), z = $('circle', beads[i]); [c, z].forEach(q => { q.classList.remove('hum', 'live'); void q.getBoundingClientRect(); }); c.classList.add('hum'); z.classList.add('live'); };
+  const draw = () => {
+    loom.classList.toggle('blank', !own);
+    $('.link', loom).setAttribute('d', 'M' + tune.map((d, i) => `${X(i)} ${Y(d)}`).join('L'));
+    beads.forEach((b, i) => { b.setAttribute('transform', `translate(${X(i)} ${Y(tune[i])})`); b.setAttribute('aria-valuenow', tune[i] + 1); });
+  };
+  const set = (i, d) => { d = Math.max(0, Math.min(12, d)); if (tune[i] === d && own) return; tune[i] = d; own = true; Som.dark = false; Som.pluck(d, 0, .75); draw(); ring(i); };
+  const keepIt = () => { if (own && String(tune) !== String(p.tune)) { Grupo.edit(p.id, { tune: [...tune] }); p.tune = [...tune]; } };
+  let held = null, spot = '';
+  const touch = e => { const r = loom.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, i = Math.max(0, Math.min(4, Math.round((x - 38) / 66))), d = Math.max(0, Math.min(12, Math.round((H - 18 - y) / 22))), key = i + ':' + d; if (key === spot) return; const first = !spot; spot = key; if (first && own && tune[i] === d) { Som.pluck(d, 0, .75); ring(i); } set(i, d); };
+  loom.addEventListener('pointerdown', e => { if (held !== null) return; held = e.pointerId; spot = ''; Som.wake(); try { loom.setPointerCapture(held); } catch (err) { /* ponteiro já solto */ } touch(e); });
+  loom.addEventListener('pointermove', e => { if (e.pointerId === held) touch(e); });
+  ['pointerup', 'pointercancel'].forEach(t => loom.addEventListener(t, e => { if (e.pointerId === held) { held = null; keepIt(); } }));
+  loom.addEventListener('keydown', e => { const b = e.target.closest('.bead'), up = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!b || !up) return; e.preventDefault(); Som.wake(); set(+b.dataset.n, tune[+b.dataset.n] + up); keepIt(); });
+  draw();
+}
+
+/* ---------- A canção em vídeo: a partitura corre, o som é gravado junto, tudo no próprio aparelho ---------- */
+const canFilm = () => !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && (window.AudioContext || window.webkitAudioContext));
+// Texto com nomes coloridos no canvas; quebra a linha se não couber. Devolve a altura usada
+function versesOn(g, stanzas, x, y, width, size, lead, gapY) {
+  const y0 = y; g.textAlign = 'left';
+  stanzas.forEach(s => {
+    s.forEach(line => {
+      const bits = line.map(z => typeof z === 'string' ? [z, '#EDEFD6'] : [rawName(z.i), color(z.i)]);
+      let f = size; do { g.font = `600 ${f}px Bricolage,sans-serif`; f--; } while (f > 14 && bits.reduce((n, b) => n + g.measureText(b[0]).width, 0) > width);
+      let at = x; bits.forEach(([t, c]) => { g.fillStyle = c; g.fillText(t, at, y); at += g.measureText(t).width; }); y += lead;
+    });
+    y += gapY;
+  });
+  return y - y0;
+}
+function filmPage(back) {
+  const W = 720, H = 1280, n = state.count, list = cordEvents().filter(k => !state.events[k].undone), w = champion(), order = path ? path.order : panels.map((_, i) => i);
+  let job = null;
+  const quit = () => { if (job) job.stop(true); update(); back(); };
+  const el = screen({ title: 'Canção', mark: 'sound', upright: true, back: quit, exit: quit, body: `<canvas class="film" width="${W}" height="${H}"></canvas>`, foot: '<button class="wide" data-act="send" disabled>Gravando</button>' }, () => { if (job && job.file) deliver(job.file); });
+  const cv = $('.film', el), g = cv.getContext('2d'), btn = $('[data-act=send]', el);
+  // Linha do tempo: cada jogada tem a sua hora e o seu lugar na partitura
+  const cost = k => state.events[k].type === 'life' && Math.abs(state.events[k].n) < 5 ? 1 : 2, beats = list.reduce((s, k) => s + cost(k), 0), beat = Math.max(.09, Math.min(.3, 24 / beats));
+  let t = 1.1, x = 0; const notes = list.map((k, j) => { const e = state.events[k], big = effects(e).some(z => keyIcon(e, z[1])), o = { k, e, big, t, x: x += big ? 34 : 24, j }; x += big ? 34 : 24; t += beat * cost(k); return o; });
+  const finale = t + .5, total = finale + 6, keep = viewAt; const lives = notes.map(o => { viewAt = o.k; return situation().players.map(p => ({ life: p.life, out: p.out })); }); viewAt = keep;
+  const died = {}; notes.forEach(o => { if (isOut(o.e)) died[o.e.p] = o; else if (o.e.type === 'out') delete died[o.e.p]; });
+  const song = Balada.read(state.result && state.result.song || Balada.write()), lyre = [...menuBtn.querySelectorAll('path')].map(q => ({ d: new Path2D(q.getAttribute('d')), stroke: q.getAttribute('stroke') }));
+  const lane = n > 4 ? 68 : n > 2 ? 88 : 120, top = 400 + (500 - (n - 1) * lane) / 2, y = p => top + order.indexOf(p) * lane, head = 250, cols = n > 4 ? 3 : n, bw = (W - 96 - 14 * (cols - 1)) / cols;
+  const xAt = s => { if (!notes.length || s <= notes[0].t) return (notes[0] ? notes[0].x : 0) - (notes[0] ? (notes[0].t - s) * 90 : 0); for (let j = notes.length - 1; j >= 0; j--) if (s >= notes[j].t) { const a = notes[j], b = notes[j + 1]; return b ? a.x + (b.x - a.x) * (s - a.t) / (b.t - a.t) : a.x + (s - a.t) * 60; } };
+  const say = (text, px, py, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(text, px, py); };
+  const fitText = (text, width, size, face) => { let f = size; do { g.font = `${face.split(' ')[0]} ${f}px ${face.split(' ')[1]}`; f -= 2; } while (g.measureText(text).width > width && f > 18); return g.font; };
+  const paint = s => {
+    const cam = xAt(Math.min(s, finale)), last = notes.filter(o => o.t <= s).pop(), end = Math.max(0, Math.min(1, (s - finale) / .6));
+    g.globalAlpha = 1; g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(48, 72); g.scale(.72, .72); lyre.forEach(q => { if (q.stroke) { g.strokeStyle = '#EFA91E'; g.lineWidth = 4.5; g.stroke(q.d); } else { g.fillStyle = '#EFA91E'; g.fill(q.d); } }); g.restore();
+    say('Bardo', 134, 128, '900 56px Titulo,serif', '#EDEFD6');
+    say(new Date(began()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }), 48, 200, '600 28px Bricolage,sans-serif', '#B4AFC2');
+    // Partitura
+    if (end < 1) {
+      g.globalAlpha = 1 - end; g.fillStyle = '#221D2E'; g.beginPath(); g.roundRect(48, 360, W - 96, 580, 44); g.fill();
+      g.save(); g.beginPath(); g.roundRect(48, 360, W - 96, 580, 44); g.clip(); g.lineCap = 'round';
+      order.forEach(p => {
+        const cut = died[p] && died[p].t <= s ? head + died[p].x - cam : W, hot = last && s - last.t < .5 && effects(last.e).some(z => z[0] === p) ? (1 - (s - last.t) / .5) : 0;
+        g.strokeStyle = color(p); g.globalAlpha = (1 - end) * (.5 + .5 * hot); g.lineWidth = 4; g.beginPath(); g.moveTo(24, y(p));
+        for (let q = 24; q <= Math.min(cut, W); q += 12) g.lineTo(q, y(p) + hot * 6 * Math.sin(q * .06) * Math.sin(s * 70)); g.stroke();
+        if (cut < W) { const since = Math.max(0, s - died[p].t - SNAP), wild = 1 + 3 * Math.exp(-since * 4) * Math.cos(since * 28); g.beginPath(); curl(70, 11 * wild).forEach(([a, b], j) => g[j ? 'lineTo' : 'moveTo'](cut + 26 + a, y(p) + b)); g.stroke(); }
+      });
+      notes.forEach(o => {
+        const nx = head + o.x - cam; if (nx < -40 || nx > W + 40 || o.e.type === 'out' && !o.e.v) return;
+        const played = o.t <= s, pop = played ? 1 + .7 * Math.max(0, 1 - (s - o.t) / .3) : 1; g.globalAlpha = (1 - end) * (played ? 1 : .4);
+        const seal = (cy, fill, ic, r = 25) => { g.fillStyle = fill; g.beginPath(); g.arc(nx, cy, r * pop, 0, 7); g.fill(); g.save(); g.translate(nx - 16.8 * pop, cy - 16.8 * pop); g.scale(1.4 * pop, 1.4 * pop); g.fillStyle = '#14121A'; g.fill(new Path2D(GLYPHS[ic]), 'evenodd'); g.restore(); };
+        if (o.e.type === 'group') { const ys = o.e.targets.map(y), a = Math.min(...ys), b = Math.max(...ys), r = (o.e.n >= 7 ? 22 : 9) * pop; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(nx - r, a - r, 2 * r, b - a + 2 * r, r); g.fill(); return; }
+        const [p, v] = effects(o.e)[0], ic = keyIcon(o.e, v); if (ic) return seal(y(p), ic === 'skull' ? '#fff' : color(p), ic);
+        g.fillStyle = color(p); g.beginPath(); g.arc(nx, y(p), (Math.abs(v) >= 4 ? 14 : 10) * pop, 0, 7); g.fill();
+      });
+      g.restore();
+      // A jogada da vez
+      g.globalAlpha = 1 - end;
+      if (last) { const d = Object.assign(document.createElement('i'), { innerHTML: describe(last.e).title }).textContent; say(d, 48, 310, fitText(d, W - 96, 52, '900 Titulo,serif'), isOut(last.e) ? '#fff' : hue(last.e)); }
+    }
+    // Fim: quem venceu e as duas últimas quadras
+    if (end > 0) {
+      g.globalAlpha = end; const title = w >= 0 ? `${rawName(w)} venceu` : state.result ? 'Empate' : 'A partida continua';
+      say(title, 48, 330, fitText(title, W - 96, 96, '900 Titulo,serif'), w >= 0 ? color(w) : '#EDEFD6');
+      if (state.result || w >= 0) versesOn(g, song.slice(-2), 48, 430, W - 96, 40, 56, 32);
+    }
+    // Vidas
+    const now = last ? lives[last.j] : panels.map(() => ({ life: state.start, out: false })), rows = Math.ceil(n / cols), bh = rows > 1 ? 150 : 210, y0 = H - 80 - rows * bh - (rows - 1) * 14;
+    order.slice().sort((a, b) => a - b).forEach((p, j) => {
+      const bx = 48 + (j % cols) * (bw + 14), by = y0 + Math.floor(j / cols) * (bh + 14), o = now[p];
+      g.globalAlpha = 1; g.fillStyle = o.out ? '#221D2E' : color(p); g.beginPath(); g.roundRect(bx, by, bw, bh, 34); g.fill(); const ink = o.out ? color(p) : '#14121A';
+      say(rawName(p), bx + bw / 2, by + 48, fitText(rawName(p), bw - 24, 28, '600 Bricolage,sans-serif'), ink, 'center');
+      if (o.out) { g.save(); g.translate(bx + bw / 2 - 30, by + bh / 2 - 8); g.scale(2.5, 2.5); g.fillStyle = ink; g.fill(new Path2D(GLYPHS.skull), 'evenodd'); g.restore(); }
+      else say(String(o.life).replace('-', '−'), bx + bw / 2, by + bh - 40, `900 ${rows > 1 ? 76 : 92}px Numeros,serif`, '#14121A', 'center');
+    });
+    g.globalAlpha = 1;
+  };
+  const deliver = async file => {
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const fail = text => { btn.disabled = true; btn.textContent = text; };
+  // O áudio só abre dentro do toque: vem antes de esperar as fontes
+  const level = Som.level; if (!level) Som.level = 2;
+  Som.wake(); const c = Som.ctx, tap = c.createMediaStreamDestination(), full = Som.out.gain.value; Som.out.gain.value = .8; Som.limit.connect(tap); if (!level) Som.limit.disconnect(c.destination);
+  const tidy = () => { try { Som.limit.disconnect(tap); } catch (e) { /* já solto */ } if (!level) Som.limit.connect(c.destination); Som.level = level; Som.out.gain.value = full; Som.dark = false; };
+  job = { stop: () => tidy() };
+  Promise.all(['900 90px Titulo', '900 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
+    if (!cv.isConnected) return;
+    paint(0);
+    let rec; const kind = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)), parts = [];
+    try { const film = cv.captureStream(30); tap.stream.getAudioTracks().forEach(a => film.addTrack(a)); rec = new MediaRecorder(film, { ...(kind ? { mimeType: kind } : {}), videoBitsPerSecond: 5e6, audioBitsPerSecond: 160000 }); } catch (e) { tidy(); return fail('Este aparelho não grava vídeo'); }
+    let over = false, next = 0, ended = false, raf = 0; const t0 = performance.now();
+    const stop = gone => { if (over) return; over = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', away); job.dead = !!gone; if (rec.state !== 'inactive') rec.stop(); tidy(); };
+    const away = () => { if (document.visibilityState === 'hidden') { stop(true); fail('Gravação interrompida'); } };
+    document.addEventListener('visibilitychange', away);
+    rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    rec.onstop = () => { if (job.dead) return; const type = (rec.mimeType || kind || 'video/mp4').split(';')[0]; job.file = new File([new Blob(parts, { type })], 'bardo-cancao.' + (type.includes('webm') ? 'webm' : 'mp4'), { type }); btn.disabled = false; btn.textContent = navigator.canShare && navigator.canShare({ files: [job.file] }) ? 'Enviar' : 'Baixar'; };
+    job.stop = stop; rec.start(1000);
+    const loop = now => {
+      if (over) return; if (!cv.isConnected) return stop(true);
+      const s = (now - t0) / 1000;
+      while (next < notes.length && notes[next].t <= s) { const o = notes[next]; playEvent(o.e, o.k); if (next % 4 === 0 && !isOut(o.e)) bedAt(o.k); next++; }
+      if (!ended && s >= finale) { ended = true; if (w >= 0) Som.hymn(w); else Som.chord(0, .6); }
+      paint(s); btn.textContent = `Gravando, faltam ${Math.max(1, Math.ceil(total - s))} s`;
+      if (s >= total) return stop();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  });
+}
+// O acorde de fundo de quem ainda estava vivo naquela jogada
+function bedAt(k) { const keep = viewAt; viewAt = k; const seats = alive(); viewAt = keep; Som.bed(seats); }

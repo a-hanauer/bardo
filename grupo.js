@@ -159,11 +159,14 @@ const Space = {
     let x; try { x = JSON.parse(text); } catch (e) { return null; }
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '#8D94C0', str = v => String(v || '').slice(0, 12);
     if (!x || !id(x.id)) return null;
-    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}) };
+    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
     if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
-    return { id: x.id, t: n(x.t), ms: n(x.ms), u: n(x.u), names: each(i => str(x.names[i])), colors: each(i => hue((x.colors || [])[i])), lives: each(i => n((x.lives || [])[i])), ids: each(i => id((x.ids || [])[i])),
+    const seat = v => Number.isInteger(v) && v >= 0 && v < x.names.length;
+    const more = { ...(Array.isArray(x.falls) ? { falls: [...new Set(x.falls.filter(seat))] } : {}), ...(Number.isFinite(x.low) ? { low: x.low } : {}),
+      ...(x.blow && seat(x.blow.by) && Number.isFinite(x.blow.n) ? { blow: { by: x.blow.by, n: x.blow.n } } : {}), ...(typeof x.song === 'string' && /^[a-zA-Z0-9.|]{1,300}$/.test(x.song) ? { song: x.song } : {}) };
+    return { ...more, id: x.id, t: n(x.t), ms: n(x.ms), u: n(x.u), names: each(i => str(x.names[i])), colors: each(i => hue((x.colors || [])[i])), lives: each(i => n((x.lives || [])[i])), ids: each(i => id((x.ids || [])[i])),
       winner: Math.max(-1, Math.min(x.names.length - 1, Math.trunc(n(x.winner)))), starter: x.starter === null ? null : n(x.starter), rounds: x.rounds ? n(x.rounds) : null, bracket: n(x.bracket) >= 0 && n(x.bracket) <= 5 ? Math.trunc(n(x.bracket)) : 0, gone: !!x.gone };
   },
   // O mesmo nome criado em dois aparelhos vira uma pessoa só (fica o id que vem antes, igual em todos)

@@ -63,10 +63,12 @@ const Ajuda = (() => {
       ['marcas', 'Coroa e iniciativa', 'Para passar a outro jogador, toque no símbolo ao lado do nome.'],
       ['turnos', 'Turnos e tempo', 'Ligue na tela de abertura ou em Ajustes. Quem está na vez toca em PASSAR ao terminar. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
       ['lado', 'Senta de lado?', 'Em Ajustes, escolha para qual lugar o menu fica virado.'],
-      ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. Para parar e seguir outro dia, use Continuar depois. O Histórico guarda as vitórias, o tempo e o retrospecto de cada um.']
+      ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. Para parar e seguir outro dia, use Continuar depois. O Histórico guarda as vitórias, o tempo e o retrospecto de cada um.'],
+      ['pauta', 'A partida vira canção', 'No resultado, leia a balada com o que aconteceu, ouça a partida inteira ou grave um vídeo para mandar ao grupo. Perto da morte, a música escurece. Quem vence ouve o seu tema por inteiro.']
     ]],
     ['Grupo', [
       ['lista', 'Jogadores', 'Na tela de abertura, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
+      ['pauta', 'Seu tema', 'No perfil, componha as cinco notas que soam quando a sua vida muda. Antes da primeira jogada, deslize o dedo nas cordas do centro para tocar o tema de cada um.'],
       ['grupo', 'Mesmo grupo, vários celulares', 'Em Ajustes, Grupos, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
       ['escolha', 'De qual grupo é a partida?', 'Na tela de abertura, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
