@@ -400,6 +400,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 #cord s,#cord u,#cord i{position:absolute;display:block}
 #cord s{border-radius:calc(20px*var(--u));background:#1F1B29}
 #cord u{border-radius:2px;opacity:.42}
+#cord em{position:absolute;display:block;border-radius:2px;background:#4A4558}
+#cord em.strong{background:#7C7592}
 #cord i{border-radius:99px}
 #cord .key{display:flex;align-items:center;justify-content:center;color:var(--ink);box-shadow:0 0 0 calc(2px*var(--u)) #1F1B29;z-index:1}
 #cord .key .gl{width:calc(14px*var(--u));height:calc(14px*var(--u))}
@@ -527,3 +529,5 @@ body:has(.menu) #menuBtn{visibility:hidden}
 @keyframes press{0%,24%,52%,100%{scale:1}36%{scale:.82}}
 @keyframes wave{0%,36%{opacity:0;scale:1}40%{opacity:.9}72%,100%{opacity:0;scale:2.1}}
 @keyframes slide{0%,12%{transform:none;opacity:1}62%,84%{transform:translate(var(--dx),var(--dy));opacity:1}92%{transform:translate(var(--dx),var(--dy));opacity:0}93%{transform:none;opacity:0}100%{transform:none;opacity:1}}
+.system .measure{stroke:#4A4558;stroke-width:1.5;stroke-linecap:round}
+.system .measure.strong{stroke:#8A83A0;stroke-width:2.5}

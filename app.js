@@ -379,7 +379,7 @@ function update() {
     const time = `<span class="clock" data-p="${i}"></span>`;
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
       (p.out ? '<span class="tag">ELIMINADO</span>'
-        : choosing ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
+        : choosing && !mine ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
         : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
         : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first"><b>COMEÇOU</b><i aria-hidden="true">1º</i></span>' : '') +
@@ -1331,6 +1331,7 @@ function settings(where = 'lista') {
 function canPick() { return viewAt === null && (!state.events.length || cfg.turnMode !== 'off' && state.starter === null); } // os turnos precisam de um ponto de partida
 function pickStarter(i) {
   state.starter = state.starter === i ? null : i;
+  if (!state.events.length) state.began = Date.now(); // o relógio do primeiro turno conta daqui
   Som.turn(); save(); update();
 }
 const random = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -1478,9 +1479,21 @@ const hue = e => e.type === 'group' ? '#fff' : color(e.p); // dano global não �
 
 /* As últimas jogadas ficam uma a uma; quando falta espaço, as antigas se juntam em grupos,
    e cada grupo mostra a eliminação ou o maior golpe que contém */
+/* Compassos: um traço a cada passagem de turno, mais forte quando a rodada vira. Com muitos turnos ficam só as
+   rodadas, e depois uma a cada tantas, para as notas não perderem espaço */
+function barLines(room, wTurn, wRound) {
+  const all = []; let round = 1;
+  state.events.forEach((e, k) => { if (e.type !== 'turn' || e.undone) return; all.push({ k, round: e.round, strong: e.round > round }); round = e.round; });
+  const fits = l => l.reduce((n, b) => n + (b.strong ? wRound : wTurn), 0) <= room;
+  if (fits(all)) return all;
+  const strong = all.filter(b => b.strong);
+  for (let every = 1; every <= strong.length; every++) { const some = strong.filter((_, i) => (i + 1) % every === 0); if (fits(some)) return some; }
+  return [];
+}
 function cordMarks() {
-  const list = cordEvents(), ev = state.events, u = unit;
-  const cap = Math.max(8, Math.min(86, Math.floor(path.len / (8 * u)))), solo = list.length <= cap ? list.length : Math.round(cap * .35);
+  const list = cordEvents(), ev = state.events, u = unit, wT = 7 * u, wR = 11 * u;
+  const bars = barLines(path.len * .35, wT, wR), len = path.len - bars.reduce((n, b) => n + (b.strong ? wR : wT), 0);
+  const cap = Math.max(8, Math.min(86, Math.floor(len / (8 * u)))), solo = list.length <= cap ? list.length : Math.round(cap * .35);
   const old = list.length - solo, size = Math.max(1, Math.ceil(old / (cap - solo || 1))), bins = [];
   for (let k = 0; k < old; k += size) bins.push([k, Math.min(old, k + size) - 1]);
   for (let k = old; k < list.length; k++) bins.push([k, k]);
@@ -1493,14 +1506,16 @@ function cordMarks() {
   // Ícones demais viram ruído: ficam os maiores
   const most = Math.max(3, Math.min(12, Math.round(path.len / (60 * u))));
   marks.filter(m => m.key).sort((x, z) => weight(ev[list[z.top]]) - weight(ev[list[x.top]])).slice(most).forEach(m => { m.key = false; });
-  const keys = marks.filter(m => m.key).length, slot = 24 * u, step = Math.min(12 * u, (path.len - keys * slot) / Math.max(1, marks.length - keys));
-  let d = 0;
-  marks.forEach(m => { const s = m.key ? slot : step; m.at = along(d + s / 2); m.size = s; d += s; });
-  return { list, marks };
+  const keys = marks.filter(m => m.key).length, slot = 24 * u, step = Math.min(12 * u, (len - keys * slot) / Math.max(1, marks.length - keys));
+  let d = 0, next = 0;
+  const barsUntil = k => { while (next < bars.length && bars[next].k < k) { const b = bars[next++], s = b.strong ? wR : wT; b.at = along(d + s / 2); d += s; } };
+  marks.forEach(m => { barsUntil(list[m.a]); const s = m.key ? slot : step; m.at = along(d + s / 2); m.size = s; d += s; });
+  barsUntil(Infinity);
+  return { list, marks, bars };
 }
 function drawCord() {
   if (!path) return;
-  const { list, marks } = cordMarks(), u = unit, y = path.axis === 'y', ev = state.events, W = staffWidth(), R = reach();
+  const { list, marks, bars } = cordMarks(), u = unit, y = path.axis === 'y', ev = state.events, W = staffWidth(), R = reach();
   const lane = p => (R - W / 2 + 10 + path.order.indexOf(p) * laneGap()) * u, long = path.to - path.from;
   const put = (at, c, l, t) => y ? `top:${at - l / 2}px;left:${c - t / 2}px;height:${l}px;width:${t}px` : `left:${at - l / 2}px;top:${c - t / 2}px;width:${l}px;height:${t}px`;
   const grew = list.length > cordSize && viewAt === null, last = marks[marks.length - 1], hit = grew && last ? effects(ev[list[last.b]]).map(x => x[0]) : [];
@@ -1530,13 +1545,14 @@ function drawCord() {
       }
     }
   });
+  const measure = bars.map(b => `<em class="${b.strong ? 'strong' : ''}" style="${put(b.at - path.from, R * u, (b.strong ? 2 : 1.5) * u, ((path.order.length - 1) * laneGap() + (b.strong ? 14 : 8)) * u)}"></em>`).join('');
   const strings = path.order.map(p => {
     const end = out[p] && ends[p] !== undefined ? ends[p] - path.from : null, a = 10 * u, z = long - 10 * u;
     const from = end !== null && path.back ? end : a, to = end !== null && !path.back ? end : z;
     return `<u class="${hit.includes(p) ? 'hum' : ''}" style="${put((from + to) / 2, lane(p), Math.max(0, to - from), 2 * u)};background:${color(p)}"></u>`;
   }).join('');
   cord.className = y ? '' : 'flat';
-  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${strings}${notes}`;
+  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${measure}${strings}${notes}`;
   cordSize = list.length;
   cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? 'jogadas' : 'jogada'}` : 'Nenhuma jogada');
 }
@@ -1684,11 +1700,15 @@ let concert = 0;
 function score(back) {
   const list = cordEvents().filter(k => !state.events[k].undone), n = state.count, gapY = n > 4 ? 13 : 16, W = 344, x0 = 40, H = (n - 1) * gapY + 44;
   const order = path ? path.order : panels.map((_, i) => i), y = p => 24 + order.indexOf(p) * gapY, need = k => effects(state.events[k]).some(z => keyIcon(state.events[k], z[1])) ? 27 : 17;
-  const lines = [[]]; let x = x0; // quebra de linha por largura
-  list.forEach(k => { const w = need(k); if (x + w > W - 8) { lines.push([]); x = x0; } lines[lines.length - 1].push([k, x + w / 2]); x += w; });
+  const lines = [[]], bars = barLines(list.length * 12 + 200, 9, 14), measures = [[]]; let x = x0, nextBar = 0; // quebra de linha por largura
+  list.forEach(k => {
+    for (; nextBar < bars.length && bars[nextBar].k < k; nextBar++) { const b = bars[nextBar], s = b.strong ? 14 : 9; if (x + s > W - 8) { lines.push([]); measures.push([]); x = x0; } measures[measures.length - 1].push([b, x + s / 2]); x += s; }
+    const w = need(k); if (x + w > W - 8) { lines.push([]); measures.push([]); x = x0; } lines[lines.length - 1].push([k, x + w / 2]); x += w;
+  });
   const gone = {}; // a corda de quem saiu acaba na caveira
   const clef = $('svg', menuBtn).innerHTML, start = began(), size = Math.min(40, H - 20);
-  const systems = lines.map(row => {
+  const systems = lines.map((row, line) => {
+    const measure = measures[line].map(([b, bx]) => `<path class="measure${b.strong ? ' strong' : ''}" d="M${bx.toFixed(1)} ${24 - (b.strong ? 6 : 3)}v${(n - 1) * gapY + (b.strong ? 12 : 6)}"/>${b.strong && bx > x0 + 40 + (measures[line].some(([z, zx]) => z.strong && zx <= x0 + 40) ? 22 : 0) ? `<text x="${bx.toFixed(1)}" y="9" text-anchor="middle">R${b.round}</text>` : ''}`).join('');
     const notes = row.map(([k, cx]) => {
       const e = state.events[k], at = `data-k="${k}" transform="translate(${cx.toFixed(1)} 0)"`;
       const seal = (cy, fill, g) => `<g transform="translate(0 ${cy})"><g class="dot"><circle r="11" fill="${fill}" class="ring"/><path transform="translate(-7.500 -7.500) scale(.625)" fill="#14121A" fill-rule="evenodd" d="${GLYPHS[g]}"/></g></g>`;
@@ -1704,8 +1724,8 @@ function score(back) {
       const end = row.find(([k]) => state.events[k].p === p && isOut(state.events[k])); if (end) gone[p] = true;
       return `<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
     }).join('');
-    return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000))} min</text>
-      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#EFA91E">${clef}</svg>${strings}${notes}</svg>`;
+    return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + ' min' : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
+      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#EFA91E">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
   let at = 0, on = true, timer = null; const id = ++concert, gap = Math.max(110, Math.min(300, 40000 / list.length));
   const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { concert++; back(); }, exit: () => { concert++; toTable(); }, body: `<div class="score">${systems}</div>`,
