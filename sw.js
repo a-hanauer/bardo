@@ -1,4 +1,4 @@
-const CACHE = 'bardo-v44';
+const CACHE = 'bardo-v45';
 const FILES = ['./', 'index.html', 'style.css', 'som.js', 'ajuda.js', 'dados.js', 'comeco.js', 'musica.js', 'balada.js', 'cancao.js', 'grupo.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-512.png',
   'fonts/bricolage-grotesque-latin-600-normal.woff2', 'fonts/bricolage-grotesque-latin-800-normal.woff2', 'fonts/fraunces-latin-900.woff2'];

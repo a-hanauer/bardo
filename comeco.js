@@ -60,7 +60,8 @@ function crown(w) {
   fate.in = [w]; fateText();
   const p = panels[w], b = $('.fate', p);
   p.classList.add('chosen');
-  b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>COMEÇA</b><small>com ${fate.rolls[w]} no dado</small></div>`;
+  b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>COMEÇA</b><small><s>com </s><i>${fate.rolls[w]}</i> no dado</small></div>`;
+  fitBanner(p);
   Som.dark = false; Som.open();
   const next = setTimeout(() => lights(w), 2000), at = Date.now();
   layer.onclick = () => { if (Date.now() - at > 500) { clearTimeout(next); lights(w); } };

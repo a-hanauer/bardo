@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 44; // a mesma do CACHE em sw.js
+const VERSION = 45; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -317,7 +317,7 @@ function layout(moving) {
     if (gap < 90 && tight && w >= 380) { shift = across > 0 ? across - 115 : across + 115; gap = 115; } // painel comprido: o nome anda para o lado da lira
     const near = gap < 90;
     // Nome e contadores têm a linha central à mesma distância das bordas; o número fica no centro exato do painel
-    const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 34 + 12 : pad + zone / 2; // com a lira perto, o nome desce
+    const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 70 : pad + zone / 2; // com a lira perto, o nome desce e livra a ponta da palheta
     const low = pad + zone + air, high = near ? top + 12 + air : low;
     const edge = w < 250 ? 12 : w * 0.09, reserve = Math.max(low, high);
     const fitIn = (limit, taken) => { // número no centro exato; se a lira apertar demais, centra no espaço que sobra
@@ -364,6 +364,16 @@ function pulse(el, p) {
   $('.strip', el).style.setProperty('--phase', phase); // a faixa é redesenhada: reentra no mesmo compasso
 }
 
+// A palheta mira o ponto do painel mais perto da lira, e gira sempre pelo caminho mais curto
+function aim(i = aim.at) {
+  aim.at = i; menuBtn.classList.toggle('turn', i !== null && i !== undefined);
+  if (i === null || i === undefined || !panels[i]) return;
+  const b = panels[i].box, x = parseFloat(menuBtn.style.left), y = parseFloat(menuBtn.style.top), q = 46 * unit, into = (v, a, len) => Math.max(a + Math.min(q, len / 2), Math.min(a + len - Math.min(q, len / 2), v));
+  const to = Math.atan2(into(y, b.top, b.h) - y, into(x, b.left, b.w) - x) * 180 / Math.PI, was = aim.deg === undefined ? to : aim.deg;
+  aim.deg = was + ((to - was) % 360 + 540) % 360 - 180;
+  const pick = $('.plectrum', menuBtn); pick.style.transform = `rotate(${aim.deg}deg)`; pick.style.setProperty('--c', color(i));
+  menuBtn.classList.toggle('east', Math.cos(to * Math.PI / 180) > .3);
+}
 function update() {
   const now = situation(), turn = turnInfo(), choosing = canPick();
   if (viewAt === null) { // alguém saiu ou voltou: a mesa se rearruma
@@ -371,6 +381,7 @@ function update() {
     if (key !== squeezed) { const first = !squeezed; squeezed = key; layout(!first); }
   }
   menuBtn.dataset.day = now.day || '';
+  aim(turn && !now.players[turn.p].out ? turn.p : null);
   now.players.forEach((p, i) => {
     const el = panels[i], d = deltas[i], mine = turn && turn.p === i && !p.out;
     el.classList.toggle('out', p.out);
@@ -421,6 +432,12 @@ function strip(p, i) {
   return cmd + tax + extras;
 }
 // Encolhe as fichas até a faixa caber no painel; em último caso, esconde as zeradas
+// O anúncio (COMEÇA, SORTEADO) ocupa a largura do painel e nunca passa dela
+function fitBanner(el) {
+  const box = $('.starts', el), room = $('.inner', el).clientWidth - 28;
+  box.classList.toggle('slender', $('b', box).offsetWidth > room * 1.3 && $('.inner', el).clientHeight > 300); // estreito e alto: o número do dado cresce
+  [...box.children].forEach(x => { x.style.whiteSpace = 'nowrap'; const w = x.offsetWidth; if (w > room) x.style.fontSize = parseFloat(getComputedStyle(x).fontSize) * room / w * .99 + 'px'; });
+}
 function fit(el) {
   const box = $('.strip', el), room = $('.inner', el).clientWidth - 16;
   box.classList.remove('full', 'wrap');
@@ -1546,6 +1563,7 @@ function announce(i) {
   const el = panels[i];
   el.classList.add('winner');
   $('.inner', el).insertAdjacentHTML('beforeend', `<div class="starts" role="status"><span>${name(i)}</span><b>${first ? 'COMEÇA' : 'SORTEADO'}</b><small>${first ? 'Toque para jogar' : 'Toque para voltar'}</small></div>`);
+  fitBanner(el);
   const shownAt = Date.now();
   layer.onclick = () => {
     if (Date.now() - shownAt < 400) return; // evita fechar com o toque que pulou o sorteio
@@ -1955,7 +1973,7 @@ new ResizeObserver(() => {
   if ($('.sheet,.menu,.replay', layer)) close(); // estes são medidos em px
   const before = turnedBy;
   readScreen();
-  if (before !== turnedBy) build(); else layout();
+  if (before !== turnedBy) build(); else { layout(); aim(); }
   panels.forEach(fit);
   const page = $('.page', layer);
   if (page) page.place();

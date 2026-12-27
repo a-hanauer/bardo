@@ -83,8 +83,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .panel.out .tag:not(.delta){background:var(--c);color:var(--ink)}
 .panel{--ring:#fff}
 .panel.pale{--ring:var(--ink)}
-.panel.active{box-shadow:inset 0 0 0 5px var(--ring)}
-.panel.pale.active{box-shadow:inset 0 0 0 5px var(--c),inset 0 0 0 10px var(--ink)}
 .panel.target::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 7px var(--ring);pointer-events:none}
 .panel.aside{opacity:.28}
 
@@ -96,6 +94,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #menuBtn[data-day="night"]{background:#2B2F77;color:#fff}
 #menuBtn[data-day="day"]::after,#menuBtn[data-day="night"]::after{content:"☀\FE0E";box-sizing:border-box;position:absolute;right:-14px;top:-14px;width:32px;height:32px;border-radius:16px;background:#EFA91E;color:var(--ink);border:3px solid var(--bg);font:18px/26px system-ui,sans-serif;text-align:center}
 #menuBtn[data-day="night"]::after{content:"☾\FE0E";background:#fff}
+/* De quem é a vez: a lira vira uma palheta na cor do jogador, com a ponta para o painel dele */
+#menuBtn .plectrum{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;z-index:-1;pointer-events:none;opacity:0}
+.plectrum path{fill:var(--c,#fff);stroke:var(--bg);stroke-width:8;stroke-linejoin:round;paint-order:stroke}
+#menuBtn.turn,#menuBtn.turn[data-day="night"]{background:none;border-color:transparent;color:var(--ink)}
+#menuBtn.turn>svg:first-child{width:40px;height:40px}
+#menuBtn.turn .plectrum{opacity:1}
+#menuBtn.turn.east::after{right:auto;left:-14px}
+@media (prefers-reduced-motion:no-preference){.plectrum{transition:transform .5s cubic-bezier(.34,1.35,.5,1)}.plectrum path{transition:fill .3s}}
 body:has(.menu) #menuBtn{visibility:hidden}
 #menuBtn.aim{transform:scale(1.25);z-index:4}
 
@@ -296,6 +302,11 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .starts{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:22px;text-align:center}
 .starts b{font-weight:800;font-size:min(64px,calc(var(--life)*.62 + 4px));line-height:1}
 .starts small{font-size:14px}
+.starts :is(s,i){text-decoration:none;font-style:normal}
+.slender{gap:4px}
+.slender s{display:none}
+.slender small{margin-top:14px;font-size:16px}
+.slender i{display:block;font-family:Numeros,Bricolage,serif;font-weight:900;font-size:118px;line-height:.9}
 @media (prefers-reduced-motion:no-preference){.starts b{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}}
 @keyframes pop{from{transform:scale(.5)}}
 .partner{flex:none;padding:0 12px;border-radius:16px;background:var(--card);color:var(--muted);font-size:14px}
@@ -363,8 +374,6 @@ body:has(.menu) #menuBtn{visibility:hidden}
   -webkit-mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0) border-box;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0) border-box}
 .panel[data-danger="2"]::before{--lo:calc(6px*var(--u));--hi:calc(12px*var(--u));background:repeating-linear-gradient(135deg,var(--ink) 0 calc(3.500px*var(--u)),transparent 0 calc(7px*var(--u))) border-box}
 .panel[data-danger] .who{background:var(--c);padding:0 6px;border-radius:6px}
-.panel.active[data-danger]::before{inset:5px;border-radius:calc(23px*var(--u))}
-.panel.pale.active[data-danger]{box-shadow:inset 0 0 0 5px var(--ink)}
 .drawing .panel::before{display:none}
 @media (prefers-reduced-motion:no-preference){
   .panel[data-danger]::before{animation:band var(--beat) ease-in-out var(--phase) infinite}
