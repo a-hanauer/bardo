@@ -966,20 +966,6 @@ function toTable() {
 }
 
 function lastEvent() { return state.events.filter(e => !e.undone).pop(); }
-function help() {
-  screen({ title: 'Como usar', back: () => settings(), body: `<div class="help">
-    <div><b>Vida</b><p>Toque nas laterais do painel, em + ou −. Segure para mudar mais rápido.</p></div>
-    <div><b>Dano de comandante</b><p>Arraste do painel de quem atacou até o de quem levou. A vida desce junto.</p></div>
-    <div><b>Dano na mesa inteira</b><p>Arraste do seu painel até a lira. Serve para dano em grupo e dreno.</p></div>
-    <div><b>Taxa e extras</b><p>Toque no centro do seu painel: no número, no nome ou nos três pontos. Em + Extra você coloca veneno, energia, monarca, Anel, dia e noite e outros, um a um.</p></div>
-    <div><b>Passar a coroa ou a iniciativa</b><p>Toque no símbolo ao lado do nome.</p></div>
-    <div><b>Turnos</b><p>Ligue em Ajustes. O jogador da vez toca em PASSAR ao terminar.</p></div>
-    <div><b>Senta de lado?</b><p>Em Ajustes, Menu virado para, escolha o seu lugar.</p></div>
-    <div><b>Pauta</b><p>Cada jogador tem uma corda e cada nota é uma mudança de vida. Dano global é uma marca branca que atravessa as cordas. Os momentos grandes viram ícones: espada é dano de comandante, explosão é uma perda grande, coração é um ganho grande e caveira é eliminação. Deslize o dedo pela Pauta para rever, corrigir, remover ou voltar.</p></div>
-    <div><b>Errou?</b><p>Toque na lira e em Desfazer. Para corrigir ou remover uma mudança de vida mais antiga, deslize pela Pauta. Taxa e extras se corrigem tocando no centro do painel.</p></div>
-    <div><b>Quem começa</b><p>Antes da primeira jogada, toque no 1º ao lado do nome. O sorteio fica em Dados.</p></div></div>` }, () => {});
-}
-
 /* Mudar o número de jogadores começa outra partida: confirma se já houve jogadas */
 function changeCount(count) {
   const mesa = () => settings('mesa');
@@ -1303,7 +1289,7 @@ function settings(where = 'lista') {
   const area = { mesa: 'dice', nomes: 'dice', vida: 'dice', turnos: 'time', som: 'start', mais: 'start', segurar: 'start', zeros: 'start', menu: 'start' }[where]; // a cor da seção de onde veio
   const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? null : () => settings(['zeros', 'menu'].includes(where) ? 'mais' : 'lista') }, b => {
     const d = b.dataset;
-    if (d.to) return d.to === 'ajuda' ? help() : d.to === 'historico' ? historyPage() : d.to === 'perfil' ? (Grupo.me() ? playerPage(Grupo.me().id, () => settings()) : whoPage(() => settings())) : d.to === 'grupo' ? groupPage() : settings(d.to);
+    if (d.to) return d.to === 'ajuda' ? Ajuda.open() : d.to === 'historico' ? historyPage() : d.to === 'perfil' ? (Grupo.me() ? playerPage(Grupo.me().id, () => settings()) : whoPage(() => settings())) : d.to === 'grupo' ? groupPage() : settings(d.to);
     if (d.count !== undefined) { if (+d.v !== state.count) changeCount(+d.v); return; }
     if (d.act === 'new') return addPage(() => settings('nomes'));
     if (d.friend) {

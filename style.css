@@ -192,7 +192,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .page{position:absolute;background:var(--bg);color:#fff;display:flex;flex-direction:column;gap:16px;padding:10px 10px max(10px,calc(var(--sab) - 6px))}
 .page header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px}
 .page header div{flex:1;min-width:0}
-.page h1,.list h2,.menu b,.ask,.help b,.card .top b,.sheet h2,.stats b{font-family:Titulo,Bricolage,serif;font-weight:900}
+.page h1,.list h2,.menu b,.ask,.card .top b,.sheet h2,.stats b{font-family:Titulo,Bricolage,serif;font-weight:900}
 .page h1{font-size:30px;line-height:1.1;color:var(--paper)}
 .nav.back+div h1{font-size:25px}
 .nav{flex:none;width:44px;height:44px;border-radius:22px;background:var(--card);display:flex;align-items:center;justify-content:center}
@@ -263,7 +263,6 @@ body:has(.menu) #menuBtn{visibility:hidden}
 @keyframes alarm{0%{scale:.96}60%{scale:1.03}}
 .row.full{grid-column:1/-1}
 .row.pick{background:var(--c);color:var(--ink);font-weight:800}
-.help{display:flex;flex-direction:column;gap:20px}.help b{font-size:19px;color:var(--paper)}
 
 /* Ajustes */
 .list h2{flex:none;line-height:24px;font-size:21px;color:var(--a);margin-top:22px;padding-left:4px}
@@ -382,7 +381,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .foot .seg{--n:2!important}
 .side .foot .toast{flex-direction:column;align-items:stretch;padding:14px;border-radius:24px;text-align:center}
 .side .flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
-.side .flow>:is(h2,p,.turnLine,.stats,.sweep,.seg,.tiles,.tables,.result,.say,.rolls,.help,.friends,.code,.group:has(.rank)){grid-column:1/-1}
+.side .flow>:is(h2,p,.turnLine,.stats,.sweep,.seg,.tiles,.tables,.result,.say,.rolls,.friends,.code,.group:has(.rank)){grid-column:1/-1}
 .side .flow:has(.group){display:block;columns:2;column-gap:12px}
 .side .flow:has(.group)>*{margin-bottom:8px;break-inside:avoid}
 .side .flow:has(.group)>h2{break-after:avoid;margin-top:0}
@@ -392,7 +391,6 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .foot:has(.toast){width:176px}
 .mini{rotate:var(--back,0deg)}
 .quarter .mini{margin:-34px 34px}
-.side .help{display:block;columns:2;column-gap:24px}.side .help>div{break-inside:avoid;margin-bottom:16px}
 .side .flow:has(.result){display:flex;gap:6px}
 .side .result{min-height:120px}
 .side .foot .wide{font-size:16px;padding:0 12px}
@@ -503,3 +501,29 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .now{flex-wrap:wrap;justify-content:space-between}
 .side .now>div{order:3;flex:0 0 100%}
 .side .code{font-size:20px;padding:20px 6px 14px}
+
+/* Como usar */
+.lessonTabs button{font-size:15px}
+.lesson{flex:none;background:var(--card);border-radius:24px;overflow:hidden}
+.lesson .art{display:block;width:calc(100% - 36px);margin:18px 18px 0;overflow:visible;font-family:Bricolage,sans-serif;font-weight:800}
+.lesson .art .n{font-family:Numeros,Titulo,serif;font-weight:800;text-anchor:middle}
+.lesson>div{padding:16px 18px 18px}
+.lesson h3{font-family:Titulo,serif;font-weight:900;font-size:20px;line-height:1.25;color:var(--paper)}
+.lesson p{margin-top:4px;padding:0;font-size:15px;line-height:1.4;color:var(--muted)}
+.art .trail{fill:none;stroke:var(--paper);stroke-width:7;stroke-linecap:round;stroke-dasharray:0 13}
+.art .trail.edge{stroke:var(--ink);stroke-width:12}
+.art .tip{fill:#fff;stroke:var(--ink);stroke-width:3}
+.art .wave{fill:none;stroke:#fff;stroke-width:3;opacity:0}
+.keys{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:14px;color:#fff}
+.keys span{display:flex;align-items:center;gap:8px}
+.keys i{width:26px;height:26px;border-radius:13px;display:grid;place-items:center;color:var(--ink)}
+.keys i svg{width:16px;height:16px}
+.keys .bar{width:7px;border-radius:4px;background:#fff;margin:0 9px 0 10px}
+@media (prefers-reduced-motion:no-preference){
+  .art .tap .tip{animation:press 2.4s ease-in-out infinite;transform-origin:inherit}
+  .art .wave{animation:wave 2.4s ease-out infinite}
+  .art .go{animation:slide 2.8s cubic-bezier(.45,0,.25,1) infinite}
+}
+@keyframes press{0%,24%,52%,100%{scale:1}36%{scale:.82}}
+@keyframes wave{0%,36%{opacity:0;scale:1}40%{opacity:.9}72%,100%{opacity:0;scale:2.1}}
+@keyframes slide{0%,12%{transform:none;opacity:1}62%,84%{transform:translate(var(--dx),var(--dy));opacity:1}92%{transform:translate(var(--dx),var(--dy));opacity:0}93%{transform:none;opacity:0}100%{transform:none;opacity:1}}
