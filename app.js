@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 46; // a mesma do CACHE em sw.js
+const VERSION = 47; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -317,7 +317,7 @@ function layout(moving) {
     if (gap < 90 && tight && w >= 380) { shift = across > 0 ? across - 115 : across + 115; gap = 115; } // painel comprido: o nome anda para o lado da lira
     const near = gap < 90;
     // Nome e contadores têm a linha central à mesma distância das bordas; o número fica no centro exato do painel
-    const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 70 : pad + zone / 2; // com a lira perto, o nome desce e livra a ponta da palheta
+    const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 78 : pad + zone / 2; // com a lira perto, o nome desce e livra a ponta da gota
     const low = pad + zone + air, high = near ? top + 12 + air : low;
     const edge = w < 250 ? 12 : w * 0.09, reserve = Math.max(low, high);
     const fitIn = (limit, taken) => { // número no centro exato; se a lira apertar demais, centra no espaço que sobra
@@ -364,14 +364,14 @@ function pulse(el, p) {
   $('.strip', el).style.setProperty('--phase', phase); // a faixa é redesenhada: reentra no mesmo compasso
 }
 
-// A palheta mira o ponto do painel mais perto da lira, e gira sempre pelo caminho mais curto
+// A gota mira o ponto do painel mais perto da lira, e gira sempre pelo caminho mais curto
 function aim(i = aim.at) {
   aim.at = i; menuBtn.classList.toggle('turn', i !== null && i !== undefined);
   if (i === null || i === undefined || !panels[i]) return;
   const b = panels[i].box, x = parseFloat(menuBtn.style.left), y = parseFloat(menuBtn.style.top), q = 46 * unit, into = (v, a, len) => Math.max(a + Math.min(q, len / 2), Math.min(a + len - Math.min(q, len / 2), v));
   const to = Math.atan2(into(y, b.top, b.h) - y, into(x, b.left, b.w) - x) * 180 / Math.PI, was = aim.deg === undefined ? to : aim.deg;
   aim.deg = was + ((to - was) % 360 + 540) % 360 - 180;
-  const pick = $('.plectrum', menuBtn); pick.style.transform = `rotate(${aim.deg}deg)`;
+  const pick = $('.drop', menuBtn); pick.style.transform = `rotate(${aim.deg}deg)`;
   menuBtn.classList.toggle('east', Math.cos(to * Math.PI / 180) > .3);
 }
 function update() {
