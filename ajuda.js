@@ -68,13 +68,13 @@ const Ajuda = (() => {
     ['Grupo', [
       ['lista', 'Jogadores', 'Em Ajustes, Jogadores, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
       ['grupo', 'Mesmo grupo, vários celulares', 'Crie um grupo em Ajustes e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
-      ['escolha', 'De qual grupo é a partida?', 'Ao começar outra, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
+      ['escolha', 'De qual grupo é a partida?', 'Na tela de abertura, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
   ];
   let at = 0;
   function open(tab = 0) {
     at = tab;
-    const el = screen({ title: 'Como usar', back: () => settings(), body: `<div class="seg lessonTabs" style="--n:3" role="tablist">${PAGES.map((p, i) => `<button role="tab" data-tab="${i}" aria-pressed="${i === at}" aria-selected="${i === at}">${p[0]}</button>`).join('')}</div>
+    const el = screen({ title: 'Como usar', back: goUp, body: `<div class="seg lessonTabs" style="--n:3" role="tablist">${PAGES.map((p, i) => `<button role="tab" data-tab="${i}" aria-pressed="${i === at}" aria-selected="${i === at}">${p[0]}</button>`).join('')}</div>
       ${PAGES[at][1].map(([k, title, text, more]) => `<article class="lesson">${ART[k]()}<div><h3>${title}</h3><p>${text}</p>${more ? more() : ''}</div></article>`).join('')}` }, b => { if (b.dataset.tab) { open(+b.dataset.tab); } });
     $('.list', el).scrollTop = 0;
   }

@@ -5,6 +5,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 ## Como usar
 
 - **Vida:** toque nas laterais do seu painel, em + ou −. Segure para mudar de 5 em 5 ou de 10 em 10.
+- **Abertura:** sem partida em andamento, o app abre numa tela para escolher mesa, jogadores, vida e turnos.
 - **Quem começa:** antes da primeira jogada, toque no 1º ao lado do nome. O sorteio fica em Dados.
 - **Corrigir jogadas antigas:** deslize pela Pauta para corrigir, remover ou voltar até uma jogada.
 - **Dano de comandante:** arraste do painel do atacante até o de quem levou.
