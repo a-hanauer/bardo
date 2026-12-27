@@ -578,8 +578,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 @keyframes invite{0%,100%{opacity:.55}50%{opacity:1}}
 
 /* A parte musical: ponta solta, tema, balada, epíteto, vídeo */
-#cord svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-#cord svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#cord>:is(.loose,.whip){position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#cord>:is(.loose,.whip) path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #cord .loose path{opacity:.6}
 .prelude~#cord u{opacity:.85}
 .system .loose{opacity:.7;stroke-linecap:round}
