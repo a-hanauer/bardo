@@ -540,7 +540,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .home .from{width:56px;height:56px;background:none;color:var(--accent,#EFA91E)}
 .home .from svg{width:56px;height:56px}
 .home h1{font-size:46px}
-.home .exit{display:none}
+.home header{position:relative}
+.home .gear{position:absolute;right:0;top:50%;translate:0 -50%}
 .hues{display:flex;gap:6px}
 .hues u{width:16px;height:16px;border-radius:8px}
 .side.setup .flow{display:flex;flex-direction:column}
@@ -554,3 +555,11 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .amount button{height:100%;font-size:32px;font-weight:800;touch-action:none}
 .amount button:active{background:rgb(255 255 255/.08)}
 .amount output{min-width:104px;text-align:center;font-family:Numeros,Titulo,serif;font-weight:900;font-size:46px;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
+.twins{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px}
+.twins .wide{min-width:0;padding:0 8px}
+.side .twins{grid-auto-flow:row}
+.twins .wide{white-space:nowrap;font-size:15px}
+.side .twins{grid-auto-flow:row;grid-template-columns:1fr}
+.legend span{white-space:nowrap}
+.side .paused .legend span{font-size:13px;padding:8px 10px;gap:4px}
+.side .paused .legend b{font-size:20px}
