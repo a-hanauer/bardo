@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 43; // a mesma do CACHE em sw.js
+const VERSION = 44; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -442,14 +442,20 @@ function turnInfo() {
   const last = turnEvents().pop();
   return last ? { p: last.p, round: last.round, t: last.t } : { p: state.starter, round: 1, t: began() };
 }
-function passTurn() {
+// Quem cai na própria vez não tem como passar: a vez segue sozinha. A passagem fica logo depois da queda e desfaz junto com ela
+function moveOn() {
+  const t = viewAt === null && turnInfo();
+  if (t && totals()[t.p].out && alive().length > 1) passTurn(true);
+}
+const echo = k => { const e = state.events[k], z = state.events[k + 1]; return e && e.type === 'out' && z && z.auto ? k + 1 : -1; };
+function passTurn(auto = false) {
   const t = turnInfo(), out = totals().map(p => p.out), order = clockwise(), n = order.length;
   const base = order.indexOf(state.starter), pos = (order.indexOf(t.p) - base + n) % n;
   for (let d = 1; d <= n; d++) {
     const next = order[(base + pos + d) % n];
     if (out[next] && d < n) continue;
-    Som.turn();
-    return add({ type: 'turn', p: next, from: t.p, round: t.round + (pos + d >= n ? 1 : 0), n: 0 }, false);
+    if (!auto) Som.turn();
+    return add({ type: 'turn', p: next, from: t.p, round: t.round + (pos + d >= n ? 1 : 0), n: 0, ...(auto ? { auto } : {}) }, false);
   }
 }
 function fmt(ms) {
@@ -519,6 +525,7 @@ function setOut(i, v) {
   if (!v) state.stay = { ...state.stay, [i]: reasons(totals()[i]).map(r => r[0]) };
   if (v) { Som.fall(side(i)); snapCord(i); } else Som.undo();
   add({ type: 'out', p: i, v, n: 0 }, false);
+  if (v) moveOn();
 }
 
 function showDelta(i, n) {
@@ -932,7 +939,7 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
 function menu() {
   const a = area(), rot = menuRot(), quarter = Math.abs(rot) === 90;
   const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, x = w / 2, y = h / 2;
-  const last = lastEvent();
+  const end = lastEvent(), fell = end && end.auto ? state.events[state.events.indexOf(end) - 1] : null, pair = fell && fell.type === 'out' && !fell.undone ? [fell, end] : [end], last = pair[0];
   const tile = (k, label, note, cls = '') => `<button data-act="${k}" style="--a:${TINT[k] || 'var(--ink)'}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
   open(`<div class="menu" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit})">
     ${state.waiting ? tile('skip', 'Pular', 'Começar sem rolar', 'hot up') : tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'hot up')}
@@ -943,7 +950,7 @@ function menu() {
   $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
-    ({ undo: () => { Som.undo(); last.undone = true; last.sealed = true; save(); update(); toTable(); flash(last); offerRedo(() => { last.undone = false; Som.turn(); save(); update(); flash(last); }); },
+    ({ undo: () => { Som.undo(); pair.forEach(z => { z.undone = z.sealed = true; }); save(); update(); toTable(); flash(last); offerRedo(() => { pair.forEach(z => { z.undone = false; }); Som.turn(); save(); update(); flash(last); }); },
       dice: () => dice(), all: () => { toTable(); rollAll(); }, skip: () => { close(); lights(); }, gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null) })[b.dataset.act]();
   };
 }
@@ -971,6 +978,7 @@ function toTable() {
   if (opening) return homePage(); // sem partida, o ✕ das outras telas volta à abertura
   if (draft) skipIdle();
   draft = null; close(); // sair sem salvar é seguir com a partida que estava em aberto
+  moveOn(); // turnos ligados no meio da partida, com a vez em quem já caiu
   prelude();
 }
 
@@ -1853,15 +1861,16 @@ function bindScrub(el) {
       x.n = Math.sign(x.n) * n; x.sealed = true; save();
     } else if (act === 'remove') {
       state.began = began();
-      scrub.removed = state.events; state.events = state.events.filter(z => z !== x); save();
+      scrub.removed = state.events; const also = state.events.slice(k + 2).some(z => z.type === 'turn' && !z.undone) ? null : state.events[echo(k)]; // sem outra passagem depois, a vez volta para quem não caiu
+      state.events = state.events.filter(z => z !== x && z !== also); save();
     } else if (act === 'restore') { state.events = scrub.removed; scrub.removed = null; save(); }
     else if (act === 'rewind') {
-      const back = state.events.filter((z, n) => n > k && !z.undone);
+      const back = state.events.filter((z, n) => n > k && n !== echo(k) && !z.undone);
       back.forEach(z => { z.undone = z.sealed = true; });
       save(); close(); Som.undo();
       return offerRedo(() => { back.forEach(z => { z.undone = false; }); Som.turn(); save(); update(); });
     }
-    else if (act === 'redo') { state.events.forEach((z, n) => { if (n <= k && n >= list.find(m => state.events[m].undone)) z.undone = false; }); save(); return close(); }
+    else if (act === 'redo') { state.events.forEach((z, n) => { if ((n <= k || n === echo(k)) && n >= list.find(m => state.events[m].undone)) z.undone = false; }); save(); return close(); }
     showReplay();
   });
 }
@@ -1961,4 +1970,5 @@ saveCfg();
 keepAwake();
 matchSpace();
 Grupos.each(g => g.fresh());
+moveOn(); // partida que ficou presa na vez de quem já caiu
 begin();
