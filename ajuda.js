@@ -34,7 +34,7 @@ const Ajuda = (() => {
     primeiro: () => art([[16, O, 'Ana', 17], [164, B, 'Caio', 8]].map(([x, c, who, v]) => box(x, 8, 140, 134, '#0E0C13') + txt(x + 70, 26, who, 13, c) + `<path d="M${x + 70} 42l34 19.500v39L${x + 70} 120l-34-19.500v-39z" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>` + num(x + 70, 81, v, 40)).join('') + tap(286, 112)),
     segundo: () => art(txt(160, 20, '+ 2º comandante', 13, MUTED) + box(16, 40, 288, 70, O, 22) + num(48, 75, '−', 26) + num(272, 75, '+', 26) + num(160, 75, 5, 52) + box(16, 118, 288, 26, PAPER, 13) + txt(160, 131, 'Bia: vida 33 → 28', 12) + tap(236, 24)),
     marcas: () => art(seat(16, 8, 140, 134, G, '', 40, 54, 14) + seat(164, 8, 140, 134, R, '', 40, 54, 14) + txt(62, 34, 'Davi', 13) + mark('monarch', 102, 34) + txt(212, 34, 'Bia', 13) + mark('monarch', 250, 34, true) + tap(122, 50)),
-    turnos: () => art(box(16, 8, 288, 134, B, 26) + txt(112, 36, 'Caio', 13) + pill(172, 36, 'PASSAR', 66) + num(160, 88, 40, 62) + num(44, 88, '−', 32) + num(276, 88, '+', 32) + tap(210, 48)),
+    turnos: () => art(four([40, 37, 40, 33]) + `<path transform="translate(160 75) rotate(28) scale(.92)" d="${$('.drop .body').getAttribute('d')}" fill="#fff" stroke="#1F1B29" stroke-width="10" stroke-linejoin="round" paint-order="stroke"/>` + lyre(160, 75, 24).replace(/<circle.*?\/>/, '') + tap(146, 96)),
     fora: () => art(box(40, 10, 240, 130, '#0E0C13', 24) + `<rect x="40" y="10" width="240" height="130" rx="24" fill="none" stroke="${R}" stroke-width="2.500"/>` + `<text class="n" x="160" y="58" font-size="21" fill="${PAPER}">Bia está fora?</text>` + box(56, 84, 100, 40, CARD, 20) + txt(106, 104, 'Continua', 13, '#fff') + box(164, 84, 100, 40, PAPER, 20) + txt(210, 104, 'Eliminar', 13) + tap(256, 122)),
     lado: () => art(box(112, 8, 96, 134, CARD, 18) + box(119, 15, 82, 120, '#0E0C13', 12) + `<g transform="rotate(-90 160 75)"><text class="n" x="160" y="53" font-size="17" fill="${PAPER}">Ajustes</text>${[64, 81, 98].map((y, i) => box(110, y, 100, 12, [O, B, G][i], 6)).join('')}</g>` + [[62, CARD], [258, B]].map(([x, c]) => `<circle cx="${x}" cy="58" r="15" fill="${c}"/><path d="M${x - 26} 108a26 28 0 0152 0z" fill="${c}"/>`).join('')),
     lista: () => art([['Ana', O, 1], ['Caio', B, 1], ['Bia', R, 0]].map(([t, c, on], i) => { const x = 16 + i * 98; return box(x, 24, 90, 42, on ? c : CARD, 21) + `<circle cx="${x + 22}" cy="45" r="6" fill="${on ? INK : c}"/>` + txt(x + 52, 45, t, 14, on ? INK : '#fff'); }).join('')
@@ -52,7 +52,7 @@ const Ajuda = (() => {
       ['ataque', 'Dano de comandante', 'Arraste de quem atacou até quem levou. O dano fica registrado e a vida desce junto.'],
       ['global', 'Dano na mesa inteira', 'Arraste do seu painel até a lira. Também serve para dreno.'],
       ['extras', 'Taxa e marcadores', 'Toque no centro do painel: no número, no nome ou nos três pontos. Em + Extra há veneno, energia, monarca, Anel e outros.'],
-      ['desfazer', 'Errou?', 'Toque na lira e em Desfazer. Para algo mais antigo, use a Pauta.'],
+      ['desfazer', 'Errou?', 'Abra o menu na lira e toque em Desfazer. Com os turnos ligados, segure a lira para abrir. Para algo mais antigo, use a Pauta.'],
       ['pauta', 'Pauta', 'Uma corda por jogador, uma nota por mudança de vida. Deslize o dedo para rever, corrigir, remover ou voltar até uma jogada.',
         () => `<div class="keys">${key('sword', B, 'Dano de comandante')}${key('burst', O, 'Perda grande')}${key('heart', R, 'Ganho grande')}${key('skull', '#fff', 'Eliminação')}<span><i class="bar"></i>Dano na mesa inteira</span></div>`]
     ]],
@@ -61,7 +61,7 @@ const Ajuda = (() => {
       ['segundo', 'Dois comandantes', 'Ao atacar com o segundo, toque em + 2º comandante. Vale até o fim da partida.'],
       ['fora', 'Eliminação', 'O app pergunta quando a vida zera, com 21 de dano do mesmo comandante ou com 10 de veneno. Quem sai encolhe e os outros ganham espaço.'],
       ['marcas', 'Coroa e iniciativa', 'Para passar a outro jogador, toque no símbolo ao lado do nome.'],
-      ['turnos', 'Turnos e tempo', 'Ligue na tela de abertura ou em Ajustes. A lira aponta quem está na vez, que toca em PASSAR ao terminar. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
+      ['turnos', 'Turnos e tempo', 'Ligue na tela de abertura ou em Ajustes. A lira aponta quem está na vez. Toque nela para passar e segure para abrir o menu. Passou sem querer? Toque em VOLTAR no seu painel. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
       ['lado', 'Senta de lado?', 'Em Ajustes, escolha para qual lugar o menu fica virado.'],
       ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. Para parar e seguir outro dia, use Continuar depois. O Histórico guarda as vitórias, o tempo e o retrospecto de cada um.'],
       ['pauta', 'A partida vira canção', 'No resultado, leia a balada com o que aconteceu, ouça a partida inteira ou grave um vídeo para mandar ao grupo. Perto da morte, a música escurece. Quem vence ouve o seu tema por inteiro.']

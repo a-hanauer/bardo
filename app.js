@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 47; // a mesma do CACHE em sw.js
+const VERSION = 48; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -366,7 +366,7 @@ function pulse(el, p) {
 
 // A gota mira o ponto do painel mais perto da lira, e gira sempre pelo caminho mais curto
 function aim(i = aim.at) {
-  aim.at = i; menuBtn.classList.toggle('turn', i !== null && i !== undefined);
+  aim.at = i; const on = i !== null && i !== undefined; menuBtn.classList.toggle('turn', on); menuBtn.setAttribute('aria-label', on ? 'Passar a vez. Segure para abrir o menu' : 'Menu do Bardo');
   if (i === null || i === undefined || !panels[i]) return;
   const b = panels[i].box, x = parseFloat(menuBtn.style.left), y = parseFloat(menuBtn.style.top), q = 46 * unit, into = (v, a, len) => Math.max(a + Math.min(q, len / 2), Math.min(a + len - Math.min(q, len / 2), v));
   const to = Math.atan2(into(y, b.top, b.h) - y, into(x, b.left, b.w) - x) * 180 / Math.PI, was = aim.deg === undefined ? to : aim.deg;
@@ -374,6 +374,7 @@ function aim(i = aim.at) {
   const pick = $('.drop', menuBtn); pick.style.transform = `rotate(${aim.deg}deg)`;
   menuBtn.classList.toggle('east', Math.cos(to * Math.PI / 180) > .3);
 }
+const BACK_TIME = 15000;
 function update() {
   const now = situation(), turn = turnInfo(), choosing = canPick();
   if (viewAt === null) { // alguém saiu ou voltou: a mesa se rearruma
@@ -382,6 +383,9 @@ function update() {
   }
   menuBtn.dataset.day = now.day || '';
   aim(turn && !now.players[turn.p].out ? turn.p : null);
+  // Quem acabou de passar pode voltar a vez. Depois de um tempo, o botão encolhe e o nome reaparece
+  const passed = turn && viewAt === null ? turnEvents().pop() : null, came = passed && !passed.auto && !now.players[passed.from].out ? passed.from : null, quiet = passed && Date.now() - passed.t > BACK_TIME;
+  clearTimeout(update.timer); if (came !== null && !quiet) update.timer = setTimeout(update, Math.max(200, BACK_TIME + 50 - (Date.now() - passed.t)));
   now.players.forEach((p, i) => {
     const el = panels[i], d = deltas[i], mine = turn && turn.p === i && !p.out;
     el.classList.toggle('out', p.out);
@@ -393,7 +397,8 @@ function update() {
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
       (p.out ? '<span class="tag">FORA</span>'
         : choosing && !mine && (state.starter === i || state.starter === null || !state.rolled) ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
-        : mine ? `<button class="tag pass${timed ? ' timed' : ''}"><b>PASSAR</b>${timed ? time : ''}</button>`
+        : mine ? `<span class="tag yours${timed ? ' timed' : ''}"><b>${(cfg.passed || 0) < 3 ? 'TOQUE NA LIRA' : 'SUA VEZ'}</b>${timed ? time : ''}</span>`
+        : i === came ? `<button class="tag back${quiet ? ' quiet' : ''}" aria-label="Voltar a vez para ${name(i)}">${icon('undo')}<b>VOLTAR</b></button>${quiet && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>` : ''}`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
         : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first"><b>COMEÇOU</b><i aria-hidden="true">1º</i></span>' : '') +
       (d && d.n ? `<span class="tag delta">${d.n > 0 ? '+' : '−'}${Math.abs(d.n)}</span>` : '');
@@ -474,6 +479,11 @@ function passTurn(auto = false) {
     if (!auto) Som.turn();
     return add({ type: 'turn', p: next, from: t.p, round: t.round + (pos + d >= n ? 1 : 0), n: 0, ...(auto ? { auto } : {}) }, false);
   }
+}
+// Volta só a vez (e a rodada, se ela tinha virado). O dano marcado depois da passagem continua valendo
+function turnBack() {
+  const last = turnEvents().pop(); if (!last || viewAt !== null) return;
+  state.events = state.events.filter(z => z !== last); offerRedo(null); save(); Som.undo(); update();
 }
 function fmt(ms) {
   const sec = Math.floor(Math.abs(ms) / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, r = String(sec % 60).padStart(2, '0');
@@ -633,7 +643,7 @@ function bindPanel(el, i) {
   el.addEventListener('pointerdown', e => {
     if (g) return;
     const half = e.target.closest('.half'), strip = e.target.closest('.strip,.mid,.head');
-    const small = e.target.closest('.pass,.mark,.begin');
+    const small = e.target.closest('.back,.mark,.begin');
     g = { small, id: e.pointerId, x: e.clientX, y: e.clientY, step: half && !el.classList.contains('out') ? +half.dataset.step : 0, strip: !!strip, t: Date.now(), left: false };
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ }
     if (g.step && cfg.hold) g.hold = setTimeout(() => {
@@ -675,14 +685,14 @@ function bindPanel(el, i) {
   // Teclado (e leitores de tela): o clique sintético não passa pelos eventos de ponteiro
   el.addEventListener('click', e => {
     if (e.detail !== 0) return;
-    const half = e.target.closest('.half'), small = e.target.closest('.pass,.mark,.begin');
+    const half = e.target.closest('.half'), small = e.target.closest('.back,.mark,.begin');
     if (small) smallTap(small);
     else if (el.classList.contains('out')) playerSheet(i);
     else if (half) changeLife(i, +half.dataset.step);
     else if (e.target.closest('.strip')) playerSheet(i);
   });
 }
-const smallTap = b => b.classList.contains('begin') ? pickStarter(+b.closest('.panel').dataset.i) : b.classList.contains('pass') ? passTurn() : markSheet(b.dataset.mark);
+const smallTap = b => b.classList.contains('begin') ? pickStarter(+b.closest('.panel').dataset.i) : b.classList.contains('back') ? turnBack() : markSheet(b.dataset.mark);
 function panelAt(x, y) {
   return panels.find(p => { const r = p.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
 }
@@ -1967,7 +1977,29 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', keepAwake);
 document.addEventListener('pointerup', keepAwake);
 
-menuBtn.addEventListener('click', menu);
+/* A lira: com a vez de alguém, um toque passa e segurar abre o menu. Sem turnos, o toque abre o menu */
+const HOLD_WAIT = 130, HOLD_TIME = 520; // a espera evita que o contorno pisque num toque comum
+let press = null, passedAt = 0, swallow = 0;
+menuBtn.style.setProperty('--hold', HOLD_TIME + 'ms');
+const holds = () => menuBtn.classList.contains('turn') && viewAt === null;
+function letGo() { if (press) press.timers.forEach(clearTimeout); press = null; menuBtn.classList.remove('hold'); }
+menuBtn.addEventListener('pointerdown', e => {
+  if (!holds() || e.button || press) return;
+  try { menuBtn.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ }
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, timers: [setTimeout(() => menuBtn.classList.add('hold'), HOLD_WAIT), setTimeout(() => { letGo(); swallow = Infinity; menu(); }, HOLD_WAIT + HOLD_TIME)] };
+});
+menuBtn.addEventListener('pointermove', e => { if (press && press.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 44 * unit) { letGo(); swallow = Infinity; } });
+['pointerup', 'pointercancel'].forEach(t => addEventListener(t, e => {
+  if (swallow === Infinity) swallow = Date.now() + 350; // o dedo que abriu o menu não aciona nada ao sair
+  if (press && press.id === e.pointerId) { if (t === 'pointerup' && menuBtn.classList.contains('hold')) swallow = Date.now() + 350; letGo(); }
+}, true));
+addEventListener('click', e => { if (Date.now() < swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+menuBtn.addEventListener('contextmenu', e => { e.preventDefault(); if (!press && swallow !== Infinity) menu(); }); // botão direito e teclado
+menuBtn.addEventListener('click', () => {
+  if (!holds()) return menu();
+  if (Date.now() - passedAt < 400) return; // toque duplo não pula ninguém
+  passedAt = Date.now(); cfg.passed = Math.min(9, (cfg.passed || 0) + 1); saveCfg(); passTurn();
+});
 // O iPhone abre o app menor e só depois libera a tela toda: a mesa acompanha qualquer mudança de tamanho
 new ResizeObserver(() => {
   if ($('.sheet,.menu,.replay', layer)) close(); // estes são medidos em px
