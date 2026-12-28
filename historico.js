@@ -238,7 +238,7 @@ function editPage(id, back, e = null) {
       const i = e.open, j = e.ids.findIndex(x => x && (Grupo.real(x) || {}).id === d.put), ids = [...e.ids], names = [...e.names];
       if (j >= 0 && j !== i) { ids[j] = ids[i]; names[j] = names[i]; } ids[i] = d.put; names[i] = Grupo.people[d.put].name; return again({ ids, names });
     }
-    if (d.act === 'cmdr') { const i = e.open; return commanderPage({ who: esc(e.names[i]), tint: g.colors[i], now: e.cmds[i], decks: Decks.ready(e.ids[i]) }, list => again({ cmds: e.cmds.map((c, j) => j === i ? list : c) })); }
+    if (d.act === 'cmdr') { const i = e.open; return commanderPage({ who: esc(e.names[i]), tint: g.colors[i], now: e.cmds[i], decks: () => Decks.ready(e.ids[i]) }, list => again({ cmds: e.cmds.map((c, j) => j === i ? list : c) })); }
     if (!Grupo.edits(id)) return back();
     const moved = e.winner !== g.winner, open = state.result && 'g' + began() === id; let song = g.song;
     if (moved && open) { state.result.winner = e.winner; song = state.result.song = Balada.write(Balada.facts()); save(); } else if (moved) song = undefined;
@@ -253,16 +253,17 @@ function editPage(id, back, e = null) {
 const seatCards = i => (state.cmds && state.cmds[i]) || [];
 function seatCommander(i) {
   const p = Grupos.use(matchSpace()).find(rawName(i));
-  commanderPage({ who: name(i), tint: color(i), now: seatCards(i), decks: p ? Decks.ready(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); playerSheet(i); });
+  commanderPage({ who: name(i), tint: color(i), now: seatCards(i), decks: () => p ? Decks.ready(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); playerSheet(i); });
 }
 const MANA = { W: '#EDEFD6', U: '#4F99F9', B: '#8D7FA8', R: '#FA5F3B', G: '#5CC879' };
 const manaDots = list => `<em class="mana">${[...'WUBRG'].filter(k => list.some(c => (c.c || '').includes(k))).map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>`;
+const sortRow = (n, many) => `<div class="order"><h2>${n} ${n === 1 ? 'deck' : 'decks'}</h2>${many ? `<button data-order="1" aria-label="Ordem: ${Decks.ORDERS[Decks.order()]}. Toque para trocar">${icon('sort')}${Decks.ORDERS[Decks.order()]}</button>` : ''}</div>`;
 const deckLine = (c, attr, end) => `<button class="line" ${attr}><span>${esc(Cartas.named(c))}</span>${manaDots(c.map(Cartas.read))}${icon(end)}</button>`;
 /* Escolher o comandante: os decks da pessoa e a busca. Serve à página e à gaveta da tela inicial.
    changed: a escolha mudou. taken: escolheu um deck pronto, que já vem completo */
 const PICKER = '<div class="chosen"></div><div class="person"><input maxlength="40" aria-label="Nome do comandante" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><div class="found"></div>';
-function deckPicker(el, { now, decks, who, changed = () => {}, taken }) {
-  let list = [...now], shown = []; const input = $('.person input', el), box = $('.found', el);
+function deckPicker(el, { now, decks: source = () => [], changed = () => {}, taken }) {
+  let list = [...now], shown = [], decks = source(); const input = $('.person input', el), box = $('.found', el);
   const card = (c, k) => `<button class="line" data-card="${k}"><span>${esc(c.n)}${c.p && c.p !== c.n ? `<small>${esc(c.p)}</small>` : ''}</span>${manaDots([c])}${icon('plus')}</button>`;
   const paint = () => {
     $('.chosen', el).innerHTML = list.length ? `<div class="group">${list.map((t, k) => deckLine([t], `data-off="${k}" aria-label="Tirar ${esc(Cartas.named([t]))}"`, 'x')).join('')}</div>` : '';
@@ -270,16 +271,17 @@ function deckPicker(el, { now, decks, who, changed = () => {}, taken }) {
   };
   const find = () => {
     const text = input.value.trim(); box.scrollTop = 0;
-    if (!text) { Cartas.stop(); box.innerHTML = !list.length && decks.length ? `${who ? `<h2>Comandantes de ${who}</h2>` : ''}<div class="group">${decks.map((c, k) => deckLine(c, `data-deck="${k}"`, 'plus')).join('')}</div>` : ''; return; }
+    if (!text) { Cartas.stop(); box.innerHTML = !list.length && decks.length ? `${sortRow(decks.length, decks.length > 1)}<div class="group">${decks.map((c, k) => deckLine(c, `data-deck="${k}"`, 'plus')).join('')}</div>` : ''; return; }
     Cartas.search(text, (cards, how) => {
       if (!box.isConnected) return; shown = cards; const over = how === 'done' || how === 'offline', free = over && text.length > 2 && !cards.length;
       box.innerHTML = `${cards.length ? `<div class="group">${cards.map(card).join('')}</div>` : ''}${free ? `<div class="group"><button class="line" data-free="1"><span>Usar “${esc(text)}”<small>${how === 'offline' ? 'Sem internet para procurar a carta' : 'Nenhum comandante com esse nome'}</small></span>${icon('plus')}</button></div>` : how === 'busy' && !cards.length ? '<p>Procurando…</p>' : ''}`;
     });
   };
   input.oninput = find; input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
-  paint(); find();
+  const resort = () => { if (!box.isConnected) return; decks = source(); if (!input.value.trim()) find(); };
+  paint(); find(); Cartas.learn([...list, ...decks.flat()], () => { if (box.isConnected) paint(); resort(); });
   return { list: () => list, tap(b) {
-    const d = b.dataset; if (!d.off && !d.deck && !d.card && !d.free) return false;
+    const d = b.dataset; if (d.order) { Decks.turn(); resort(); return true; } if (!d.off && !d.deck && !d.card && !d.free) return false;
     if (d.deck) { list = [...decks[+d.deck]]; changed(list); if (taken) { Cartas.stop(); taken(list); return true; } }
     else if (d.off) list.splice(+d.off, 1);
     else { const c = d.free ? Cartas.typed(input.value) : shown[+d.card]; if (!d.free) Cartas.keep([c]); if (!list.some(x => x.split('|')[0] === c.n)) list = [...list, Cartas.pack(c)].slice(-2); input.value = ''; input.blur(); }
@@ -289,20 +291,22 @@ function deckPicker(el, { now, decks, who, changed = () => {}, taken }) {
 function commanderPage({ who, tint, now, decks }, done) {
   const end = () => { Cartas.stop(); done(pick.list()); };
   const el = screen({ title: 'Comandante', note: who, upright: true, tint, back: end, body: PICKER, foot: '<button class="wide" data-act="ok">Pronto</button>' }, b => { if (!pick.tap(b) && b.dataset.act === 'ok') end(); });
-  const pick = deckPicker(el, { now, decks, who, taken: done });
+  const pick = deckPicker(el, { now, decks, taken: done });
 }
 /* Os decks de alguém: montar, desmontar, montar de novo */
 function decksPage(id, back) {
-  const p = Grupo.real(id), all = Decks.of(p.id), here = () => { decksPage(id, back); };
+  const p = Grupo.real(id), all = Decks.sort(Decks.of(p.id)), many = off => all.filter(d => !!d.off === off).length, here = () => { const y = $('.list', layer).scrollTop; decksPage(id, back); $('.list', layer).scrollTop = y; };
   const row = (d, k) => `<div class="line deck"><span>${esc(Cartas.named(d.c))}<small>${d.games ? `${d.wins} ${d.wins === 1 ? 'vitória' : 'vitórias'} em ${d.games} ${d.games === 1 ? 'partida' : 'partidas'}` : 'Ainda não jogou'}${d.off ? '' : manaDots(d.c.map(Cartas.read))}</small></span><button class="act" data-turn="${k}">${d.off ? 'Remontar' : d.games ? 'Desmontar' : 'Tirar'}</button></div>`;
   const group = off => all.map((d, k) => [d, k]).filter(([d]) => !!d.off === off).map(([d, k]) => row(d, k)).join(''), on = group(false), off = group(true);
-  screen({ title: 'Comandantes', note: esc(p.name), upright: true, tint: p.color, back,
-    body: `${on ? `<div class="group">${on}</div>` : '<p>Nenhum deck montado. Os comandantes das partidas salvas aparecem aqui sozinhos.</p>'}
+  const el = screen({ title: 'Comandantes', note: esc(p.name), upright: true, tint: p.color, back,
+    body: `${on ? `${sortRow(many(false), all.length > 1)}<div class="group">${on}</div>` : '<p>Nenhum deck montado. Os comandantes das partidas salvas aparecem aqui sozinhos.</p>'}
       ${off ? `<h2>Desmontados</h2><div class="group past">${off}</div><p>Não aparecem na hora de escolher. As partidas e as vitórias continuam nas estatísticas.</p>` : ''}`,
     foot: '<button class="wide" data-act="add">Adicionar comandante</button>' }, b => {
-    if (b.dataset.act === 'add') return commanderPage({ who: esc(p.name), tint: p.color, now: [], decks: [] }, list => { if (list.length) Decks.say(p.id, list, false); here(); });
-    const d = all[+b.dataset.turn], y = $('.list', layer).scrollTop; Decks.say(p.id, d.c, d.off ? false : d.games ? true : null); here(); $('.list', layer).scrollTop = y;
+    if (b.dataset.act === 'add') return commanderPage({ who: esc(p.name), tint: p.color, now: [] }, list => { if (list.length) Decks.say(p.id, list, false); here(); });
+    if (b.dataset.order) { Decks.turn(); return here(); }
+    const d = all[+b.dataset.turn]; Decks.say(p.id, d.c, d.off ? false : d.games ? true : null); here();
   });
+  Cartas.learn(all.flatMap(d => d.c), () => { if (el.isConnected) here(); });
 }
 const deckRow = id => { const n = Decks.ready(id).length; return `<button class="line" data-act="decks">${icon('cards').replace('"ic"', '"ic lead"')}<span>Comandantes</span><em>${n || 'Adicionar'}</em>${icon('go')}</button>`; };
 

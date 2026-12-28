@@ -97,7 +97,7 @@ function homePage() {
   input.onfocus = () => keys(el);
   if (deckStep) {
     const p = Grupo.find(cfg.players[i].name); el.classList.add('decking');
-    pick = deckPicker($('.drawer', el), { now: seatCards(i), decks: p ? Decks.ready(p.id) : [], taken: () => { nextSeat(); homePage(); }, changed: list => {
+    pick = deckPicker($('.drawer', el), { now: seatCards(i), decks: () => p ? Decks.ready(p.id) : [], taken: () => { nextSeat(); homePage(); }, changed: list => {
       state.cmds = { ...state.cmds, [i]: [...list] }; save(); $('.ready', el).textContent = list.length ? 'Pronto' : 'Pular';
     } });
     return;

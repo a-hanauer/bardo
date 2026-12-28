@@ -22,14 +22,15 @@ const Cartas = (() => {
     const front = t => String(t || '').split(' // ')[0].slice(0, 60);
     return (asked[q] = ((await r.json()).data || []).slice(0, 40).map(x => ({ n: front(x.name), p: x.lang === 'pt' ? front(x.printed_name || ((x.card_faces || [])[0] || {}).printed_name) || undefined : undefined, c: (x.color_identity || []).join('') })));
   }
+  // Em inglês vai name:palavra, sem aspas: entre aspas o Scryfall exige o acento, e quem digita "dain" não acharia "Dáin"
   // paint recebe a lista a cada resposta: primeiro o que já se conhece, depois o português, depois o inglês
   async function search(text, paint) {
     const mine = ++turn, list = words(text), found = {}; near(text).forEach(c => { found[c.n] = c; });
-    const start = c => flat(c.p || '').startsWith(list[0]) || flat(c.n).startsWith(list[0]), show = state => paint(Object.values(found).sort((a, b) => start(b) - start(a)).slice(0, 8), state);
+    const start = c => flat(c.p || '').startsWith(list[0]) || flat(c.n).startsWith(list[0]), show = state => paint(Object.values(found).sort((a, b) => start(b) - start(a)).slice(0, 20), state);
     if (list.join('').length < 3) return show('short'); show('busy');
     await new Promise(ok => setTimeout(ok, 350)); if (mine !== turn) return;
     let fail = false;
-    for (const q of [`is:commander lang:pt ${list.map(w => `name:/${loose(w)}/`).join(' ')}`, `is:commander lang:en ${list.map(w => `"${w}"`).join(' ')}`]) {
+    for (const q of [`is:commander lang:pt ${list.map(w => `name:/${loose(w)}/`).join(' ')}`, `is:commander lang:en ${list.map(w => `name:${w}`).join(' ')}`]) {
       try { const got = await ask(q); if (mine !== turn) return; got.forEach(c => { const old = found[c.n]; found[c.n] = { ...c, p: c.p || (old || {}).p || (known[c.n] || {}).p }; }); } catch (e) { fail = true; }
       if (mine !== turn) return; if (Object.keys(found).length) show('busy');
     }
@@ -38,7 +39,17 @@ const Cartas = (() => {
   const pack = c => c.p ? c.n + '|' + c.p : c.n, read = t => { const [n, p] = String(t).split('|'); return { n, p: p || (known[n] || {}).p, c: (known[n] || {}).c }; };
   // Na tela vai sempre o nome inteiro, em inglês: há várias versões do mesmo personagem. O português só ajuda a achar a carta
   const typed = t => { const n = t.trim().replace(/\|/g, ' '), hit = Object.keys(known).find(k => flat(k) === flat(n) || flat(known[k].p || '') === flat(n)); return hit ? card(hit) : { n }; };
-  return { search, keep, pack, read, typed, stop: () => { turn++; }, named: list => (list || []).map(t => read(t).n).join(' + ') };
+  // Cor das cartas que este aparelho ainda não viu, como as escolhidas em outro celular. Avisa quando chegar
+  const sought = new Set();
+  async function learn(texts, done) {
+    const miss = [...new Set(texts.map(t => read(t).n))].filter(n => (known[n] || {}).c === undefined && !sought.has(n)).slice(0, 75); if (!miss.length) return;
+    miss.forEach(n => sought.add(n));
+    try {
+      const r = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifiers: miss.map(name => ({ name })) }) }); if (!r.ok) throw new Error('http ' + r.status);
+      const got = ((await r.json()).data || []).map(x => ({ n: String(x.name).split(' // ')[0].slice(0, 60), c: (x.color_identity || []).join('') })); if (got.length) { keep(got); done(); }
+    } catch (e) { miss.forEach(n => sought.delete(n)); } // sem internet: tenta na próxima vez
+  }
+  return { search, learn, keep, pack, read, typed, stop: () => { turn++; }, named: list => (list || []).map(t => read(t).n).join(' + ') };
 })();
 
 /* Os decks de cada jogador. A lista nasce das partidas; a ficha guarda só o que foi dito à mão: { c: um ou dois comandantes, t: quando, off: desmontado }.
@@ -60,7 +71,17 @@ const Decks = {
     this.said(p).forEach(s => { const k = this.key(s.c), d = box[k]; if (!d) box[k] = { games: 0, wins: 0, ...s }; else if (s.t > d.t) { d.t = s.t; if (s.off) d.off = 1; } });
     return Object.values(box).sort((a, b) => b.t - a.t);
   },
-  ready(id) { return this.of(id).filter(d => !d.off).map(d => d.c); },
+  ready(id) { return this.sort(this.of(id).filter(d => !d.off)).map(d => d.c); },
+  /* ---- a ordem das listas ---- */
+  ORDERS: { t: 'Recentes', n: 'Nome', c: 'Cor', w: 'Vitórias' },
+  order() { return this.ORDERS[cfg.deckSort] ? cfg.deckSort : 't'; },
+  turn() { const all = Object.keys(this.ORDERS); cfg.deckSort = all[(all.indexOf(this.order()) + 1) % all.length]; saveCfg(); },
+  // Cor: primeiro as de uma cor, na ordem do Magic, depois as de duas, e assim por diante; incolores e desconhecidas no fim
+  hue(c) { const id = c.map(t => Cartas.read(t).c || '').join(''), has = [...'WUBRG'].map((k, i) => id.includes(k) ? i : '').join(''); return has ? has.length + has : '9'; },
+  sort(list) {
+    const by = this.order(), name = d => Cartas.named(d.c), abc = (a, b) => name(a).localeCompare(name(b));
+    return [...list].sort({ t: (a, b) => b.t - a.t, n: abc, c: (a, b) => this.hue(a.c).localeCompare(this.hue(b.c)) || abc(a, b), w: (a, b) => b.wins - a.wins || b.games - a.games || abc(a, b) }[by]);
+  },
   // off: true desmonta, false monta, null esquece o que foi dito
   say(id, c, off) {
     const p = Grupo.real(id), k = this.key(c), rest = this.said(p).filter(s => this.key(s.c) !== k), decks = (off === null ? rest : [...rest, { c, t: Date.now(), ...(off ? { off: 1 } : {}) }]).slice(-60);

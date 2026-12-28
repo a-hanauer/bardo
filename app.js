@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 76; // a mesma do CACHE em sw.js
+const VERSION = 77; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -896,6 +896,7 @@ const ICONS = {
 ICONS.all = ICONS.dice;
 Object.assign(ICONS, {
   table: '<rect x="3" y="3" width="18" height="7.500" rx="2.200"/><rect x="3" y="14" width="7.500" height="7" rx="2.200"/><rect x="14" y="14" width="7" height="7" rx="2.200"/>',
+  sort: '<path d="M8 4v16M4 16l4 4 4-4M16 20V4M12.500 8L16 4l4 4"/>',
   cards: '<rect x="9" y="3" width="12" height="16" rx="2.800"/><path d="M5.700 7.300l-1.200.5A2.200 2.200 0 003.300 10.700l3.500 8.700a2.200 2.200 0 002.900 1.200l1.300-.5"/><path d="M15 7.800l2.300 3.200-2.300 3.200-2.300-3.200z" fill="currentColor" stroke-width="1"/>',
   people: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 010 7M18.500 14.500c2.200 1 3.500 3.300 3.500 6.500"/>',
   heart: '<path d="M12 20.500C6.500 16.500 2.500 13 2.500 8.500A5 5 0 0112 6.500a5 5 0 019.500 2c0 4.500-4 8-9.500 12z"/>',
