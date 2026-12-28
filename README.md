@@ -19,6 +19,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Lira (botão central):** desfazer, dados, ajustes e encerrar. Durante a partida, o histórico fica em Ajustes.
 - **Ajustes:** o que vale para a partida atual (formato, jogadores, temática sonora) e as preferências (turnos, som, Pauta, contadores, lado do menu).
 - **Abas (só fora da partida):** Jogar, Estatísticas, Histórico e Grupo. O nome do grupo, no topo, troca o grupo em todas elas. O perfil fica no topo de Grupo, e Ajustes, na engrenagem.
+- **Estandarte:** cada jogador tem duas cores e um instrumento. Na mesa vale a cor principal; se estiver em uso, a segunda; e por fim a primeira livre.
 - **Estatísticas:** placar por período, recordes e retrospecto de cada jogador.
 - **Histórico:** partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
 - **Comandante:** toque no nome, na área do jogador. A busca aceita português e inglês (dados do Scryfall) e lembra os já usados sem internet.

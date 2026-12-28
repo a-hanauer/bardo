@@ -112,7 +112,7 @@ function nights(list) {
   const by = new Map(); [...list].reverse().forEach(g => { const k = dayName(g.t); by.set(k, [...(by.get(k) || []), g]); });
   return [...by].map(([day, games]) => `<h2 class="split">${day}<small>${games.length > 1 ? `${games.length} partidas, ` : ''}${duration(games.reduce((a, g) => a + g.ms, 0))}</small></h2><div class="group">${games.map(gameRow).join('')}</div>`).join('');
 }
-const chips = (attr, list, now) => `<div class="friends slide">${list.map(([id, label, c]) => `<button class="${c ? '' : 'plain'}" ${c ? `style="--c:${c}"` : ''} data-${attr}="${id}" aria-pressed="${id === now}">${label}</button>`).join('')}</div>`;
+const chips = (attr, list, now) => `<div class="friends slide">${list.map(([id, label, c, p]) => `<button class="${c ? '' : 'plain'}" ${c ? `style="--c:${c}"` : ''} data-${attr}="${id}" aria-pressed="${id === now}">${p ? banner(p) : ''}${label}</button>`).join('')}</div>`;
 
 function records(list) {
   const top = (from, f) => from.reduce((a, g) => !a || f(g) > f(a) ? g : a, null), out = [];
@@ -129,7 +129,7 @@ function board(list) {
   const lead = rank.filter(p => p.wins && p.wins === rank[0].wins), names = lead.map(p => esc(p.name)), of = `${list.length} ${list.length > 1 ? 'partidas' : 'partida'}`;
   const last = list.slice(-5);
   return `${lead.length ? `<div class="fame" style="--a:${lead.length > 1 ? 'var(--paper)' : lead[0].color}"><b>${lead.length > 1 ? 'Empate na ponta' : names[0] + ' lidera'}</b><small>${lead.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}: ` : ''}${lead[0].wins} ${lead[0].wins > 1 ? 'vitórias' : 'vitória'}${lead.length > 1 ? ' cada' : ''} em ${of}</small></div>` : ''}
-    <h2 class="split">Vitórias${last.length > 2 ? `<small>últimas ${last.length}</small>` : ''}</h2><div class="group">${rank.map(p => `<button class="line match" data-who="${p.id}"><u class="crest num" style="--c:${p.color}">${p.wins}</u><span>${esc(p.name)}<small>${Math.round(100 * p.wins / p.games)}% de ${p.games}${titles[p.id] ? ', ' + titles[p.id].title : ''}</small></span>${last.length > 2 ? `<em class="pips">${last.map(g => `<u class="${has(g, p.id) ? '' : 'off'}" ${wonBy(g) === p.id ? `style="background:${p.color}"` : ''}></u>`).join('')}</em>` : ''}${icon('go')}</button>`).join('')}</div>
+    <h2 class="split">Vitórias${last.length > 2 ? `<small>últimas ${last.length}</small>` : ''}</h2><div class="group">${rank.map(p => `<button class="line match" data-who="${p.id}"><b class="tally">${p.wins}</b>${banner(p)}<span>${esc(p.name)}<small>${Math.round(100 * p.wins / p.games)}% de ${p.games}${titles[p.id] ? ', ' + titles[p.id].title : ''}</small></span>${last.length > 2 ? `<em class="pips">${last.map(g => `<u class="${has(g, p.id) ? '' : 'off'}" ${wonBy(g) === p.id ? `style="background:${p.color}"` : ''}></u>`).join('')}</em>` : ''}${icon('go')}</button>`).join('')}</div>
     ${records(list)}`;
 }
 function historyPage() {
@@ -141,7 +141,7 @@ function historyPage() {
   const spans = [['', 'Tudo'], ...(years.length > 1 ? years.map(y => [y, y]) : []), ...months.map(m => [m, MONTHS[+m.slice(5) - 1] + (years.length > 1 ? ' ' + m.slice(2, 4) : '')])];
   screen({ title: placar ? 'Estatísticas' : 'Histórico', key: placar ? 'Estatísticas' : 'Histórico', tab: placar ? 'estatisticas' : 'historico', note: Grupo.sync.code ? esc(Grupo.title()) : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, foot: hist.erased ? toast('Partida apagada') : '',
     body: `${spaces.length > 1 && !opening ? chips('space', spaces.map(id => [id, esc(Grupos.all[id].title())]), Grupo.id) : ''}
-      ${!all.length ? `<p>${placar ? 'O placar aparece depois da primeira partida salva.' : 'Nenhuma partida salva.'} Na partida, toque na lira e em Encerrar para guardar o resultado.</p>` : `${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color])], hist.who) : '') + nights(list)}`}` }, b => {
+      ${!all.length ? `<p>${placar ? 'O placar aparece depois da primeira partida salva.' : 'Nenhuma partida salva.'} Na partida, toque na lira e em Encerrar para guardar o resultado.</p>` : `${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color, p])], hist.who) : '') + nights(list)}`}` }, b => {
     const d = b.dataset, erased = hist.erased; hist.erased = null;
     if (d.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
     if (d.open) return matchPage(d.open, () => historyPage());
@@ -244,7 +244,7 @@ function commanderPage({ who, tint, now, past }, done) {
 }
 
 /* ---------- O jogador ---------- */
-function playerPage(id, back, { colors = false, msg = '' } = {}) {
+function playerPage(id, back, { msg = '' } = {}) {
   const p = Grupo.real(id), s = Grupo.stats()[p.id] || { games: 0, wins: 0, ms: 0, best: 0, placed: 0, foes: {} };
   const me = (Grupo.me() || {}).id === p.id, boss = Grupo.manages(), edits = me || boss;
   const mine = Grupo.list().filter(g => has(g, p.id)), at = g => g.ids.findIndex(x => x && (Grupo.real(x) || {}).id === p.id), fame = epithets(Grupo)[p.id];
@@ -253,10 +253,10 @@ function playerPage(id, back, { colors = false, msg = '' } = {}) {
   const cards = {}; mine.forEach(g => { const i = at(g), list = (g.cmds || [])[i] || []; if (!list.length) return; const k = list.map(t => t.split('|')[0]).sort().join('+'), c = cards[k] = cards[k] || { list, games: 0, wins: 0 }; c.games++; if (g.winner === i) c.wins++; });
   const falls = { c: 0, p: 0, v: 0 }; let first = 0, slow = [0, 0]; mine.forEach(g => { const i = at(g), o = (g.outs || []).find(x => x[0] === i); if (o) falls[o[1]]++; if ((g.falls || []).length > 1 && g.falls[0] === i) first++; if (g.pace && g.pace[i]) { slow[0] += g.pace[i]; slow[1]++; } });
   const cell = (n, one, many) => n ? `<div><b>${n}</b>${n === 1 ? one : many}</div>` : '', facts = cell(first, 'vez, o primeiro a cair', 'vezes, o primeiro a cair') + cell(falls.c, 'queda por comandante', 'quedas por comandante') + cell(falls.p, 'queda por veneno', 'quedas por veneno') + (slow[1] ? `<div><b>${fmt(1000 * slow[0] / slow[1])}</b>por turno, em média</div>` : '');
-  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch" data-act="colors" style="--c:${p.color}" aria-label="Cor" aria-expanded="${colors}" ${edits ? '' : 'disabled'}></button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-    ${colors ? palette(p.color, 'data-paint') : ''}${msg ? `<p role="status">${msg}</p>` : ''}
+  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${msg ? `<p role="status">${msg}</p>` : ''}
     ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
-    ${edits ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
+    ${edits ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em>${INSTRUMENTS[arms(p).ins][0]}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
     ${s.games ? `<div class="stats"><div><b>${s.wins}/${s.games}</b>vitórias</div><div><b>${Math.round(100 * s.wins / s.games)}%</b>de vitórias</div><div><b>${s.placed ? (s.sum / s.placed).toFixed(1).replace('.', ',') + 'º' : '–'}</b>posição média</div>
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${duration(s.ms / s.games)}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>` : '<p>Ainda sem partidas salvas.</p>'}
     ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
@@ -265,10 +265,9 @@ function playerPage(id, back, { colors = false, msg = '' } = {}) {
     ${mine.length ? `<h2>Últimas partidas</h2><div class="group">${mine.slice(-3).reverse().map(gameRow).join('')}${mine.length > 3 ? linkRow('data-act="all"', `Ver as ${mine.length}`) : ''}</div>` : ''}`,
     foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {
     const act = b.dataset.act;
-    if (b.dataset.paint) { Grupo.edit(p.id, { color: PALETTE[+b.dataset.paint] }); return playerPage(p.id, back); }
     if (b.dataset.open) return matchPage(b.dataset.open, () => playerPage(p.id, back));
     if (act === 'all') { Object.assign(hist, { tab: 'partidas', who: p.id }); return historyPage(); }
-    if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
+    if (act === 'arms') return bannerPage(p.id, () => playerPage(p.id, back));
     if (act === 'tune') return themePage(p.id, () => playerPage(p.id, back));
     if (act === 'swap') return whoPage(goUp);
     if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));

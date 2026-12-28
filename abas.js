@@ -29,10 +29,10 @@ function groupMenu() {
 function groupTab() {
   if (!Grupos.ids.length) return groupsPage();
   const g = Grupo, shared = !!g.sync.code; g.fresh(); const me = shared && g.me(), list = g.roster().filter(p => !me || p.id !== me.id);
-  const row = p => `<button class="line match" data-who="${p.id}"><u class="crest num" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</u><span>${esc(p.name)}<small>${[p.owner ? 'dono' : '', p.games ? `${p.wins} ${p.wins === 1 ? 'vitória' : 'vitórias'} em ${p.games}` : 'ainda sem partidas'].filter(Boolean).join(', ')}</small></span>${icon('go')}</button>`;
+  const row = p => `<button class="line match" data-who="${p.id}">${banner(p)}<span>${esc(p.name)}<small>${[p.owner ? 'dono' : '', p.games ? `${p.wins} ${p.wins === 1 ? 'vitória' : 'vitórias'} em ${p.games}` : 'ainda sem partidas'].filter(Boolean).join(', ')}</small></span>${icon('go')}</button>`;
   const lost = { offline: 'Sem internet. O que mudar aqui será enviado depois.', error: 'A sincronização falhou.' }[g.status];
   const el = screen({ title: 'Grupo', key: 'aba-grupo', tab: 'grupo', upright: true, tint: TINT.paper,
-    body: `${shared ? `<div class="group">${me ? `<button class="line match" data-who="${me.id}"><u class="crest num" style="--c:${me.color}">${esc(me.name[0].toUpperCase())}</u><span>${esc(me.name)}<small>Meu perfil: nome, cor e tema</small></span>${icon('go')}</button>` : linkRow('data-act="who"', 'Dizer quem sou eu')}</div>` : '<p>Sem grupo, jogadores e partidas ficam só neste aparelho.</p>'}
+    body: `${shared ? `<div class="group">${me ? `<button class="line match" data-who="${me.id}">${banner(me)}<span>${esc(me.name)}<small>Meu perfil: estandarte e tema</small></span>${icon('go')}</button>` : linkRow('data-act="who"', 'Dizer quem sou eu')}</div>` : '<p>Sem grupo, jogadores e partidas ficam só neste aparelho.</p>'}
       <h2 class="split">Jogadores${shared ? `<button class="nav invite" data-act="share" aria-label="Convidar para o grupo">${icon('share')}</button>` : ''}</h2><div class="group">${list.map(row).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div><p class="copied" role="status"></p>
       ${shared ? `<div class="group">${linkRow('data-act="info"', 'Detalhes do grupo', g.isOwner() ? 'Você é o dono' : '')}</div>` : ''}${lost ? `<p>${lost}</p>` : ''}` }, b => {
     const d = b.dataset, act = d.act, home = () => { Grupos.use(g.id); groupTab(); };

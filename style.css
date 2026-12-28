@@ -758,3 +758,24 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .invite{color:var(--paper)}
 .invite .ic{width:22px;height:22px}
 .copied{text-align:center}.copied:empty{display:none}
+
+/* Estandarte */
+.banner{flex:none;width:26px;height:29.500px;display:block;overflow:visible}
+.banner .left{fill:var(--b1)}.banner .right{fill:var(--b2)}.banner rect{fill:#8A83A0}.banner .sign{fill:var(--ink)}
+.line:has(.banner){min-height:56px;padding:8px 16px;gap:12px}
+.tally{flex:none;min-width:18px;text-align:center;font:800 22px/1 Numeros,serif;color:var(--paper)}
+.friends button:has(.banner)::before{display:none}
+.friends button:has(.banner){padding-left:14px}
+/* Escolhido, o botão já é da cor da pessoa: o pano fica escuro e o instrumento, na cor */
+.friends button[aria-pressed="true"] .banner :is(.left,.right,rect){fill:var(--ink)}
+.friends button[aria-pressed="true"] .banner .sign{fill:var(--c)}
+.swatch.held{background:var(--card);display:grid;place-items:center}
+.hoist{flex:none;display:grid;place-items:center;padding:4px 0}
+.hoist .banner{width:96px;height:109px}
+.palette button:disabled{opacity:.22}
+.band button{height:56px;background:var(--card);color:var(--paper);display:grid;place-items:center}
+.band button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:none}
+.instrument{width:32px;height:32px;overflow:visible;display:block}
+.hoist~h2{margin-top:2px;margin-bottom:-4px}
+.hoist~.palette{padding:0}
+.swatch.held .banner{width:32px;height:36px}
