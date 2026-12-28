@@ -120,7 +120,7 @@ const Som = {
     const q = this.fifth(), t = this.third();
     [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, when + i * .018, .8, side * (1 - i / 6), 0, 'full'));
     [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + .42 + i * .022, .95, side * (1 - i / 4), 1.4, 'full'));
-    this.beat(this.set().blow, when + SNAP, .9, side * .5);
+    this.beat(this.set().blow, when + SNAP, .65, side * .3);
     this.snap(side, when + SNAP);
   },
   /* A corda arrebenta: o estalo seco e a ponta solta, que afrouxa e desafina */
@@ -141,7 +141,7 @@ const Som = {
   /* O tema de quem venceu, em quatro compassos (musica.js). Devolve a duração */
   hymn(p) { this.dark = false; const a = Musica.anthem(this.phrase(p), this.scale, this.seed); this.perform(a); return a.total; },
   strike(n, when, to) {
-    if (n.snap) { this.snap(n.side, when, to); this.beat(this.set().blow, when, .8, n.side * .5, to); }
+    if (n.snap) { this.snap(n.side, when, to); this.beat(this.set().blow, when, .6, n.side * .3, to); }
     else if (n.beat) this.beat(n.beat, when, n.v * .7, n.side, to);
     else this.note(n.s, when, n.v * .7, n.side, n.len, to, n.part);
   },

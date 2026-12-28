@@ -18,6 +18,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
 - **Lira (botão central):** desfazer, dados, ajustes e encerrar. O histórico fica em Ajustes.
 - **Ajustes:** o que vale para a partida atual (formato, jogadores, temática sonora) e as preferências (turnos, som, Pauta, contadores, lado do menu).
+- **Temáticas sonoras:** oito, em `timbres.js`, cada uma com instrumentos, percussão e sala próprios, gerados na hora, sem arquivos.
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
 
 - **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica no Histórico.
