@@ -142,6 +142,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .body>.tabs{flex:none;width:100%}
 .tabs button{flex:1;height:44px;border-radius:22px;font-size:var(--t3);font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff}
 .tabs button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
+.tabs.named button{font-size:var(--t2);line-height:1.15;padding:0 8px;height:auto;min-height:44px}
 .top{flex:none;width:100%;display:flex;align-items:center;gap:10px}
 .top h2{flex:1;justify-content:flex-start}
 .me{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--c);color:var(--ink);border-radius:14px;padding:0 16px;line-height:44px;font-weight:800;font-size:var(--t3)}
@@ -207,6 +208,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .label{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;min-width:0;font-size:var(--t1);line-height:1.25}
 .label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .label b{font-weight:800}
+.label .card{white-space:normal;text-align:left;line-height:1.1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .page.flat{padding-left:16px;padding-right:16px}
 .page{position:absolute;background:var(--bg);color:#fff;display:flex;flex-direction:column;gap:16px;padding:10px 10px max(10px,calc(var(--sab) - 6px))}
 .page header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px}

@@ -64,17 +64,18 @@ const minus = v => String(v).replace('-', '−'), rounds = n => n ? `, ${n} ${n 
 
 function resultPage(count = state.count) {
   const { winner, ms, song } = state.result, m = tableMatch(), id = 'g' + began(), can = Grupos.use(matchSpace()).games[id] && Grupo.edits(id);
-  screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds),
+  const el = screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds),
     body: `${chartOf(m)}
       <div class="legend">${m.lives.map((v, i) => `<span style="--c:${color(i)}"><i class="cut">${name(i)}</i><b>${minus(v)}</b></span>`).join('')}</div>
       <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
       ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
-    foot: `<button class="wide" data-act="again">Voltar ao início</button>${can ? '<button class="wide dark" data-act="fix">Corrigir o resultado</button>' : ''}` }, b => {
+    foot: `<button class="wide" data-act="more">Revanche</button><div class="twins"><button class="wide dark" data-act="again">Início</button>${can ? '<button class="wide dark" data-act="fix">Corrigir</button>' : ''}</div>` }, b => {
     const act = b.dataset.act;
     if (act === 'listen') return score(() => resultPage(count));
     if (act === 'image') return saveImage(m);
     if (act === 'film') return filmPage(() => resultPage(count));
     if (act === 'fix') { Grupos.use(matchSpace()); return editPage(id, () => resultPage(count)); }
+    if (act === 'more') return panels.some((_, i) => seatCards(i).length) ? dialog(el, { title: 'Manter os decks?', yes: 'Manter', no: 'Trocar', otherwise: () => rematch(false) }, (_, shut) => { shut(); rematch(true); }) : rematch(true);
     if (act === 'again') goHome();
   });
 }
@@ -253,7 +254,7 @@ function editPage(id, back, e = null) {
 const seatCards = i => (state.cmds && state.cmds[i]) || [];
 function seatCommander(i) {
   const p = Grupos.use(matchSpace()).find(rawName(i));
-  commanderPage({ who: name(i), tint: color(i), now: seatCards(i), decks: () => p ? Decks.ready(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); playerSheet(i); });
+  commanderPage({ who: name(i), tint: color(i), now: seatCards(i), decks: () => p ? Decks.ready(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); update(); playerSheet(i); });
 }
 const MANA = { W: '#EDEFD6', U: '#4F99F9', B: '#8D7FA8', R: '#FA5F3B', G: '#5CC879' };
 const manaDots = list => `<em class="mana">${[...'WUBRG'].filter(k => list.some(c => (c.c || '').includes(k))).map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>`;

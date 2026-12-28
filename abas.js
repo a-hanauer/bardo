@@ -4,7 +4,7 @@ let tabNow = 'jogar';
 const TABS = [['jogar', 'Jogar', 'cards'], ['estatisticas', 'Estatísticas', 'stats'], ['historico', 'Histórico', 'hist'], ['grupo', 'Grupo', 'people']];
 const navBar = on => `<nav class="nave" aria-label="Seções">${TABS.map(([k, t, i]) => `<button data-tab-to="${k}" ${k === on ? 'aria-current="page"' : ''} aria-label="${t}">${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
 function openTab(k = tabNow) {
-  tabNow = k; choosing = false; drawer = null; editing = null; quiet(); hist.erased = null;
+  tabNow = k; choosing = false; drawer = null; quiet(); hist.erased = null;
   if (k === 'jogar') return homePage();
   Grupos.use(matchSpace()); if (k === 'grupo') return groupTab(); hist.tab = k === 'historico' ? 'partidas' : 'placar'; historyPage();
 }
