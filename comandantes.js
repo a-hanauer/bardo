@@ -52,8 +52,8 @@ const Cartas = (() => {
   return { search, learn, keep, pack, read, typed, stop: () => { turn++; }, named: list => (list || []).map(t => read(t).n).join(' + ') };
 })();
 
-/* Os decks de cada jogador. A lista nasce das partidas; a ficha guarda só o que foi dito à mão: { c: um ou dois comandantes, t: quando, off: desmontado }.
-   Deck desmontado sai da hora de escolher e continua nas estatísticas. Se voltar a jogar depois disso, volta sozinho. Os de quem usa o aparelho somam todos os grupos. */
+/* Os decks de cada jogador. A lista nasce das partidas; a ficha guarda só o que foi dito à mão: { c: um ou dois comandantes, t: quando, off: removido }.
+   Deck removido sai da hora de escolher e continua nas estatísticas. Se voltar a jogar depois disso, volta sozinho. Os de quem usa o aparelho somam todos os grupos. */
 const Decks = {
   key: list => list.map(t => t.split('|')[0]).sort().join('+'),
   clean: x => (Array.isArray(x) ? x : []).filter(d => d && Array.isArray(d.c)).slice(0, 60).map(d => ({ c: d.c.slice(0, 2).map(c => String(c).slice(0, 125)).filter(Boolean), t: Number.isFinite(d.t) ? d.t : 0, ...(d.off ? { off: 1 } : {}) })).filter(d => d.c.length),
@@ -82,7 +82,7 @@ const Decks = {
     const by = this.order(), name = d => Cartas.named(d.c), abc = (a, b) => name(a).localeCompare(name(b));
     return [...list].sort({ t: (a, b) => b.t - a.t, n: abc, c: (a, b) => this.hue(a.c).localeCompare(this.hue(b.c)) || abc(a, b), w: (a, b) => b.wins - a.wins || b.games - a.games || abc(a, b) }[by]);
   },
-  // off: true desmonta, false monta, null esquece o que foi dito
+  // off: true remove, false põe de volta, null esquece o que foi dito
   say(id, c, off) {
     const p = Grupo.real(id), k = this.key(c), rest = this.said(p).filter(s => this.key(s.c) !== k), decks = (off === null ? rest : [...rest, { c, t: Date.now(), ...(off ? { off: 1 } : {}) }]).slice(-60);
     if (this.mine(p)) Grupos.setSelf({ decks }); else Grupo.edit(p.id, { decks });

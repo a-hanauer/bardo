@@ -293,20 +293,19 @@ function commanderPage({ who, tint, now, decks }, done) {
   const el = screen({ title: 'Comandante', note: who, upright: true, tint, back: end, body: PICKER, foot: '<button class="wide" data-act="ok">Pronto</button>' }, b => { if (!pick.tap(b) && b.dataset.act === 'ok') end(); });
   const pick = deckPicker(el, { now, decks, taken: done });
 }
-/* Os decks de alguém: montar, desmontar, montar de novo */
+/* Os decks de alguém: adicionar e remover. O removido sai da hora de escolher; as partidas dele ficam */
 function decksPage(id, back) {
-  const p = Grupo.real(id), all = Decks.sort(Decks.of(p.id)), many = off => all.filter(d => !!d.off === off).length, here = () => { const y = $('.list', layer).scrollTop; decksPage(id, back); $('.list', layer).scrollTop = y; };
-  const row = (d, k) => `<div class="line deck"><span>${esc(Cartas.named(d.c))}<small>${d.games ? `${d.wins} ${d.wins === 1 ? 'vitória' : 'vitórias'} em ${d.games} ${d.games === 1 ? 'partida' : 'partidas'}` : 'Ainda não jogou'}${d.off ? '' : manaDots(d.c.map(Cartas.read))}</small></span><button class="act" data-turn="${k}">${d.off ? 'Remontar' : d.games ? 'Desmontar' : 'Tirar'}</button></div>`;
-  const group = off => all.map((d, k) => [d, k]).filter(([d]) => !!d.off === off).map(([d, k]) => row(d, k)).join(''), on = group(false), off = group(true);
+  const p = Grupo.real(id), all = Decks.sort(Decks.of(p.id).filter(d => !d.off)), here = () => { const y = $('.list', layer).scrollTop; decksPage(id, back); $('.list', layer).scrollTop = y; };
+  const row = (d, k) => `<div class="line deck"><span>${esc(Cartas.named(d.c))}<small>${d.games ? `${d.wins} ${d.wins === 1 ? 'vitória' : 'vitórias'} em ${d.games} ${d.games === 1 ? 'partida' : 'partidas'}` : 'Ainda não jogou'}${manaDots(d.c.map(Cartas.read))}</small></span><button class="bin" data-bin="${k}" aria-label="Remover ${esc(Cartas.named(d.c))}">${icon('trash')}</button></div>`;
   const el = screen({ title: 'Comandantes', note: esc(p.name), upright: true, tint: p.color, back,
-    body: `${on ? `${sortRow(many(false), all.length > 1)}<div class="group">${on}</div>` : '<p>Nenhum deck montado. Os comandantes das partidas salvas aparecem aqui sozinhos.</p>'}
-      ${off ? `<h2>Desmontados</h2><div class="group past">${off}</div><p>Não aparecem na hora de escolher. As partidas e as vitórias continuam nas estatísticas.</p>` : ''}`,
+    body: all.length ? `${sortRow(all.length, all.length > 1)}<div class="group">${all.map(row).join('')}</div>` : '<p>Nenhum deck por aqui. Os comandantes das próximas partidas salvas aparecem sozinhos.</p>',
     foot: '<button class="wide" data-act="add">Adicionar comandante</button>' }, b => {
     if (b.dataset.act === 'add') return commanderPage({ who: esc(p.name), tint: p.color, now: [] }, list => { if (list.length) Decks.say(p.id, list, false); here(); });
     if (b.dataset.order) { Decks.turn(); return here(); }
-    const d = all[+b.dataset.turn]; Decks.say(p.id, d.c, d.off ? false : d.games ? true : null); here();
+    const d = all[+b.dataset.bin];
+    dialog(el, { title: `Remover ${esc(Cartas.named(d.c))}?`, yes: 'Remover', risky: true, body: d.games ? '<p>Sai da lista de decks. As partidas e as vitórias continuam nas estatísticas.</p>' : '' }, (_, shut) => { shut(); Decks.say(p.id, d.c, d.games ? true : null); here(); });
   });
-  Cartas.learn(all.flatMap(d => d.c), () => { if (el.isConnected) here(); });
+  Cartas.learn(all.flatMap(d => d.c), () => { if (el.isConnected && !$('.veil', el)) here(); });
 }
 const deckRow = id => { const n = Decks.ready(id).length; return `<button class="line" data-act="decks">${icon('cards').replace('"ic"', '"ic lead"')}<span>Comandantes</span><em>${n || 'Adicionar'}</em>${icon('go')}</button>`; };
 
@@ -318,7 +317,6 @@ function playerPage(id, back, { msg = '' } = {}) {
   const foes = Object.entries(s.foes).map(([k, f]) => ({ ...Grupo.people[k], ...f })).filter(f => !f.gone && f.ahead + f.behind).sort((a, b) => b.games - a.games);
   const gap = f => f.ahead - f.behind, ends = foes.filter(f => f.games > 2).sort((a, b) => gap(a) - gap(b)), worst = ends[0] && gap(ends[0]) < 0 ? ends[0].id : null, prey = ends.length && gap(ends[ends.length - 1]) > 0 ? ends[ends.length - 1].id : null;
   const cards = {}; mine.forEach(g => { const i = at(g), list = (g.cmds || [])[i] || []; if (!list.length) return; const k = Decks.key(list), c = cards[k] = cards[k] || { list, games: 0, wins: 0 }; c.games++; if (g.winner === i) c.wins++; });
-  const gone = new Set(Decks.of(p.id).filter(d => d.off).map(d => Decks.key(d.c)));
   const falls = { c: 0, p: 0, v: 0 }; let first = 0, slow = [0, 0]; mine.forEach(g => { const i = at(g), o = (g.outs || []).find(x => x[0] === i); if (o) falls[o[1]]++; if ((g.falls || []).length > 1 && g.falls[0] === i) first++; if (g.pace && g.pace[i]) { slow[0] += g.pace[i]; slow[1]++; } });
   const cell = (n, one, many) => n ? `<div><b>${n}</b>${n === 1 ? one : many}</div>` : '', facts = cell(first, 'vez, o primeiro a cair', 'vezes, o primeiro a cair') + cell(falls.c, 'queda por comandante', 'quedas por comandante') + cell(falls.p, 'queda por veneno', 'quedas por veneno') + (slow[1] ? `<div><b>${fmt(1000 * slow[0] / slow[1])}</b>por turno, em média</div>` : '');
   const el = screen({ title: me ? 'Meu desempenho' : 'Jogador', tint: p.color, upright: true, back, body: `${me ? `<div class="group"><button class="line match" data-act="profile">${banner(p)}<span>${esc(p.name)}<small>Editar meu perfil</small></span>${icon('go')}</button></div>` : `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="${NAME}" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>`}
@@ -328,7 +326,7 @@ function playerPage(id, back, { msg = '' } = {}) {
     ${s.games ? `<div class="stats"><div><b>${s.wins}/${s.games}</b>vitórias</div><div><b>${Math.round(100 * s.wins / s.games)}%</b>de vitórias</div><div><b>${s.placed ? (s.sum / s.placed).toFixed(1).replace('.', ',') + 'º' : '–'}</b>posição média</div>
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${duration(s.ms / s.games)}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>` : '<p>Ainda sem partidas salvas.</p>'}
     ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
-    ${Object.keys(cards).length ? `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${Object.values(cards).sort((a, b) => b.games - a.games || b.wins - a.wins).map(c => `<div class="line duel"><span>${esc(Cartas.named(c.list))}${gone.has(Decks.key(c.list)) ? '<small>desmontado</small>' : ''}</span><b>${c.wins}/${c.games}</b></div>`).join('')}${me ? linkRow('data-act="decks"', 'Gerenciar meus comandantes') : ''}</div>` : ''}
+    ${Object.keys(cards).length ? `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${Object.values(cards).sort((a, b) => b.games - a.games || b.wins - a.wins).map(c => `<div class="line duel"><span>${esc(Cartas.named(c.list))}</span><b>${c.wins}/${c.games}</b></div>`).join('')}${me ? linkRow('data-act="decks"', 'Gerenciar meus comandantes') : ''}</div>` : ''}
     ${facts ? `<h2>${first || falls.c || falls.p ? 'Como cai' : 'Ritmo'}</h2><div class="stats">${facts}</div>` : ''}
     ${mine.length ? `<h2>Últimas partidas</h2><div class="group">${mine.slice(-3).reverse().map(gameRow).join('')}${mine.length > 3 ? linkRow('data-act="all"', `Ver as ${mine.length}`) : ''}</div>` : ''}`,
     foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {

@@ -100,22 +100,27 @@ function homePage() {
     } });
   }
 }
-// Alguém que ainda não está na lista: o nome vem num diálogo, a pessoa entra na lista e já senta. Nome que já existe só senta
-function newcomer(el, i) {
-  const vv = window.visualViewport, veil = document.createElement('div'); veil.className = 'veil';
-  veil.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="newName"><h2 id="newName">Novo jogador</h2><div class="person"><input maxlength="${NAME}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div><p role="status"></p>
-    <div class="twins"><button class="wide dark" data-say="no">Cancelar</button><button class="wide" data-say="ok">Adicionar</button></div></div>`;
+// Diálogo por cima da página. ok devolve o que está errado, ou nada quando deu certo
+function dialog(el, { title, body = '', yes, risky = false }, ok) {
+  const vv = window.visualViewport, veil = document.createElement('div'), was = document.activeElement; veil.className = 'veil';
+  veil.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogName"><h2 id="dialogName">${title}</h2>${body}<p role="status"></p>
+    <div class="twins"><button class="wide dark" data-say="no">Cancelar</button><button class="wide${risky ? ' risky' : ''}" data-say="ok">${yes}</button></div></div>`;
   el.append(veil); const input = $('input', veil), above = () => { veil.style.setProperty('--keys', (vv ? Math.max(0, innerHeight - vv.height) / unit : 0) + 'px'); scrollTo(0, 0); };
   const shut = () => { if (vv) vv.removeEventListener('resize', above); veil.remove(); };
-  const ok = () => {
-    const name = input.value.trim(); if (!name || /^jogador \d$/i.test(name)) { $('p', veil).textContent = 'Escreva o nome.'; return input.focus(); }
-    let p = Grupo.find(name); if (!p) { const id = Grupo.byName(name, color(i)); p = Grupo.people[id]; if (p.name === name) Grupo.edit(id, newArms()); } // quem saiu da lista volta com o estandarte que tinha
-    input.blur(); shut(); if (seatOf(p) !== i) seatPerson(i, p.id); build(); drawer = i; deckStep = !seatCards(i).length; saveCfg(); update(); homePage();
-  };
-  veil.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if (e.target === veil || b && b.dataset.say === 'no') shut(); else if (b) ok(); };
-  veil.onkeydown = e => { if (e.key === 'Enter' && e.target === input) ok(); if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+  const go = () => { const wrong = ok(input && input.value.trim(), shut); if (wrong) { $('[role=status]', veil).textContent = wrong; if (input) input.focus(); } };
+  const no = () => { shut(); if (was && was.isConnected) was.focus({ preventScroll: true }); };
+  veil.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if (e.target === veil || b && b.dataset.say === 'no') no(); else if (b) go(); };
+  veil.onkeydown = e => { if (e.key === 'Enter' && e.target === input) go(); if (e.key === 'Escape') { e.stopPropagation(); no(); } };
   if (vv) vv.addEventListener('resize', above);
-  input.focus({ preventScroll: true });
+  (input || $('[data-say=no]', veil)).focus({ preventScroll: true });
+}
+// Alguém que ainda não está na lista: a pessoa entra na lista e já senta. Nome que já existe só senta
+function newcomer(el, i) {
+  dialog(el, { title: 'Novo jogador', yes: 'Adicionar', body: `<div class="person"><input maxlength="${NAME}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>` }, (name, shut) => {
+    if (!name || /^jogador \d$/i.test(name)) return 'Escreva o nome.';
+    let p = Grupo.find(name); if (!p) { const id = Grupo.byName(name, color(i)); p = Grupo.people[id]; if (p.name === name) Grupo.edit(id, newArms()); } // quem saiu da lista volta com o estandarte que tinha
+    shut(); if (seatOf(p) !== i) seatPerson(i, p.id); build(); drawer = i; deckStep = !seatCards(i).length; saveCfg(); update(); homePage();
+  });
 }
 // A mesa desliza de onde estava para onde vai ficar
 function glide(el, from) {
