@@ -11,12 +11,18 @@ function openTab(k = tabNow) {
 // As abas seguem o grupo da partida. Em "Sem grupo", a aba Grupo mostra o primeiro, se houver
 const tabSpace = k => k === 'grupo' && matchSpace() === 'local' && Grupos.ids.length ? Grupos.ids[0] : matchSpace();
 
-let choosing = false; // com o nome do grupo tocado, a aba mostra a lista de grupos no lugar dos jogadores
+/* O nome do grupo, no título de Histórico e de Grupo, é o seletor: tocado, a lista de grupos toma o lugar do conteúdo */
+let choosing = false;
+const groupList = ids => `<div class="group" role="radiogroup" aria-label="Grupo">${ids.map(id => `<button class="line" role="radio" aria-checked="${id === Grupo.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${id === 'local' ? 'Só neste aparelho' : people(Grupos.all[id].roster().length)}</small></span>${id === Grupo.id ? icon('check') : ''}</button>`).join('')}</div>`;
+function titlePicker(el, label) {
+  const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${esc(Grupo.title())}: ${label}"><span>${h.innerHTML}</span>${icon('down')}</button>`;
+  const name = $('h1 span', el); for (let f = 30; name.scrollWidth > name.clientWidth && f > 22; f--) name.style.fontSize = f - 1 + 'px'; // nome comprido encolhe antes de ser cortado
+}
 function groupTab() {
   const g = Grupo; if (!g.sync.code) return groupsPage();
   g.fresh(); const me = g.me(), list = g.roster().filter(p => !me || p.id !== me.id);
   const row = p => `<button class="line match" data-who="${p.id}"><u class="crest num" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</u><span>${esc(p.name)}<small>${[p.owner ? 'dono' : '', p.games ? `${p.wins} ${p.wins === 1 ? 'vitória' : 'vitórias'} em ${p.games}` : 'ainda sem partidas'].filter(Boolean).join(', ')}</small></span>${icon('go')}</button>`;
-  const groups = () => `<div class="group" role="radiogroup" aria-label="Grupo">${Grupos.ids.map(id => `<button class="line" role="radio" aria-checked="${id === g.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${people(Grupos.all[id].roster().length)}</small></span>${id === g.id ? icon('check') : ''}</button>`).join('')}</div>
+  const groups = () => `${groupList(Grupos.ids)}
       <div class="group">${linkRow('data-act="info"', 'Detalhes deste grupo', g.isOwner() ? 'Você é o dono' : '')}</div>
       <div class="group">${linkRow('data-act="create"', 'Criar um grupo', '', '', 'plus')}${linkRow('data-act="join"', 'Entrar com um código')}</div>`;
   const el = screen({ title: esc(g.title()), key: choosing ? 'aba-grupos' : 'aba-grupo', tab: 'grupo', upright: true, tint: TINT.paper, note: { offline: 'Sem internet', error: 'A sincronização falhou' }[g.status] || '',
@@ -34,9 +40,7 @@ function groupTab() {
     if (act === 'create') return createPage();
     if (act === 'join') return groupsPage();
   });
-  // O próprio título abre a escolha. Nome comprido encolhe antes de ser cortado
-  const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${esc(g.title())}: trocar de grupo, ver detalhes ou criar"><span>${h.innerHTML}</span>${icon('down')}</button>`;
-  const name = $('h1 span', el); for (let f = 30; name.scrollWidth > name.clientWidth && f > 22; f--) name.style.fontSize = f - 1 + 'px';
+  titlePicker(el, 'trocar de grupo, ver detalhes ou criar');
 }
 async function shareCode(g, copied) {
   const text = g.pretty(g.sync.code);
