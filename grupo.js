@@ -55,7 +55,24 @@ const Space = {
 
   /* ---- quem usa este aparelho, e quem criou o grupo ---- */
   me() { const p = this.sync.me && this.real(this.sync.me); return p && !p.gone ? p : null; },
-  setMe(id) { this.sync.me = id; if (this.sync.made && !this.people[id].owner) this.edit(id, { owner: true }); this.store(); },
+  // Ao dizer quem é, a pessoa leva o perfil dela para a ficha. Se tocou no nome errado e trocou depois, a ficha errada volta a ser o que era
+  setMe(id) {
+    const last = this.sync.me, was = this.sync.was, look = p => ({ name: p.name, color: p.color, two: p.two, ins: p.ins, tune: p.tune });
+    if (last && last !== id && was && was.id === last && this.people[last]) {
+      if (this.key(was.look.name) === this.key(this.people[last].name) && !(this.stats()[last] || {}).games) this.remove(last); // ficha criada só para ela, sem partidas: some
+      else this.edit(last, { ...was.look, owner: false });
+    }
+    if (last !== id) this.sync.was = Grupos.self ? { id, look: look(this.people[id]) } : null;
+    this.sync.me = id; if (this.sync.made && !this.people[id].owner) this.edit(id, { owner: true });
+    this.store(); if (Grupos.self) this.wear(); else Grupos.setSelf(Grupos.lookOf(this.people[id]));
+  },
+  // O perfil vale em todos os grupos; esta é a cópia dele na ficha deste. Se outra pessoa daqui já usa o nome, só o nome fica como estava
+  wear() {
+    const p = this.me(), s = Grupos.self; if (!p || !s) return true;
+    const other = this.find(s.name), taken = !!other && other.id !== p.id, to = { name: taken ? p.name : s.name, color: s.color, two: s.two, ins: s.ins, tune: s.tune };
+    if (['name', 'color', 'two', 'ins'].some(k => p[k] !== to[k]) || String(p.tune || '') !== String(to.tune || '')) this.edit(p.id, to);
+    return !taken;
+  },
   // O dono é o aparelho que criou o grupo, ou outro que digitou o código do dono. Dizer que se é o criador não basta
   isOwner() { return !!this.sync.made; },
   hasOwner() { return !!this.sync.made || !!(this.games.info || {}).key; },
@@ -105,7 +122,7 @@ const Space = {
   // Leva para este grupo o que foi salvo sem grupo
   bring(from) {
     from.list().forEach(g => this.save({ ...g, names: g.names.map((n, i) => { const p = g.ids[i] && from.real(g.ids[i]); return p ? p.name : n; }) }));
-    from.people = {}; from.games = {}; from.sync.me = null; from.store();
+    from.people = {}; from.games = {}; from.sync.me = null; from.store(); Grupos.settle();
   },
   // Quem salvou a partida pode corrigi-la por alguns minutos. Depois, só o dono
   FIX: 10 * 60000,
@@ -254,6 +271,7 @@ const Space = {
 let Grupo; // o espaço em uso
 const Grupos = {
   all: {}, ids: [], auth: {}, asking: null, // ids: os códigos, na ordem em que a pessoa entrou
+  self: null, // o perfil de quem usa o aparelho: nome, cores, símbolo e tema. Um só, para todos os grupos
   open(id, data = {}) { const g = Object.create(Space); g.id = id; this.all[id] = g; return g.load(data); },
   load() {
     const saved = readKey('bardo.spaces');
@@ -267,11 +285,27 @@ const Grupos = {
       if (sync.code) { this.ids = [sync.code]; this.open(sync.code, data); }
       Object.values(this.all).forEach(g => g.store()); this.store();
     }
-    this.use(this.ids[0]);
+    const s = saved && saved.me; if (s && s.name) this.self = { ...s, color: tone(s.color), two: tone(s.two) };
+    // Até a versão 68 cada grupo tinha o seu perfil: vale o do primeiro grupo, aplicado nos outros
+    else { const p = this.ids.map(id => this.all[id].me()).find(Boolean); if (p) { this.self = this.lookOf(p); this.store(); this.each(g => g.wear()); } }
+    this.settle(); this.use(this.ids[0]);
   },
-  store() { try { localStorage.setItem('bardo.spaces', JSON.stringify({ ids: this.ids, auth: this.auth })); } catch (e) { /* segue em memória */ } },
+  lookOf(p) { return { name: p.name, ...arms(p), ...(p.tune ? { tune: p.tune } : {}) }; },
+  // Quem tem perfil também está na lista de "Sem grupo"
+  settle() { const g = this.all.local, s = this.self; if (!s) return; if (!g.me()) g.sync.me = g.byName(s.name, s.color); g.wear(); g.store(); },
+  // Muda o perfil e leva a mudança a todos os grupos. Devolve os grupos onde o nome já era de outra pessoa
+  setSelf(change) {
+    this.self = { ...this.self, ...change }; this.store();
+    const table = this.all[matchSpace()], was = table.me(), before = was && was.name; this.settle();
+    const kept = this.ids.filter(id => !this.all[id].wear()).map(id => this.all[id].title()), now = table.me();
+    if (before && now && cfg.players.some(q => table.key(q.name) === table.key(before))) {
+      cfg.players.forEach((q, i) => { if (table.key(q.name) !== table.key(before)) return; q.name = now.name; if (opening && i < state.count && !state.events.length) takeHue(i, now); }); // já sentado, antes de começar: a mesa acompanha
+      saveCfg(); update();
+    }
+    return kept;
+  },
+  store() { try { localStorage.setItem('bardo.spaces', JSON.stringify({ ids: this.ids, auth: this.auth, me: this.self })); } catch (e) { /* segue em memória */ } },
   use(id) { return (Grupo = this.all[id] || this.all.local); },
-  mine() { for (const id of this.ids) { const p = this.all[id].me(); if (p) return p; } return null; }, // como a pessoa se chama nos outros grupos
   enter(code, made) { const g = this.open(code, { sync: { code, made } }); this.ids.push(code); this.store(); g.store(); return this.use(code); },
   async create(title) {
     const S = Space, key = S.newKey(), code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => S.letters[b % 32]).join(''), mark = await S.lock.call({ id: code }, key); // o grupo já nasce trancado

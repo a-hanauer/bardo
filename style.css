@@ -811,3 +811,4 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .menu small{margin-top:4px}
 .side:has(.foot) .flow:has(.hoist){display:flex;flex-direction:column;gap:12px}
 .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}
+.side .flow:has(.hoist):has(.person){display:flex;flex-direction:column;gap:12px}

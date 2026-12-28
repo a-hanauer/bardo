@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 68; // a mesma do CACHE em sw.js
+const VERSION = 69; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1087,9 +1087,9 @@ function renameSeats(from, to) { if (Grupo.id !== matchSpace()) return; cfg.play
 
 /* ---------- Quem é você: ao entrar num grupo ou abrir o perfil pela primeira vez ---------- */
 function whoPage(done, { typed = '', look = null, msg = '' } = {}) {
-  const list = Grupo.roster(), other = !typed && !look && Grupos.mine(); // nome e estandarte de outro grupo já vêm preenchidos
-  if (other && !Grupo.find(other.name)) { typed = other.name; look = arms(other); }
-  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div><h2>Não estou na lista</h2>` : '<p>Seu nome e seu estandarte aparecem para todos do grupo.</p>'}
+  if (Grupos.self) return herePage(done);
+  const list = Grupo.roster();
+  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div><h2>Não estou na lista</h2>` : '<p>Seu nome e seu estandarte valem em todos os seus grupos.</p>'}
     <div class="person"><input maxlength="${NAME}" value="${esc(typed)}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}`,
     foot: '<button class="wide" data-act="ok">Pronto</button><button class="wide dark" data-act="skip">Agora não</button>' }, b => {
@@ -1100,10 +1100,41 @@ function whoPage(done, { typed = '', look = null, msg = '' } = {}) {
     if (!name || /^jogador \d$/i.test(name)) return again('Escreva o seu nome.');
     const same = Grupo.find(name);
     if (same) return again(`${esc(same.name)} já está na lista. Se é você, toque no nome. Se não, use outro.`, name);
-    const id = Grupo.byName(name, look.color); Grupo.edit(id, { name, ...look }); Grupo.setMe(id); done();
+    const g = Grupo; Grupos.setSelf({ name, ...look }); if (!g.me()) g.setMe(g.byName(name, look.color)); done();
   });
   const pick = herald(el, look || newArms());
   $('input', el).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+}
+// Quem já tem perfil só diz se já está na lista deste grupo, para não perder as partidas que os outros salvaram com o seu nome
+function herePage(done) {
+  const s = Grupos.self, list = Grupo.roster(), same = Grupo.find(s.name), short = esc(brief(s.name));
+  screen({ title: 'Você já está aqui?', upright: true, tint: TINT.paper, exit: done, body: `<p>Toque no seu nome, se alguém já colocou você na lista. As partidas salvas com ele passam a ser suas.</p>
+    <div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}" ${Grupo.key(p.name) === Grupo.key(s.name) ? '' : 'data-sure="Toque de novo: sou eu"'}>${flag(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>
+    ${same ? `<p>Já existe ${esc(same.name)} neste grupo. Se é outra pessoa, mude antes o seu nome em Ajustes, no seu perfil.</p>` : ''}`,
+    foot: `${same ? '' : `<button class="wide" data-act="new">Não, entrar como ${short}</button>`}<button class="wide dark" data-act="skip">Agora não</button>` }, b => {
+    if (b.dataset.am) Grupo.setMe(b.dataset.am); else if (b.dataset.act === 'new') Grupo.setMe(Grupo.byName(s.name, s.color));
+    done();
+  });
+}
+
+/* ---------- Meu perfil: um só, para todos os grupos ---------- */
+function profilePage(back, { msg = '' } = {}) {
+  const s = Grupos.self, look = s || newArms(), names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
+  const el = screen({ title: 'Meu perfil', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}
+    ${s ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
+    <p>${!s ? 'Escreva seu nome para criar o perfil.' : names.length ? `Vale em ${names.length > 1 ? `todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + ' e nos próximos grupos em que você entrar'}. As vitórias ficam separadas, em cada grupo.` : 'Vale em todos os grupos em que você entrar.'}</p>` }, b => {
+    if (pick.tap(b)) return;
+    if (b.dataset.act === 'tune') { const at = Grupo.id; Grupos.use('local'); themePage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
+  });
+  const pick = herald(el, look, (Grupo.me() || {}).id, now => { if (Grupos.self) Grupos.setSelf(now); }), input = $('input', el);
+  input.onchange = () => {
+    const to = input.value.trim(), old = Grupos.self; if (old && (!to || to === old.name)) { input.value = old.name; return; }
+    if (!to || /^jogador \d$/i.test(to)) return;
+    const kept = Grupos.setSelf({ ...pick.now, name: to });
+    profilePage(back, { msg: kept.length ? `Em ${kept.map(esc).join(' e ')} já existe outra pessoa com esse nome. Lá, o seu continua como estava.` : old ? '' : 'Perfil criado.' });
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
 
 /* ---------- Novo jogador: deixa a lista pronta antes de jogar ---------- */
@@ -1154,7 +1185,8 @@ const goUp = () => opening ? openTab() : settings();
 function welcome(id) {
   Grupos.use(id);
   if (opening) chooseSpace(id); // quem cria ou entra antes de jogar quer jogar nele
-  const next = () => { Grupos.use(id); if (opening) groupTab(); else groupPage(); }; if (Grupo.me()) next(); else whoPage(next); }
+  const next = () => { Grupos.use(id); if (opening) groupTab(); else groupPage(); }; if (Grupos.self && !Grupo.me() && !Grupo.roster().length) Grupo.setMe(Grupo.byName(Grupos.self.name, Grupos.self.color)); // grupo novo: entra direto, com o perfil
+  if (Grupo.me()) next(); else whoPage(next); }
 // Sem nenhum grupo, é a própria aba Grupo. Com algum, a aba já tem a lista no título, e aqui sobra só o código
 function groupsPage({ msg = '', typed = '', busy = false } = {}) {
   const inner = Grupos.ids.length > 0, only = opening && inner;
@@ -1306,15 +1338,15 @@ const titleOf = (list, v) => list.find(o => o[0] === v)[1];
 const goRow = (to, label, value, ic) => `<button class="line" data-to="${to}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}</span><em>${value}</em>${icon('go')}</button>`;
 const switchRow = (key, label, note, ic) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}${note ? `<small>${note}</small>` : ''}</span><i class="switch"></i></button>`;
 function moreRows() {
-  const n = Grupo.list().length, me = Grupo.me();
-  return (Grupo.sync.code ? goRow('perfil', 'Meu perfil', me ? esc(me.name) : 'Escolher', 'person') : '') + goRow('grupos', 'Grupos', Grupos.ids.length > 1 ? `${Grupos.ids.length} grupos` : Grupos.ids.length ? esc(Grupos.all[Grupos.ids[0]].title()) : 'Nenhum', 'people')
+  const n = Grupo.list().length;
+  return goRow('grupos', 'Grupos', Grupos.ids.length > 1 ? `${Grupos.ids.length} grupos` : Grupos.ids.length ? esc(Grupos.all[Grupos.ids[0]].title()) : 'Nenhum', 'people')
     + goRow('estatisticas', 'Estatísticas', '', 'stats') + goRow('historico', 'Histórico', n ? `${n} ${n > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist');
 }
 function goTo(to) {
   if (to === 'ajuda') return Ajuda.open();
   if (to === 'historico' || to === 'estatisticas') { Object.assign(hist, { tab: to === 'historico' ? 'partidas' : 'placar', span: '', who: '' }); return historyPage(); }
   if (to === 'grupos') return groupsPage();
-  if (to === 'perfil') return Grupo.me() ? playerPage(Grupo.me().id, goUp) : whoPage(goUp);
+  if (to === 'perfil') return profilePage(() => settings());
   settings(to);
 }
 function settings(where = 'lista') {
@@ -1330,7 +1362,7 @@ function settings(where = 'lista') {
   const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
-    lista: () => ['Ajustes', [
+    lista: () => ['Ajustes', `<div class="group"><button class="line match" data-to="perfil">${Grupos.self ? `${banner({ id: '', ...Grupos.self })}<span>${esc(Grupos.self.name)}<small>Meu perfil, em todos os grupos</small></span>` : `${icon('person').replace('"ic"', '"ic lead"')}<span>Criar meu perfil<small>Nome, estandarte e tema</small></span>`}${icon('go')}</button></div>` + [
       ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('clima', 'Temática sonora', SCALES[state.scale].name, state.scale)]]),
       ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
       ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],

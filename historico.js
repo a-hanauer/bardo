@@ -254,10 +254,10 @@ function playerPage(id, back, { msg = '' } = {}) {
   const cards = {}; mine.forEach(g => { const i = at(g), list = (g.cmds || [])[i] || []; if (!list.length) return; const k = list.map(t => t.split('|')[0]).sort().join('+'), c = cards[k] = cards[k] || { list, games: 0, wins: 0 }; c.games++; if (g.winner === i) c.wins++; });
   const falls = { c: 0, p: 0, v: 0 }; let first = 0, slow = [0, 0]; mine.forEach(g => { const i = at(g), o = (g.outs || []).find(x => x[0] === i); if (o) falls[o[1]]++; if ((g.falls || []).length > 1 && g.falls[0] === i) first++; if (g.pace && g.pace[i]) { slow[0] += g.pace[i]; slow[1]++; } });
   const cell = (n, one, many) => n ? `<div><b>${n}</b>${n === 1 ? one : many}</div>` : '', facts = cell(first, 'vez, o primeiro a cair', 'vezes, o primeiro a cair') + cell(falls.c, 'queda por comandante', 'quedas por comandante') + cell(falls.p, 'queda por veneno', 'quedas por veneno') + (slow[1] ? `<div><b>${fmt(1000 * slow[0] / slow[1])}</b>por turno, em média</div>` : '');
-  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="${NAME}" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const el = screen({ title: me ? 'Meu desempenho' : 'Jogador', tint: p.color, upright: true, back, body: `${me ? `<div class="group"><button class="line match" data-act="profile">${banner(p)}<span>${esc(p.name)}<small>Editar meu perfil</small></span>${icon('go')}</button></div>` : `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="${NAME}" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>`}
     ${msg ? `<p role="status">${msg}</p>` : ''}
     ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
-    ${edits ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em>${SYMBOLS[arms(p).ins][0]}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
+    ${edits && !me ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em>${SYMBOLS[arms(p).ins][0]}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
     ${s.games ? `<div class="stats"><div><b>${s.wins}/${s.games}</b>vitórias</div><div><b>${Math.round(100 * s.wins / s.games)}%</b>de vitórias</div><div><b>${s.placed ? (s.sum / s.placed).toFixed(1).replace('.', ',') + 'º' : '–'}</b>posição média</div>
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${duration(s.ms / s.games)}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>` : '<p>Ainda sem partidas salvas.</p>'}
     ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
@@ -268,13 +268,14 @@ function playerPage(id, back, { msg = '' } = {}) {
     const act = b.dataset.act;
     if (b.dataset.open) return matchPage(b.dataset.open, () => playerPage(p.id, back));
     if (act === 'all') { Object.assign(hist, { tab: 'partidas', who: p.id }); return historyPage(); }
+    if (act === 'profile') { const at = Grupo.id; return profilePage(() => { Grupos.use(at); playerPage(p.id, back); }); }
     if (act === 'arms') return bannerPage(p.id, () => playerPage(p.id, back));
     if (act === 'tune') return themePage(p.id, () => playerPage(p.id, back));
     if (act === 'swap') return whoPage(goUp);
     if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
     Grupo.edit(p.id, { gone: true }); back();
   });
-  const input = $('input', el);
+  const input = $('input', el); if (!input) return; // o próprio nome se muda no perfil
   input.onchange = () => {
     const to = input.value.trim(), other = to && Grupo.find(to); if (!to || to === p.name) { input.value = p.name; return; }
     if (other && other.id !== p.id) return boss ? mergePage([p.id, other.id], other.id, () => playerPage(p.id, back)) : playerPage(p.id, back, { msg: `Já existe ${esc(other.name)} no grupo. Se é a mesma pessoa, peça ao criador para unir os dois.` });

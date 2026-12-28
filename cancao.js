@@ -63,6 +63,7 @@ function bindSong() { // chamada pelo app quando a mesa já existe
 const miniTune = (tune, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${tune.map((d, i) => `<circle cx="${6 + i * 10}" cy="${21 - d * 1.500}" r="3" fill="${c}"/>`).join('')}</svg>`;
 function themePage(id, back) {
   const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 300, X = i => 38 + i * 66, Y = d => H - 18 - d * 22;
+  const hold = tune => me ? Grupos.setSelf({ tune }) : Grupo.edit(p.id, { tune }); // o tema de quem usa o aparelho é parte do perfil
   let tune = p.tune ? [...p.tune] : [6, 6, 6, 6, 6], own = !!p.tune, timers = [];
   const el = screen({ title: me ? 'Meu tema' : `Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>Cinco notas que soam quando a vida de ${me ? 'você' : esc(p.name)} muda. Deslize o dedo pelas cordas.</p>
     <svg class="loom" viewBox="0 0 ${W} ${H}" role="group" aria-label="Notas do tema">
@@ -75,7 +76,7 @@ function themePage(id, back) {
     const act = b.dataset.act;
     if (act === 'play') { Som.dark = false; tune.forEach((d, i) => { Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * 200)); }); return; }
     if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; Som.hymn(0); Som.phrase = keep; return; }
-    if (act === 'none') { Grupo.edit(p.id, { tune: undefined }); return themePage(id, back); }
+    if (act === 'none') { hold(undefined); return themePage(id, back); }
     timers.forEach(clearTimeout); back();
   });
   const loom = $('.loom', el), beads = [...loom.querySelectorAll('.bead')];
@@ -86,7 +87,7 @@ function themePage(id, back) {
     beads.forEach((b, i) => { b.setAttribute('transform', `translate(${X(i)} ${Y(tune[i])})`); b.setAttribute('aria-valuenow', tune[i] + 1); });
   };
   const set = (i, d) => { d = Math.max(0, Math.min(12, d)); if (tune[i] === d && own) return; tune[i] = d; own = true; Som.dark = false; Som.pluck(d, 0, .75); draw(); ring(i); };
-  const keepIt = () => { if (own && String(tune) !== String(p.tune)) { Grupo.edit(p.id, { tune: [...tune] }); p.tune = [...tune]; } };
+  const keepIt = () => { if (own && String(tune) !== String(p.tune)) { hold([...tune]); p.tune = [...tune]; } };
   let held = null, spot = '';
   const touch = e => { const r = loom.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, i = Math.max(0, Math.min(4, Math.round((x - 38) / 66))), d = Math.max(0, Math.min(12, Math.round((H - 18 - y) / 22))), key = i + ':' + d; if (key === spot) return; const first = !spot; spot = key; if (first && own && tune[i] === d) { Som.pluck(d, 0, .75); ring(i); } set(i, d); };
   loom.addEventListener('pointerdown', e => { if (held !== null) return; held = e.pointerId; spot = ''; Som.wake(); try { loom.setPointerCapture(held); } catch (err) { /* ponteiro já solto */ } touch(e); });
