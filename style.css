@@ -640,7 +640,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .seat{container-type:size;min-width:0;min-height:0;border-radius:22px;background:var(--c);color:var(--ink);display:grid;place-items:center;overflow:hidden;position:relative}
 .seat span{width:calc(100cqw - 20px);display:flex;flex-direction:column;align-items:center;gap:6px;line-height:1}
 .seat.turned span{width:calc(100cqh - 20px)}
-.seat b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:clamp(13px,13cqmin,17px);line-height:1.15}
+.seat b u{min-width:0;overflow:hidden;text-overflow:ellipsis;text-decoration:none}
+.seat b{max-width:100%;display:flex;align-items:center;gap:6px;white-space:nowrap;font-weight:800;font-size:clamp(13px,13cqmin,17px);line-height:1.15}
 .seat i{font-family:Numeros,Bricolage,serif;font-weight:900;font-style:normal;font-size:min(46px,30cqmin)}
 .seat.empty b{opacity:.6}
 .seat.on{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 8px var(--bg)}
@@ -695,11 +696,9 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home:has(.paused) .rules :is(b,.ic){font-size:var(--t4);width:auto;height:20px}
 .side.home .drawer{position:absolute;margin:0;overflow-y:auto;scrollbar-width:none;right:-12px;bottom:-12px;top:-12px;width:calc(47% + 12px);padding:30px 24px 24px;max-height:none;border-radius:28px 0 0 28px}
 
-/* O comandante: no lugar de cada um e na gaveta */
-.seat .helm{max-width:100%;font-style:normal;font-size:var(--t1);font-weight:600;line-height:1.2;text-align:center;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.choosing .seat .helm{display:none}
-@container (max-height:72px){.seat:not(.turned) .helm{display:none}}
-@container (max-width:104px){.seat.turned .helm{display:none}}
+/* O comandante na tela inicial */
+/* O ícone ao lado do nome diz que a pessoa já tem comandante */
+.seat b .ic{flex:none;width:1.2em;height:1.2em}
 .drawer .query h2{min-width:0}
 .drawer .query small{display:block;margin-top:3px;font:600 var(--t2)/1.15 Bricolage,system-ui,sans-serif;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drawer .group{flex:none}

@@ -12,7 +12,7 @@ function lyreSpot(l) {
 }
 function stage() {
   const l = currentLayout();
-  return `<div class="stage"><div class="board" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<button class="seat${s[4] % 180 ? ' turned' : ''}${drawer === i ? ' on' : ''}${cfg.players[i].name.trim() ? '' : ' empty'}" data-seat="${i}" style="${seatStyle(s)};--c:${color(i)}" aria-label="${name(i)}: escolher jogador e cor"><span style="transform:rotate(${s[4]}deg)"><b>${name(i)}</b><i>${cfg.life}</i>${seatCards(i).length ? `<em class="helm">${esc(Cartas.named(seatCards(i)))}</em>` : ''}</span></button>`).join('')}
+  return `<div class="stage"><div class="board" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<button class="seat${s[4] % 180 ? ' turned' : ''}${drawer === i ? ' on' : ''}${cfg.players[i].name.trim() ? '' : ' empty'}" data-seat="${i}" style="${seatStyle(s)};--c:${color(i)}" aria-label="${name(i)}${seatCards(i).length ? ', com ' + esc(Cartas.named(seatCards(i))) : ''}: escolher jogador, cor e comandante"><span style="transform:rotate(${s[4]}deg)"><b><u>${name(i)}</u>${seatCards(i).length ? icon('cards') : ''}</b><i>${cfg.life}</i></span></button>`).join('')}
     <button class="shape" data-act="shape" style="top:${lyreSpot(l)}%" aria-label="Trocar o formato da mesa. Agora: ${l.name}">${icon('shape')}</button></div></div>`;
 }
 const DRAWERS = {
@@ -102,7 +102,7 @@ function homePage() {
     } });
     return;
   }
-  input.oninput = () => { if (state.cmds && Grupo.find(cfg.players[i].name)) { delete state.cmds[i]; save(); } cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b', el).textContent = tableName(i); };
+  input.oninput = () => { if (state.cmds && Grupo.find(cfg.players[i].name)) { delete state.cmds[i]; save(); } cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b u', el).textContent = tableName(i); };
   input.onkeydown = e => { if (e.key === 'Enter') { if (input.value.trim() && !seatCards(i).length) deckStep = true; else drawer = null; input.blur(); homePage(); } };
 }
 // A mesa desliza de onde estava para onde vai ficar
