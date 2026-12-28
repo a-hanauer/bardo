@@ -722,6 +722,21 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .dialog{padding:14px;gap:10px;border-radius:26px}
 .side .dialog:has(input) h2{display:none}
 .drawer .friends .fresh{background:none}
+.line.deck .open{flex:1;min-width:0;text-align:left;font:inherit;color:inherit;margin:-14px 0;padding:14px 0}
+.line.lit{background:var(--paper);color:var(--ink)}
+.line.lit .ic{color:inherit}
+.order:has([data-lot]){gap:8px}
+.order:has([data-lot]) h2{flex:1}
+.deckName{display:flex;align-items:center;gap:14px}
+.deckName b{flex:1;min-width:0;overflow-wrap:anywhere}
+.deckName .mana{display:flex;gap:5px;font-style:normal}
+.deckName .mana u{width:16px;height:16px;border-radius:8px;box-shadow:0 0 0 2px var(--ink)}
+.hues5{display:grid;grid-template-columns:repeat(5,1fr);padding:16px 8px 14px}
+.hues5>div{display:flex;flex-direction:column;align-items:center;gap:8px}
+.hues5 b{font:800 var(--t3)/1 Numeros,serif;color:var(--paper)}
+.hues5 i{width:28px;height:76px;border-radius:10px;background:#2D2839;display:flex;align-items:flex-end;overflow:hidden}
+.hues5 u{display:block;width:100%;border-radius:10px;min-height:4px}
+.hues5 small{font-size:var(--t1);font-weight:600;line-height:1;color:var(--muted)}
 /* O comandante na tela inicial */
 /* O ícone ao lado do nome diz que a pessoa já tem comandante */
 .seat b .ic{flex:none;width:1.2em;height:1.2em}

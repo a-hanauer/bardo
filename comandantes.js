@@ -71,6 +71,24 @@ const Decks = {
     this.said(p).forEach(s => { const k = this.key(s.c), d = box[k]; if (!d) box[k] = { games: 0, wins: 0, ...s }; else if (s.t > d.t) { d.t = s.t; if (s.off) d.off = 1; } });
     return Object.values(box).sort((a, b) => b.t - a.t);
   },
+  // Todos os decks de uma lista de partidas, de quem quer que seja
+  rank(list) {
+    const box = {}; list.forEach(g => g.ids.forEach((raw, i) => { const p = raw && Grupo.real(raw), c = (g.cmds || [])[i] || []; if (!p || p.gone || !c.length) return; const k = p.id + this.key(c), d = box[k] = box[k] || { p, c, games: 0, wins: 0 }; d.games++; if (g.winner === i) d.wins++; }));
+    return Object.values(box).sort((a, b) => b.wins - a.wins || a.games - b.games || Cartas.named(a.c).localeCompare(Cartas.named(b.c)));
+  },
+  // A ficha de um deck: resultados, contra quem perde e como cai. O de quem usa o aparelho soma todos os grupos
+  file(id, c) {
+    const p = Grupo.real(id), key = this.key(c), out = { games: 0, wins: 0, ms: 0, sum: 0, placed: 0, best: 0, foes: {}, falls: { c: 0, p: 0, v: 0 }, list: [] }; let streak = 0;
+    (this.mine(p) ? Object.values(Grupos.all) : [Grupo]).forEach(g => { const who = g === Grupo ? p : g.me(); if (who) g.list().forEach(m => { const i = m.ids.findIndex(x => x && (g.real(x) || {}).id === who.id), mine = (m.cmds || [])[i] || []; if (i >= 0 && this.key(mine) === key) out.list.push([m, i, g]); }); });
+    out.list.sort((a, b) => a[0].t - b[0].t).forEach(([m, i, g]) => {
+      const at = g.places(m), won = m.winner === i, fall = (m.outs || []).find(o => o[0] === i); out.games++; out.ms += m.ms; if (won) { out.wins++; out.best = Math.max(out.best, ++streak); } else streak = 0; if (at) { out.sum += at[i]; out.placed++; } if (fall && !won) out.falls[fall[1]]++;
+      m.names.forEach((n, j) => {
+        if (j === i) return; const cmd = (m.cmds || [])[j] || [], q = m.ids[j] && g.real(m.ids[j]), who = q ? q.name : n, k = this.key(cmd) + '/' + who, f = out.foes[k] = out.foes[k] || { c: cmd, who, color: m.colors[j], ahead: 0, behind: 0 };
+        const a = at ? at[i] : won ? 1 : 2, b = at ? at[j] : m.winner === j ? 1 : 2; f.color = m.colors[j]; if (a < b) f.ahead++; else if (a > b) f.behind++;
+      });
+    });
+    return out;
+  },
   ready(id) { return this.sort(this.of(id).filter(d => !d.off)).map(d => d.c); },
   /* ---- a ordem das listas ---- */
   ORDERS: { t: 'Recentes', n: 'Nome', c: 'Cor', w: 'Vitórias' },

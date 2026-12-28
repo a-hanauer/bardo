@@ -182,6 +182,7 @@ function leaders(lead, rank, of) {
   const now = p.streak > 1 ? `${p.streak} seguidas até agora` : next ? `${many(gap)} à frente de ${esc(brief(next.name))}` : '';
   return reign('button', `data-who="${p.id}"`, a, `${names[0]} lidera`, `${many(p.wins)} em ${of}`, now);
 }
+const topDecks = list => { const rank = Decks.rank(list); return !rank.length ? '' : `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${rank.slice(0, 5).map(rankRow).join('')}${linkRow('data-act="ranks"', rank.length > 5 ? `Ver os ${rank.length} decks e as cores` : 'Ver as cores')}</div>`; };
 function board(list) {
   const s = Grupo.stats(list), titles = epithets(Grupo), rank = Object.keys(s).map(id => ({ ...Grupo.people[id], ...s[id] })).filter(p => !p.gone).sort((a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name));
   if (!rank.length) return `<p>${Grupo.sync.code ? 'Dê nome aos jogadores para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>${records(list)}`;
@@ -189,6 +190,7 @@ function board(list) {
   const last = list.slice(-5);
   return `${leaders(lead, rank, of)}
     <h2 class="split">Vitórias${last.length > 2 ? `<small>últimas ${last.length}</small>` : ''}</h2><div class="group">${rank.map(p => `<button class="line match" data-who="${p.id}"><b class="tally">${p.wins}</b>${banner(p)}<span>${esc(p.name)}<small>${Math.round(100 * p.wins / p.games)}% de ${p.games}${titles[p.id] ? ', ' + titles[p.id].title : ''}</small></span>${last.length > 2 ? `<em class="pips">${last.map(g => `<u class="${has(g, p.id) ? '' : 'off'}" ${wonBy(g) === p.id ? `style="background:${p.color}"` : ''}></u>`).join('')}</em>` : ''}${icon('go')}</button>`).join('')}</div>
+    ${topDecks(list)}
     ${records(list)}`;
 }
 function historyPage() {
@@ -205,10 +207,13 @@ function historyPage() {
     if (d.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
     if (d.open) return matchPage(d.open, () => historyPage());
     if (d.who) return playerPage(d.who, () => historyPage());
+    if (d.act === 'ranks') return rankPage(list, () => historyPage());
+    if (d.rank) { const x = Decks.rank(list)[+d.rank]; return deckPage(x.p.id, x.c, () => historyPage()); }
     if (d.space) { Grupos.use(d.space); hist.span = hist.who = ''; }
     if (d.span !== undefined) hist.span = d.span; if (d.only !== undefined) hist.who = d.only;
     historyPage(); if (d.space) $('.list', layer).scrollTop = 0;
   });
+  if (placar) Cartas.learn(Decks.rank(list).flatMap(d => d.c), () => { if (($('.page', layer) || { dataset: {} }).dataset.key === 'Estatísticas' && !$('.veil', layer)) historyPage(); });
   const on = $('.slide:last-of-type [aria-pressed="true"]', layer); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
 }
 
@@ -288,7 +293,7 @@ function seatCommander(i) {
 }
 const MANA = { W: '#EDEFD6', U: '#4F99F9', B: '#8D7FA8', R: '#FA5F3B', G: '#5CC879' };
 const manaDots = list => `<em class="mana">${[...'WUBRG'].filter(k => list.some(c => (c.c || '').includes(k))).map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>`;
-const sortRow = (n, many) => `<div class="order"><h2>${n} ${n === 1 ? 'deck' : 'decks'}</h2>${many ? `<button data-order="1" aria-label="Ordem: ${Decks.ORDERS[Decks.order()]}. Toque para trocar">${icon('sort')}${Decks.ORDERS[Decks.order()]}</button>` : ''}</div>`;
+const sortRow = (n, many, lot = false) => `<div class="order"><h2>${n} ${n === 1 ? 'deck' : 'decks'}</h2>${many && lot ? `<button data-lot="1">${icon('dice')}Sortear</button>` : ''}${many ? `<button data-order="1" aria-label="Ordem: ${Decks.ORDERS[Decks.order()]}. Toque para trocar">${icon('sort')}${Decks.ORDERS[Decks.order()]}</button>` : ''}</div>`;
 const deckLine = (c, attr, end) => `<button class="line" ${attr}><span>${esc(Cartas.named(c))}</span>${manaDots(c.map(Cartas.read))}${icon(end)}</button>`;
 /* Escolher o comandante: os decks da pessoa e a busca. Serve à página e à gaveta da tela inicial.
    changed: a escolha mudou. taken: escolheu um deck pronto, que já vem completo */
@@ -302,7 +307,7 @@ function deckPicker(el, { now, decks: source = () => [], changed = () => {}, tak
   };
   const find = () => {
     const text = input.value.trim(); box.scrollTop = 0;
-    if (!text) { Cartas.stop(); box.innerHTML = !list.length && decks.length ? `${sortRow(decks.length, decks.length > 1)}<div class="group">${decks.map((c, k) => deckLine(c, `data-deck="${k}"`, 'plus')).join('')}</div>` : ''; return; }
+    if (!text) { Cartas.stop(); box.innerHTML = !list.length && decks.length ? `${sortRow(decks.length, decks.length > 1, true)}<div class="group">${decks.map((c, k) => deckLine(c, `data-deck="${k}"`, 'plus')).join('')}</div>` : ''; return; }
     Cartas.search(text, (cards, how) => {
       if (!box.isConnected) return; shown = cards; const over = how === 'done' || how === 'offline', free = over && text.length > 2 && !cards.length;
       box.innerHTML = `${cards.length ? `<div class="group">${cards.map(card).join('')}</div>` : ''}${free ? `<div class="group"><button class="line" data-free="1"><span>Usar “${esc(text)}”<small>${how === 'offline' ? 'Sem internet para procurar a carta' : 'Nenhum comandante com esse nome'}</small></span>${icon('plus')}</button></div>` : how === 'busy' && !cards.length ? '<p>Procurando…</p>' : ''}`;
@@ -311,8 +316,20 @@ function deckPicker(el, { now, decks: source = () => [], changed = () => {}, tak
   input.oninput = find; input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
   const resort = () => { if (!box.isConnected) return; decks = source(); if (!input.value.trim()) find(); };
   paint(); find(); Cartas.learn([...list, ...decks.flat()], () => { if (box.isConnected) paint(); resort(); });
+  // Na dúvida, a sorte escolhe: a luz corre pelos decks, perde força e para em um
+  let spinning = false;
+  const draw = () => {
+    if (spinning) return; spinning = true; const goal = random(decks.length), rows = [...box.querySelectorAll('[data-deck]')], steps = still() ? 0 : 9 + goal; let n = 0;
+    const land = () => { spinning = false; if (!box.isConnected) return; list = [...decks[goal]]; changed(list); if (cfg.sound) Som.turn(); paint(); find(); };
+    const step = () => {
+      if (!box.isConnected) return; const at = ((goal - (steps - n)) % rows.length + rows.length) % rows.length; rows.forEach((q, k) => q.classList.toggle('lit', k === at)); rows[at].scrollIntoView({ block: 'nearest' }); if (cfg.sound) Som.tick(n % 2);
+      if (n++ >= steps) return setTimeout(land, 420); setTimeout(step, 55 + 190 * Math.pow(n / steps, 3));
+    };
+    if (steps) step(); else land();
+  };
   return { list: () => list, tap(b) {
-    const d = b.dataset; if (d.order) { Decks.turn(); resort(); return true; } if (!d.off && !d.deck && !d.card && !d.free) return false;
+    if (spinning) return true;
+    const d = b.dataset; if (d.order) { Decks.turn(); resort(); return true; } if (d.lot) { draw(); return true; } if (!d.off && !d.deck && !d.card && !d.free) return false;
     if (d.deck) { list = [...decks[+d.deck]]; changed(list); if (taken) { Cartas.stop(); taken(list); return true; } }
     else if (d.off) list.splice(+d.off, 1);
     else { const c = d.free ? Cartas.typed(input.value) : shown[+d.card]; if (!d.free) Cartas.keep([c]); if (!list.some(x => x.split('|')[0] === c.n)) list = [...list, Cartas.pack(c)].slice(-2); input.value = ''; input.blur(); }
@@ -324,15 +341,39 @@ function commanderPage({ who, tint, now, decks }, done) {
   const el = screen({ title: 'Comandante', note: who, upright: true, tint, back: end, body: PICKER, foot: '<button class="wide" data-act="ok">Pronto</button>' }, b => { if (!pick.tap(b) && b.dataset.act === 'ok') end(); });
   const pick = deckPicker(el, { now, decks, taken: done });
 }
+/* Um deck: como vai, contra quem ganha e perde, e como cai */
+function deckPage(id, c, back) {
+  const p = Grupo.real(id), d = Decks.file(p.id, c), foes = Object.values(d.foes).filter(f => f.ahead + f.behind).sort((a, b) => b.ahead + b.behind - a.ahead - a.behind || a.who.localeCompare(b.who)), gap = f => f.ahead - f.behind;
+  const often = foes.filter(f => f.ahead + f.behind > 1).sort((a, b) => gap(a) - gap(b)), worst = often[0] && gap(often[0]) < 0 ? often[0] : null, prey = often.length && gap(often[often.length - 1]) > 0 ? often[often.length - 1] : null, here = d.list.filter(x => x[2] === Grupo).map(x => x[0]);
+  const cell = (b, t) => `<div><b>${b}</b>${t}</div>`, falls = [[d.falls.v, 'sem vida', 'sem vida'], [d.falls.c, 'por comandante', 'por comandante'], [d.falls.p, 'por veneno', 'por veneno']].filter(x => x[0]);
+  const el = screen({ title: 'Deck', note: `de ${esc(p.name)}`, upright: true, tint: p.color, back, body: `<div class="fame deckName"><b>${c.map(t => esc(Cartas.named([t]))).join('<br>')}</b>${manaDots(c.map(Cartas.read))}</div>
+    ${d.games ? `<div class="stats">${cell(`${d.wins}/${d.games}`, 'vitórias')}${cell(Math.round(100 * d.wins / d.games) + '%', 'de vitórias')}${cell(d.placed ? (d.sum / d.placed).toFixed(1).replace('.', ',') + 'º' : '–', 'posição média')}${cell(duration(d.ms / d.games), 'por partida')}${cell(d.best, d.best === 1 ? 'vitória seguida' : 'vitórias seguidas')}${cell(duration(d.ms), 'de jogo')}</div>` : '<p>Este deck ainda não jogou.</p>'}
+    ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.slice(0, 12).map(f => `<div class="line duel"><span>${f.c.length ? esc(Cartas.named(f.c)) : esc(f.who)}<small>${[f.c.length ? esc(f.who) : '', f === worst ? 'carrasco' : f === prey ? 'freguês' : ''].filter(Boolean).join(', ')}</small></span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color === p.color ? '#EDEFD6' : f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
+    ${falls.length ? `<h2>Como cai</h2><div class="stats">${falls.map(([n, t]) => cell(n, `${n === 1 ? 'queda' : 'quedas'} ${t}`)).join('')}</div>` : ''}
+    ${here.length ? `<h2>Partidas</h2><div class="group">${here.slice(-5).reverse().map(gameRow).join('')}</div>` : ''}` }, b => { if (b.dataset.open) matchPage(b.dataset.open, () => deckPage(id, c, back)); });
+  Cartas.learn(c, () => { if (el.isConnected) deckPage(id, c, back); });
+}
+/* Os comandantes do grupo: quem vence mais, e com que cores */
+const MANA_NAME = { W: 'Branco', U: 'Azul', B: 'Preto', R: 'Vermelho', G: 'Verde' };
+const rankRow = (d, k) => `<button class="line" data-rank="${k}"><b class="tally">${d.wins}</b><span>${esc(Cartas.named(d.c))}<small>${esc(d.p.name)}, ${Math.round(100 * d.wins / d.games)}% de ${d.games}</small></span>${manaDots(d.c.map(Cartas.read))}${icon('go')}</button>`;
+function hues(rank) {
+  const s = {}; rank.forEach(d => { const has = new Set(d.c.flatMap(t => [...(Cartas.read(t).c || '')])); has.forEach(k => { const x = s[k] = s[k] || { games: 0, wins: 0 }; x.games += d.games; x.wins += d.wins; }); });
+  const top = Math.max(.01, ...Object.values(s).map(x => x.wins / x.games)); return Object.keys(s).length < 2 ? '' : `<h2 class="split">Cores<small>vitórias dos decks que têm a cor</small></h2><div class="group hues5">${[...'WUBRG'].map(k => { const x = s[k] || { games: 0, wins: 0 }, v = x.games ? x.wins / x.games : 0; return `<div aria-label="${MANA_NAME[k]}: ${Math.round(v * 100)}% de ${x.games}"><b>${x.games ? Math.round(v * 100) + '%' : '–'}</b><i><u style="height:${Math.round(100 * v / top)}%;background:${MANA[k]}"></u></i><small>${x.wins}/${x.games}</small></div>`; }).join('')}</div>`;
+}
+function rankPage(list, back) {
+  const rank = Decks.rank(list), el = screen({ title: 'Comandantes', note: esc(Grupo.title()), upright: true, tint: TINT.paper, back, body: `${hues(rank)}<h2 class="split">Decks<small>vitórias</small></h2><div class="group">${rank.map(rankRow).join('')}</div>` }, b => { const d = rank[+b.dataset.rank]; if (d) deckPage(d.p.id, d.c, () => rankPage(list, back)); });
+  Cartas.learn(rank.flatMap(d => d.c), () => { if (el.isConnected) rankPage(list, back); });
+}
 /* Os decks de alguém: adicionar e remover. O removido sai da hora de escolher; as partidas dele ficam */
 function decksPage(id, back) {
   const p = Grupo.real(id), all = Decks.sort(Decks.of(p.id).filter(d => !d.off)), here = () => { const y = $('.list', layer).scrollTop; decksPage(id, back); $('.list', layer).scrollTop = y; };
-  const row = (d, k) => `<div class="line deck"><span>${esc(Cartas.named(d.c))}<small>${d.games ? `${d.wins} ${d.wins === 1 ? 'vitória' : 'vitórias'} em ${d.games} ${d.games === 1 ? 'partida' : 'partidas'}` : 'Ainda não jogou'}${manaDots(d.c.map(Cartas.read))}</small></span><button class="bin" data-bin="${k}" aria-label="Remover ${esc(Cartas.named(d.c))}">${icon('trash')}</button></div>`;
+  const row = (d, k) => `<div class="line deck"><button class="open" data-file="${k}"><span>${esc(Cartas.named(d.c))}<small>${d.games ? `${d.wins} ${d.wins === 1 ? 'vitória' : 'vitórias'} em ${d.games} ${d.games === 1 ? 'partida' : 'partidas'}` : 'Ainda não jogou'}${manaDots(d.c.map(Cartas.read))}</small></span></button><button class="bin" data-bin="${k}" aria-label="Remover ${esc(Cartas.named(d.c))}">${icon('trash')}</button></div>`;
   const el = screen({ title: 'Comandantes', note: esc(p.name), upright: true, tint: p.color, back,
     body: all.length ? `${sortRow(all.length, all.length > 1)}<div class="group">${all.map(row).join('')}</div>` : '<p>Nenhum deck por aqui. Os comandantes das próximas partidas salvas aparecem sozinhos.</p>',
     foot: '<button class="wide" data-act="add">Adicionar comandante</button>' }, b => {
     if (b.dataset.act === 'add') return commanderPage({ who: esc(p.name), tint: p.color, now: [] }, list => { if (list.length) Decks.say(p.id, list, false); here(); });
     if (b.dataset.order) { Decks.turn(); return here(); }
+    if (b.dataset.file) return deckPage(p.id, all[+b.dataset.file].c, here);
     const d = all[+b.dataset.bin];
     dialog(el, { title: `Remover ${esc(Cartas.named(d.c))}?`, yes: 'Remover', risky: true, body: d.games ? '<p>Sai da lista de decks. As partidas e as vitórias continuam nas estatísticas.</p>' : '' }, (_, shut) => { shut(); Decks.say(p.id, d.c, d.games ? true : null); here(); });
   });
@@ -357,13 +398,14 @@ function playerPage(id, back, { msg = '' } = {}) {
     ${s.games ? `<div class="stats"><div><b>${s.wins}/${s.games}</b>vitórias</div><div><b>${Math.round(100 * s.wins / s.games)}%</b>de vitórias</div><div><b>${s.placed ? (s.sum / s.placed).toFixed(1).replace('.', ',') + 'º' : '–'}</b>posição média</div>
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${duration(s.ms / s.games)}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>` : '<p>Ainda sem partidas salvas.</p>'}
     ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
-    ${Object.keys(cards).length ? `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${Object.values(cards).sort((a, b) => b.games - a.games || b.wins - a.wins).map(c => `<div class="line duel"><span>${esc(Cartas.named(c.list))}</span><b>${c.wins}/${c.games}</b></div>`).join('')}${me ? linkRow('data-act="decks"', 'Gerenciar meus comandantes') : ''}</div>` : ''}
+    ${Object.keys(cards).length ? `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${Object.values(cards).sort((a, b) => b.games - a.games || b.wins - a.wins).map(c => `<button class="line duel" data-file="${esc(JSON.stringify(c.list))}"><span>${esc(Cartas.named(c.list))}</span><b>${c.wins}/${c.games}</b>${icon('go')}</button>`).join('')}${me ? linkRow('data-act="decks"', 'Gerenciar meus comandantes') : ''}</div>` : ''}
     ${facts ? `<h2>${first || falls.c || falls.p ? 'Como cai' : 'Ritmo'}</h2><div class="stats">${facts}</div>` : ''}
     ${mine.length ? `<h2>Últimas partidas</h2><div class="group">${mine.slice(-3).reverse().map(gameRow).join('')}${mine.length > 3 ? linkRow('data-act="all"', `Ver as ${mine.length}`) : ''}</div>` : ''}
     ${me ? `<div class="group">${linkRow('data-act="swap"', 'Este não sou eu')}</div>` : boss ? `<div class="group">${linkRow('data-act="merge"', 'Unir com outro jogador')}${linkRow(`data-act="hide" data-sure="Tirar ${esc(p.name)} da lista?" data-why="As partidas continuam no histórico. Se voltar a jogar, reaparece." data-yes="Tirar"`, 'Tirar da lista', '', '', 'trash')}</div>` : ''}`
   }, b => {
     const act = b.dataset.act;
     if (b.dataset.open) return matchPage(b.dataset.open, () => playerPage(p.id, back));
+    if (b.dataset.file) return deckPage(p.id, JSON.parse(b.dataset.file), () => playerPage(p.id, back));
     if (act === 'all') { Object.assign(hist, { tab: 'partidas', who: p.id }); return historyPage(); }
     if (act === 'profile') { const at = Grupo.id; return profilePage(() => { Grupos.use(at); playerPage(p.id, back); }); }
     if (act === 'arms') return bannerPage(p.id, () => playerPage(p.id, back));
