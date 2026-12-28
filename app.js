@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 84; // a mesma do CACHE em sw.js
+const VERSION = 85; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -412,9 +412,7 @@ function update() {
     pulse(el, p);
   });
   Som.dark = gloomy();
-  if (Som.set() && Som.set().rec) { // a cama de tensão só existe com a partida valendo
-    const at = now.players.filter(p => !p.out).map(p => danger(p)), top = Math.max(0, ...at.map(d => d.level)); Trilha.tense(top, at.map(d => d.level).join() + now.players.map(p => p.life).join(), Som.seed, state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && !(state.result && state.result.at === state.events.length));
-  } else Trilha.stop(2);
+  mood(now);
   tick();
   drawCord();
   checkSoon();
@@ -481,7 +479,7 @@ function passTurn(auto = false) {
   for (let d = 1; d <= n; d++) {
     const next = order[(base + pos + d) % n];
     if (out[next] && d < n) continue;
-    if (!auto) Som.turn();
+    if (!auto) Som.turn(next, side(next));
     deltas.forEach(d => { if (d) { clearTimeout(d.timer); d.n = 0; } }); // a etiqueta com a soma também recomeça
     return add({ type: 'turn', p: next, from: t.p, round: t.round + (pos + d >= n ? 1 : 0), n: 0, ...(auto ? { auto } : {}) }, false);
   }
@@ -556,7 +554,7 @@ function askOut(i, why, stay = () => {}) {
 }
 function setOut(i, v) {
   if (!v) state.stay = { ...state.stay, [i]: reasons(totals()[i]).map(r => r[0]) };
-  if (v) { Som.fall(side(i)); snapCord(i); } else Som.undo();
+  if (v) { Som.fall(side(i), 0, i); snapCord(i); } else Som.undo();
   add({ type: 'out', p: i, v, n: 0 }, false);
   if (v) moveOn();
 }
@@ -571,25 +569,26 @@ function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som
 /* Som: cada jogador soa do lado em que senta, e cada partida tem a sua escala */
 const side = i => Math.max(-.5, Math.min(.5, (panels[i].box.left + panels[i].box.w / 2 - frame.cx) / frame.w * 1.4));
 function tune() {
-  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES).filter(k => k !== 'epico'); state.scale = SCALES[cfg.scale] ? cfg.scale : keys[random(keys.length)]; save(); }
+  if (!cfg.orchestra) { cfg.orchestra = 1; cfg.scale = 'epico'; if (!state.live) state.scale = null; saveCfg(); } // a orquestra virou o som do Bardo
+  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES).filter(k => k !== 'epico'); state.scale = SCALES[cfg.scale] ? cfg.scale : cfg.scale === 'auto' ? keys[random(keys.length)] : 'epico'; save(); }
   Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: state.scale, seed: Math.floor(began() / 1000) });
 }
 // A temática é de cada partida. Na criação ela também fica como escolha para a próxima; 'auto' sorteia
 function pickMood(k) { if (opening) cfg.scale = k; state.scale = k === 'auto' ? null : k; saveCfg(); tune(); save(); if (k === 'auto') quiet(); else sample(); }
-const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${['epico', ...(opening ? ['auto'] : []), ...Object.keys(SCALES).filter(k => k !== 'epico')].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : k === 'epico' ? '<span>Épico<small>Orquestra gravada, em teste</small></span>' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
+const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${['epico', ...(opening ? ['auto'] : []), ...Object.keys(SCALES).filter(k => k !== 'epico')].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : k === 'epico' ? '<span>Orquestra<small>Muda com a partida</small></span>' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
 // Um trecho curto, com a melodia que é só daquela temática, para escolher de ouvido
 let taste = null;
 function quiet() { if (taste && Som.show === taste) taste.stop(); taste = null; }
 function sample() {
-  quiet(); if (!Som.wake()) return; const scale = state.scale, go = () => { taste = Som.perform(Som.set().rec && Gravado.ready() ? Trilha.anthem(themeOf(0), Som.seed, '') : Musica.sign(scale)); };
+  quiet(); if (!Som.wake()) return; const scale = state.scale, go = () => { taste = Som.perform(Som.set().rec && Gravado.ready() ? Trilha.anthem({ tune: themeOf(0), seed: Som.seed }) : Musica.sign(scale)); };
   const wait = Som.set().rec && !Gravado.ready() ? Som.fetch() : null; if (wait) wait.then(() => { if (state.scale === scale && drawer === 'mood') go(); }); else go();
 }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
   const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
-  else if (e.type === 'cmd') Som.attack(Math.abs(e.n), side(e.from), side(e.p), when);
-  else if (e.type === 'group') Som.chord(when);
-  else if (e.type === 'out' && e.v) Som.fall(side(e.p), when);
+  else if (e.type === 'cmd') Som.attack(Math.abs(e.n), side(e.from), side(e.p), when, e.from, e.p);
+  else if (e.type === 'group') Som.chord(when, .5, e.targets);
+  else if (e.type === 'out' && e.v) Som.fall(side(e.p), when, e.p);
 }
 
 /* O golpe: pontos que correm até a espada. Sobre um alvo válido a espada salta para o centro dele,
@@ -773,7 +772,7 @@ function damageSheet(from, to) {
     if (b.dataset.act === 'two') { two = true; k = 1; n = suggest(k); return paint(); }
     if (b.dataset.k) { k = +b.dataset.k; n = suggest(k); return paint(); }
     if (b.dataset.n) { n = Math.max(1, n + +b.dataset.n); return paint(); }
-    if (b.dataset.act === 'ok') { showDelta(to, -n); add({ type: 'cmd', p: to, from, k, n }, false); Som.attack(n, side(from), side(to)); }
+    if (b.dataset.act === 'ok') { showDelta(to, -n); add({ type: 'cmd', p: to, from, k, n }, false); Som.attack(n, side(from), side(to), 0, from, to, Math.max(0, ...totals()[to].cmd[from])); }
     close();
   };
 }
@@ -875,7 +874,7 @@ function group(i, mode, n) {
   targets.forEach(t => showDelta(t, -n));
   if (gain) showDelta(i, gain);
   add({ type: 'group', p: i, n, targets, gain }, false);
-  Som.chord(0, .6);
+  Som.chord(0, .6, targets);
 }
 
 /* Tocar na coroa ou na iniciativa: escolher quem fica com ela */
@@ -1288,7 +1287,7 @@ function resume() {
 }
 const whenLeft = t => { const day = d => new Date(d).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return `${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : ''}<small>${whenLeft(lastTime(paused.state))}, ${duration(paused.ms)} de jogo</small><div class="legend">${paused.lives.map((v, i) => `<span style="--c:${paused.players[i].color}">${esc(brief(paused.players[i].name.trim()) || 'Jogador ' + (i + 1))} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div></div>`;
-function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); }
+function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); if (cfg.sound && Som.wake() && Som.rec()) Cena.open(clockwise().map(i => [i, side(i)])); }
 function askPaused() {
   screen({ title: 'Partida em aberto', upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>Antes de começar outra, salve o resultado desta ou descarte.</p>`,
     foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Descartar a partida em aberto?" data-why="Ela não entra no histórico, e a nova começa em seguida.">Descartar</button>` }, b => {
@@ -1799,7 +1798,7 @@ function score(back) {
       <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#FEC93C">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
   let at = 0, on = true, timer = null; const id = ++concert, song = songOf(48); let show = null, from = 0;
-  const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
+  const el = screen({ title: 'Partitura', mark: 'time', note: song.recorded ? `${song.style} em ${song.tone}: ${song.why}` : `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
     foot: `<div class="now" aria-live="off"><span class="badge"></span><div><b></b><small></small></div><button class="round play" data-act="play"></button></div>` }, () => { on = !on; if (on && at >= list.length) { at = 0; el.querySelectorAll('.played').forEach(q => q.classList.remove('played')); } tell(); if (on) play(); else rest(); });
   const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); };
   // O relógio é o do áudio: cada nota da partitura acende na hora em que a jogada soa
@@ -1873,6 +1872,8 @@ new ResizeObserver(() => {
 }).observe(table);
 document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// A orquestra chega antes da primeira partida: o sw.js guarda cada gravação, e o toque não espera a rede
+if (navigator.serviceWorker && !(navigator.connection && navigator.connection.saveData)) setTimeout(async () => { if (navigator.serviceWorker.controller && cfg.sound && Som.set() && Som.set().rec) for (const n of Gravado.ALL) await fetch(`sons/${n}.mp3`).then(r => r.blob()).catch(() => {}); }, 4000);
 tune();
 build();
 // Quem tinha Parceiro ligado nos Ajustes segue com o 2º comandante na partida em andamento

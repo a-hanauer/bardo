@@ -1,153 +1,244 @@
-/* A partida como trilha de cinema, com os instrumentos de gravados.js. Nada vem pronto: tom, andamento, modo, harmonia, desenho dos arcos
-   e quem canta a melodia saem desta partida. As jogadas marcam a música, a tensão da mesa enche a orquestra, cada eliminação para tudo,
-   e o fim é o tema de quem venceu. A mesma partida dá sempre a mesma trilha. */
+/* A orquestra que acompanha a partida, com os instrumentos de gravados.js. Nada vem pronto. A partida é lida como uma história
+   (quem liderou, quem virou, como se morreu) e ela escolhe a linguagem, o tom, a forma e o fim. A mesma partida dá sempre a mesma trilha.
+   Ao vivo, a cama de tensão usa as mesmas linguagens, e cada jogada soa dentro dela. */
 const Trilha = (() => {
-  const STEPS = { eolio: [0, 2, 3, 5, 7, 8, 10], dorico: [0, 2, 3, 5, 7, 9, 10], frigio: [0, 1, 3, 5, 7, 8, 10] };
-  // Acordes por compasso, em graus: a frase aberta, a resposta e a ponte
-  const HARMONY = [
-    { a: [0, 5, 2, 6], b: [0, 5, 3, 6], c: [5, 6, 0, 0] }, { a: [0, 0, 5, 6], b: [0, 2, 5, 6], c: [3, 0, 5, 6] }, { a: [0, 2, 6, 3], b: [5, 2, 6, 0], c: [5, 6, 3, 0] },
-    { a: [0, 6, 5, 6], b: [0, 6, 3, 5], c: [2, 6, 0, 5] }, { a: [0, 3, 5, 6], b: [0, 3, 2, 6], c: [5, 5, 6, 6] }, { a: [5, 6, 0, 2], b: [5, 6, 3, 0], c: [0, 0, 5, 6] }
-  ];
-  // Os arcos que correm por baixo: índices das notas do acorde, em colcheias
-  const RUNS = [[0, 1, 2, 1, 3, 1, 2, 1], [0, 2, 1, 2, 0, 2, 3, 2], [0, 0, 2, 0, 1, 0, 2, 3], [0, 1, 2, 3, 2, 1, 2, 1], [2, 0, 1, 0, 3, 0, 1, 0], [0, 2, 3, 2, 1, 2, 3, 1]];
-  const BEATS = [[0, 5], [0, 3, 6], [0, 6, 7], [0, 3, 4, 6], [0, 2, 5, 6]]; // tambores, em colcheias
-  const CELLS = [[0, 3, 4, 6], [0, 4, 6], [0, 2, 4, 6], [0, 3, 6], [0, 4, 5, 6]];
-  // As cores do comandante de quem venceu escolhem quem canta
-  const VOICE = { W: ['violinos', 'violas'], U: ['flauta', 'vidro'], B: ['cellos', 'trombones'], R: ['trompas', 'violinos'], G: ['trompas', 'flauta'] };
-  const mod = (a, n) => ((a % n) + n) % n;
+  const MODES = { eolio: [0, 2, 3, 5, 7, 8, 10], dorico: [0, 2, 3, 5, 7, 9, 10], frigio: [0, 1, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10], harmonico: [0, 2, 3, 5, 7, 8, 11], maior: [0, 2, 4, 5, 7, 9, 11] };
+  const mod = (a, n) => ((a % n) + n) % n, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const HEX = [0, 1, 2, 3, 4, 6], deg = d => HEX[mod(d, 6)] + 7 * Math.floor(d / 6); // o tema da pessoa tem seis notas por oitava; aqui viram graus da escala de sete
   function rng(seed) { let s = (Math.floor(seed) ^ 0x9e3779b9) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const shift = seed => Math.floor(rng(seed)() * 7) - 3; // o tom desta partida, a até três semitons do ré
+  const TONES = ['Dó', 'Dó sustenido', 'Ré', 'Mi bemol', 'Mi', 'Fá', 'Fá sustenido', 'Sol', 'Lá bemol', 'Lá', 'Si bemol', 'Si'];
 
-  function setup(seed, colors = '') {
-    const r = rng(seed); r(); const pick = l => l[Math.floor(r() * l.length)], own = [...colors].flatMap(k => VOICE[k] || []);
-    const o = { r, pick, tonic: 50 + shift(seed), mode: r() < .5 ? 'eolio' : 'dorico', beat: 60 / (70 + Math.floor(r() * 19)), harmony: pick(HARMONY), run: pick(RUNS), run2: pick(RUNS), drums: pick(BEATS), cell: pick(CELLS), cell2: pick(CELLS), keys: pick(['piano', 'harpa']), solo: pick(own.length ? own : ['violinos', 'cellos', 'flauta', 'trompas']) };
-    o.bar = o.beat * 4; o.e = o.beat / 2; return o;
+  /* As cinco linguagens. n: colcheias por compasso; strong: tempos fortes; e: segundos por colcheia; harmony: acordes em graus (a frase, a resposta, a ponte) */
+  const STYLES = {
+    saga: { name: 'Saga', why: 'uma grande batalha', n: 8, strong: [0, 4], e: [.35, .42], modes: ['dorico', 'eolio'], keys: ['harpa', 'piano'], coda: 'trompas',
+      harmony: [{ a: [0, 5, 2, 6], b: [0, 5, 3, 6], c: [5, 6, 0, 0] }, { a: [0, 0, 5, 6], b: [0, 2, 5, 6], c: [3, 0, 5, 6] }, { a: [0, 6, 5, 6], b: [0, 6, 3, 5], c: [2, 6, 0, 5] }, { a: [0, 3, 5, 6], b: [0, 3, 2, 6], c: [5, 5, 6, 6] }],
+      runs: [[0, 1, 2, 1, 3, 1, 2, 1], [0, 2, 1, 2, 0, 2, 3, 2], [0, 0, 2, 0, 1, 0, 2, 3], [0, 1, 2, 3, 2, 1, 2, 1]], beats: [[0, 5], [0, 3, 6], [0, 6, 7], [0, 3, 4, 6]], cells: [[0, 3, 4, 6], [0, 4, 6], [0, 2, 4, 6], [0, 3, 6]], hold: [0, 4] },
+    orbita: { name: 'Órbita', why: 'longa e calculada', n: 6, strong: [0, 2, 4], e: [.3, .37], modes: ['eolio', 'dorico'], keys: ['piano'], coda: 'piano',
+      harmony: [{ a: [5, 6, 0, 0], b: [5, 6, 2, 0], c: [3, 6, 5, 6] }, { a: [0, 2, 5, 3], b: [0, 2, 6, 5], c: [5, 5, 6, 6] }, { a: [5, 0, 6, 4], b: [5, 0, 3, 6], c: [5, 6, 0, 6] }],
+      runs: [[0, 1, 2, 3, 2, 1], [0, 2, 1, 3, 1, 2], [3, 2, 1, 0, 1, 2]], beats: [[0], [0, 4]], cells: [[0, 4], [0, 2, 4], [0, 3, 4], [0, 2]], hold: [0] },
+    fissao: { name: 'Fissão', why: 'disputada no detalhe', n: 8, strong: [0, 4], e: [.27, .32], modes: ['harmonico', 'eolio'], keys: ['piano'], coda: 'piano', rush: 1,
+      harmony: [{ a: [0, 0, 5, 5], b: [3, 3, 0, 4], c: [5, 3, 4, 4] }, { a: [0, 5, 3, 4], b: [0, 2, 5, 4], c: [3, 3, 4, 4] }, { a: [0, 0, 1, 4], b: [5, 5, 3, 4], c: [0, 3, 5, 4] }],
+      runs: [[0, 1, 2, 3, 2, 3, 2, 1], [0, 2, 3, 2, 1, 2, 3, 2], [3, 2, 1, 2, 0, 1, 2, 1]], beats: [[0, 4], [0, 2, 4, 6], [0, 3, 6]], cells: [[0, 2, 4], [0, 4, 6], [0, 1, 2, 4], [0, 4]], hold: [0] },
+    submundo: { name: 'Submundo', why: 'decidida pelos comandantes', n: 7, strong: [0, 2, 4], e: [.2, .235], modes: ['hijaz', 'frigio'], keys: ['alaude'], coda: 'alaude',
+      harmony: [{ a: [0, 0, 1, 0], b: [0, 1, 6, 0], c: [3, 3, 1, 1] }, { a: [0, 1, 0, 6], b: [0, 0, 3, 1], c: [5, 6, 1, 1] }, { a: [0, 0, 6, 1], b: [3, 0, 1, 0], c: [0, 1, 5, 1] }],
+      runs: [[0, 2, 1, 0, 2, 0, 3], [0, 0, 3, 2, 0, 1, 2], [0, 3, 0, 2, 1, 2, 1], [0, 2, 0, 3, 2, 1, 2]], beats: [[0, 4], [0, 2, 4], [0, 3, 4]], cells: [[0, 2, 4, 5], [0, 4], [0, 2, 3, 4], [0, 1, 4]], hold: [0, 4] },
+    seda: { name: 'Seda', why: 'uma virada', n: 6, strong: [0, 3], e: [.27, .33], modes: ['eolio', 'harmonico'], keys: ['piano', 'harpa'], coda: 'violino',
+      harmony: [{ a: [0, 5, 3, 4], b: [0, 2, 5, 4], c: [5, 6, 0, 0] }, { a: [0, 6, 5, 2], b: [3, 0, 5, 4], c: [5, 2, 3, 4] }, { a: [5, 2, 6, 0], b: [5, 3, 0, 4], c: [3, 6, 2, 5] }],
+      runs: [[0, 2, 3, 1, 3, 2], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3, 2, 3]], beats: [[0], [0, 3], [0, 5]], cells: [[0, 2, 3], [0, 3, 5], [0, 1, 2, 3], [0, 3]], hold: [0] }
+  };
+
+  /* Quem é quem: as cores do comandante escolhem a voz de cada jogador, sem repetir. A voz canta; o toque marca a vida */
+  const VOICE = { W: ['violino', 'trompas'], U: ['flauta', 'violino'], B: ['cellos', 'trompas'], R: ['trompas', 'alaude'], G: ['oboe', 'flauta'] }, VOICES = ['violino', 'trompas', 'cellos', 'oboe', 'flauta', 'alaude'];
+  const TOUCH = { violino: 'arcos', flauta: 'harpa', oboe: 'harpa', alaude: 'alaude', cellos: 'piano', trompas: 'piano' }, TOUCHES = ['harpa', 'piano', 'alaude', 'arcos'];
+  function cast(colors, seed = 0) {
+    const used = new Set(), hand = new Set(), turn = Math.floor(rng(seed + 7)() * VOICES.length), all = VOICES.map((_, i) => VOICES[(i + turn) % VOICES.length]), out = colors.map(() => null);
+    const take = (i, list) => { const v = list.find(x => !used.has(x)); if (v) { used.add(v); out[i] = { voice: v }; } };
+    colors.forEach((c, i) => { if (c) take(i, [...c].flatMap(k => VOICE[k] || [])); }); out.forEach((o, i) => { if (!o) take(i, all); if (!out[i]) out[i] = { voice: all[i % all.length] }; });
+    out.forEach((o, i) => { const t = [TOUCH[o.voice], ...TOUCHES].find(x => !hand.has(x)); o.touch = t || TOUCHES[i % 4]; o.up = t ? 0 : 12; hand.add(o.touch); }); return out;
   }
+
+  /* A leitura da partida. Cada jogada traz a vida de todos depois dela: { p, from, n, kind, lives: [vida ou null], at } */
+  function read(moves, winner, seed, start = 40) {
+    const r = rng(seed + 31), life = moves.filter(m => m.lives), hits = moves.filter(m => m.n < 0 && m.kind !== 'out'), total = hits.reduce((a, m) => a - m.n, 0) || 1, heal = moves.reduce((a, m) => a + Math.max(0, m.n || 0), 0);
+    let lead = -1, swaps = 0; life.forEach(m => { const top = Math.max(...m.lives.map(x => x === null ? -99 : x)), who = m.lives.indexOf(top); if (m.lives.filter(x => x === top).length === 1 && who !== lead) { if (lead >= 0) swaps++; lead = who; } });
+    const own = winner >= 0 ? life.map(m => m.lives[winner]).filter(x => x !== null) : [], low = own.length ? Math.min(...own) : start, end = own.length ? own[own.length - 1] : start;
+    const last = life.filter(m => { const foes = m.lives.filter((x, i) => x !== null && i !== winner); return winner >= 0 && m.lives[winner] !== null && foes.length && Math.min(...foes) - m.lives[winner] >= start / 10; }).length / Math.max(1, life.length); // quanto tempo o vencedor passou em último
+    const cmd = hits.filter(m => m.from !== undefined).reduce((a, m) => a - m.n, 0) / total, big = hits.filter(m => m.kind !== 'small').length / Math.max(1, hits.length), mins = moves.length > 1 && moves[0].at ? (moves[moves.length - 1].at - moves[0].at) / 60000 : 60;
+    const score = { saga: .5 + big * .8, orbita: clamp((mins - 55) / 60) + clamp(heal / total) * .3 + .2, fissao: clamp(swaps / Math.max(4, moves.length * .3)) * .9 + (end <= start / 5 ? .35 : 0) + clamp((45 - mins) / 40) * .3, submundo: cmd * 1.7 + .1, seda: last * 1.4 + (low <= start / 8 ? .35 : 0) + clamp(heal / total) * .4 };
+    const style = Object.keys(score).map(k => [k, score[k] + r() * .3]).sort((a, b) => b[1] - a[1])[0][0];
+    return { style, end: winner < 0 ? 'aberto' : last > .4 ? 'virada' : low <= start / 8 ? 'sobrevivente' : end >= start * .7 ? 'soberano' : 'triunfo', low, last, swaps, cmd };
+  }
+
+  function setup(seed, style) {
+    const r = rng(seed); r(); const pick = l => l[Math.floor(r() * l.length)], name = STYLES[style] ? style : pick(Object.keys(STYLES)), S = STYLES[name];
+    const o = { r, pick, name, S, n: S.n, home: 50 + shift(seed), mode: pick(S.modes), pace: S.e[0] + r() * (S.e[1] - S.e[0]), harmony: pick(S.harmony), run: pick(S.runs), run2: pick(S.runs), drums: pick(S.beats), cell: pick(S.cells), cell2: pick(S.cells), keys: pick(S.keys) };
+    o.tonic = o.home; o.clock = (k = 1) => { o.e = o.pace * k; o.beat = o.e * 2; o.bar = o.e * o.n; }; o.clock(); return o;
+  }
+  const RANGE = { violinos: [62, 88], violas: [52, 76], cellos: [43, 69], flauta: [67, 88], trompas: [45, 72], trombones: [41, 62], vidro: [64, 86], piano: [48, 88], harpa: [50, 88], violino: [57, 86], oboe: [59, 81], alaude: [52, 79], sinos: [60, 76], arcos: [43, 84] };
+  const PLUCK = ['piano', 'harpa', 'alaude', 'sinos', 'arcos'];
+
   function desk(o, notes) {
-    const hum = (t, v, loose = .009) => [Math.max(0, t + (o.r() - .5) * 2 * loose), Math.max(.04, Math.min(1, v * (.93 + o.r() * .14)))];
+    const hum = (t, v, loose) => [Math.max(0, t + (o.r() - .5) * 2 * loose), clamp(v * (.93 + o.r() * .14), .04)];
     const put = (inst, m, t, v, len, x = {}) => { const [at, f] = hum(t, v, x.tight ? .003 : .009); notes.push({ t: at, inst, m, v: f, len, ...x }); };
-    const semi = (mode, d) => STEPS[mode][mod(d, 7)] + 12 * Math.floor(d / 7);
-    const hit = (name, t, v, x = {}) => put('percussao', name, t, v, undefined, { tight: 1, tune: o.tonic, ...x });
-    // As quatro vozes caminham o mínimo de um acorde ao outro, como num coral
-    let last = [o.tonic + 7, o.tonic + 12, o.tonic + 15, o.tonic + 19];
-    const chordOf = (mode, c, major) => [0, 2, 4].map((x, i) => mod(o.tonic + semi(mode, c + x) + (major && i === 1 && STEPS[mode][2] === 3 ? 1 : 0), 12));
-    const voices = tones => { const used = []; last = last.map((m, i) => { const base = [57, 62, 67, 72][i] + (o.tonic - 50); let best = m, low = 99; for (let k = base - 7; k <= base + 7; k++) if (tones.includes(mod(k, 12)) && !used.includes(k)) { const cost = Math.abs(k - m) + Math.abs(k - base) * .25 + (used.some(u => mod(u, 12) === mod(k, 12)) ? 2 : 0); if (cost < low) { low = cost; best = k; } } used.push(best); return best; }).sort((a, b) => a - b); return last; };
+    const semi = (mode, d) => MODES[mode][mod(d, 7)] + 12 * Math.floor(d / 7);
+    const hit = (name, t, v, x = {}) => put(Gravado.drum(name), name, t, v, undefined, { tight: 1, tune: o.tonic, ...x });
+    let last = [57, 62, 67, 72].map(m => m + o.home - 50); // as quatro vozes caminham o mínimo de um acorde ao outro, como num coral
+    // O quinto grau pede a sensível, menos nos modos que não a têm
+    const chordOf = (mode, c, major) => [0, 2, 4].map((x, i) => mod(o.tonic + semi(mode, c + x) + (i === 1 && (major || mode === 'eolio' && mod(c, 7) === 4) && mod(semi(mode, c + 2) - semi(mode, c), 12) === 3 ? 1 : 0), 12));
+    const voices = tones => { const used = []; last = last.map((m, i) => { const base = [57, 62, 67, 72][i] + (o.home - 50); let best = m, low = 99; for (let k = base - 7; k <= base + 7; k++) if (tones.includes(mod(k, 12)) && !used.includes(k)) { const cost = Math.abs(k - m) + Math.abs(k - base) * .25 + (used.some(u => mod(u, 12) === mod(k, 12)) ? 2 : 0); if (cost < low) { low = cost; best = k; } } used.push(best); return best; }).sort((a, b) => a - b); return last; };
     const near = (pc, floor) => floor + mod(pc - floor, 12);
-    const pad = (tones, t, v, len, { dark = false, swell = .5, full = true } = {}) => {
+    const pad = (tones, t, v, len, { dark = false, swell = .5, full = true, thin = false } = {}) => {
       const [a, b, c, d] = voices(tones), root = tones[0], x = { att: .45, swell, rel: 1.1 };
-      put('baixo', near(root, 33), t, v * .9, len, { ...x, swell: 0 }); put(dark ? 'tremulo' : 'cellos', near(root, 43), t, v, len, x); put('cellos', a, t, v * .8, len, x); put('violas', b, t, v * .85, len, x); put('violas', c, t, v * .75, len, { ...x, pan: .2 });
+      put('baixo', near(root, 33), t, v * .9, len, { ...x, swell: 0 }); put(dark ? 'tremulo' : 'cellos', near(root, 43), t, v, len, x); if (thin) return [a, b, c, d]; put('cellos', a, t, v * .8, len, x); put('violas', b, t, v * .85, len, x); put('violas', c, t, v * .75, len, { ...x, pan: .2 });
       if (full) { put('violinos', d, t, v * .8, len, x); if (v > .5) put('violinos', d + (tones.includes(mod(d + 5, 12)) ? 5 : tones.includes(mod(d + 4, 12)) ? 4 : 3), t, v * .55, len, { ...x, pan: -.2 }); }
       return [a, b, c, d];
     };
-    const run = (tones, pattern, t, v, double) => {
-      const low = near(tones[0], 45), notes4 = [low, near(tones[2], low), low + 12, near(tones[1], low + 12)], n = double ? 16 : 8;
-      for (let i = 0; i < n; i++) { const m = notes4[pattern[(double ? i : i) % 8]], acc = i % (n / 2) === 0 ? 1 : i % (n / 4) === 0 ? .78 : i % 2 ? .5 : .62; put('arcos', m, t + i * o.bar / n, v * acc, .3, { tight: 1, pan: i % 2 ? .25 : -.05 }); if (v > .55 && i % (n / 4) === 0) put('arcos', m + 12, t + i * o.bar / n, v * acc * .7, .3, { tight: 1, pan: -.4 }); }
+    // Um desenho que se repete, sobre as notas do acorde
+    const four = (tones, floor) => { const low = near(tones[0], floor); return [low, near(tones[2], low), low + 12, near(tones[1], low + 12)]; };
+    const run = (tones, pattern, t, v, double, inst = 'arcos', floor = 45, len = .3) => {
+      const q = four(tones, floor), n = o.n * (double ? 2 : 1), strong = o.S.strong.map(x => x * (double ? 2 : 1));
+      for (let i = 0; i < n; i++) { const m = q[pattern[i % pattern.length]], acc = i === 0 ? 1 : strong.includes(i) ? .8 : i % 2 ? .5 : .62; put(inst, m, t + i * o.bar / n, v * acc, len, { tight: 1, pan: i % 2 ? .25 : -.05 }); if (inst === 'arcos' && v > .55 && strong.includes(i)) put('arcos', m + 12, t + i * o.bar / n, v * acc * .7, .3, { tight: 1, pan: -.4 }); }
     };
-    const sing = (inst, row, t, v, x = {}) => row.forEach(([at, m, len], i) => { const range = { violinos: [62, 88], violas: [52, 76], cellos: [43, 69], flauta: [67, 88], trompas: [45, 72], trombones: [41, 62], vidro: [64, 86], piano: [48, 88], harpa: [50, 88] }[inst]; let k = m; while (k < range[0]) k += 12; while (k > range[1]) k -= 12; put(inst, k, t + at, v * (i === 0 ? 1 : .9), len + (inst === 'piano' || inst === 'harpa' ? 1.4 : .16), { att: ['piano', 'harpa'].includes(inst) ? 0 : i ? .07 : .12, ...x }); });
-    return { put, semi, hit, chordOf, voices, near, pad, run, sing };
+    // Uma melodia num instrumento: a linha inteira muda de oitava, para não quebrar o desenho; corda dedilhada repete a nota longa
+    const sing = (inst, row, t, v, x = {}) => {
+      if (!row.length) return; const [a, b] = RANGE[inst], mean = row.reduce((s, q) => s + q[1], 0) / row.length, up = 12 * Math.round(((a * .42 + b * .58) - mean) / 12), soft = PLUCK.includes(inst);
+      row.forEach(([at, m, len], i) => { let k = m + up; while (k < a) k += 12; while (k > b) k -= 12; put(inst, k, t + at, v * (i ? .9 : 1), len + (soft ? 1.4 : .16), { att: soft ? 0 : i ? .07 : .12, ...x }); if (inst === 'alaude' && len > o.e * 2.5) for (let j = 1; j * o.e / 2 < len - .05; j++) put(inst, k, t + at + j * o.e / 2, v * (.36 + .24 * j * o.e / 2 / len), .4, { ...x, tight: 1 }); });
+    };
+    const motif = (tune, mode, t, gap, count = 5) => tune.slice(0, count).map((d, i) => [t + i * gap, o.tonic + 12 + semi(mode, deg(d)), i === count - 1 ? gap * 2.4 : gap]);
+    return { put, semi, hit, chordOf, voices, near, pad, run, sing, four, motif };
   }
-  // A melodia: o tema da pessoa, conduzido pelas notas do acorde (musica.js)
-  const tuneOver = (o, D, mode, tune, cell, c, prev, home = null) => { const row = Musica.line(tune, cell, c, prev, [0, 4], home); return [row[row.length - 1], row.map((d, j) => [cell[j] * o.e, o.tonic + D.semi(mode, d), ((cell[j + 1] === undefined ? 8 : cell[j + 1]) - cell[j]) * o.e])]; };
 
-  function write({ moves, tunes, sides, winner, seed, limit = 48, colors = '' }) {
-    const o = setup(seed, colors), notes = [], D = desk(o, notes), cue = new Map(), snaps = new Map(), room = Math.max(6, Math.floor(limit / o.bar)), lead = winner >= 0 ? winner : moves[0] ? moves[0].p : 0;
-    const outs = moves.filter(m => m.kind === 'out').length, rest = moves.length - outs;
+  /* O acompanhamento de um compasso em cada linguagem. E: quanto a orquestra enche, de 0 a 1 */
+  const PLAY = {
+    saga(o, D, { t, tones, E, at, dark, still }) {
+      D.pad(tones, t, .24 + .62 * E, o.bar + .35, { dark: dark || E > .85 && at === 3, full: E > .28, swell: at === 3 ? .95 : .5 });
+      const q = D.four(tones, 50); if (E < .62) o.run2.forEach((x, j) => { if (E > .25 || j % 2 === 0) D.put(o.keys, q[x], t + j * o.e, .26 + (j % 4 ? 0 : .12) + E * .15, o.e * 2.5, { pan: j % 2 ? .3 : -.3 }); });
+      if (E > .38) D.run(tones, o.run, t, .3 + .6 * E, E > .72); if (E > .3) D.hit(E > .75 ? 'bumbo' : 'pulso', t, .35 + .4 * E);
+      if (E > .5) o.drums.forEach((x, j) => D.hit(j ? 'tambor2' : 'tambor', t + x * o.e, (j ? .3 : .45) + .4 * (E - .4), { pan: j % 2 ? .35 : -.25 }));
+      if (E > .8) [4, 12].forEach(x => D.hit('bigorna', t + x * o.e / 2, .3 + .2 * E, { pan: .4 })); if (E > .7 && at === 3 && !still) D.hit('timpano', t + o.beat * 2, .35 + .3 * E);
+    },
+    orbita(o, D, { t, tones, E, at, still }) { // o relógio não para, e tudo cresce em volta dele
+      const v = .2 + .7 * E, [a, b, c, d] = D.voices(tones); [[36, 0], [48, 1], [55, 2]].slice(0, E > .3 ? 3 : 2).forEach(([f, x]) => D.put('orgao', D.near(tones[x], f), t, v * (x ? .75 : .95), o.bar + .3, { att: .4, swell: E > .6 ? .9 : .5, rel: 1.2 }));
+      D.put('baixo', D.near(tones[0], 33), t, v * .8, o.bar + .2, { att: .3 }); const q = D.four(tones, 57); o.run.forEach((x, j) => { D.put('piano', q[x] + (E > .55 ? 12 : 0), t + j * o.e, .3 + (j ? 0 : .12) + E * .28, o.e * 3, { pan: j % 2 ? .25 : -.25, tight: 1 }); });
+      [0, 2, 4].forEach((x, j) => D.hit(j ? 'relogio' : 'relogio2', t + x * o.e, (j ? .3 : .4) + .12 * E, { pan: j ? .3 : -.3 }));
+      if (E > .35) { D.put('violas', b, t, v * .7, o.bar + .3, { att: .5, swell: .6 }); D.put('cellos', a, t, v * .7, o.bar + .3, { att: .5, swell: .6 }); D.put('violinos', D.near([7, 0].map(x => mod(o.tonic + x, 12)).find(x => tones.includes(x)) ?? tones[2], 79), t, v * .5, o.bar + .3, { att: .5 }); }
+      if (E > .55) { D.put('violinos', d, t, v * .8, o.bar + .3, { att: .4, swell: .6 }); D.run(tones, o.run2, t, .25 + .5 * E, true); D.hit('pulso', t, .6); } if (E > .72) { ['trombones', 'trompas'].forEach((k, z) => D.put(k, D.near(tones[z * 2], z ? 50 : 41), t, v * .85, o.bar, { att: .15, swell: .7 })); D.hit('bumbo', t, .5 + .3 * E); if (at === 3 && !still) D.hit('timpano', t + 4 * o.e, .5); }
+    },
+    fissao(o, D, { t, tones, E, at, dark }) { // semicolcheias que aceleram, e um chão que falta
+      const v = .22 + .68 * E, [a, b, c, d] = D.voices(tones); D.run(tones, o.run, t, v, true, 'arcos', E > .5 ? 57 : 50); if (E > .6) D.run(tones, o.run2, t, v * .7, true, 'arcos', 69);
+      D.put(dark ? 'tremulo' : 'cellos', D.near(tones[0], 40), t, v * .8, o.bar + .3, { att: .3, swell: at === 3 ? .95 : .5 }); if (E > .25) D.put('violinos', d + (E > .7 ? 12 : 0), t, v * .75, o.bar + .3, { att: .5, swell: .85 }); if (E > .45) D.put('violas', b, t, v * .75, o.bar + .3, { att: .4, swell: .8 });
+      if (at % 2 === 0) { D.put('piano', D.near(tones[0], 36), t, .4 + .4 * E, o.bar * 1.8); D.put('piano', D.near(tones[0], 48), t, .3 + .4 * E, o.bar * 1.8); } if (E > .3) o.drums.forEach((x, j) => D.hit('pulso', t + x * o.e, (j ? .4 : .6) + .2 * E));
+      if (E > .65) { o.S.strong.forEach((x, z) => ['trombones', 'trompas'].forEach((k, w) => D.put(k, D.near(tones[w * 2], w ? 50 : 41), t + x * o.e, v * (z ? .7 : .85), o.e * 1.5, { att: .02, rel: .5 }))); D.hit('tambor', t, .4 + .4 * E); D.hit('relogio2', t + o.beat, .4); D.hit('relogio2', t + 3 * o.beat, .4); }
+    },
+    submundo(o, D, { t, tones, E, at }) { // sete tempos, alaúde e tambor de mão
+      const v = .28 + .62 * E, q = D.four(tones, 50); o.run.forEach((x, j) => { D.put('alaude', q[x], t + j * o.e, v * (o.S.strong.includes(j) ? .95 : .66), .9, { tight: 1, pan: -.35 }); if (E > .42) D.put('arcos', q[x] - 12, t + j * o.e, v * (o.S.strong.includes(j) ? .85 : .5), .28, { tight: 1, pan: .3 }); });
+      D.put('baixo', D.near(tones[0], 33), t, v * .8, o.bar + .1, { att: .05 }); D.put('cellos', D.near(tones[0], 43), t, v * .6, o.bar + .2, { att: .3, swell: .5 }); if (E > .5) { D.put('violas', D.near(tones[2], 55), t, v * .6, o.bar + .2, { att: .3 }); D.put('violinos', D.near(tones[0], 74), t, v * .5, o.bar + .2, { att: .4 }); }
+      if (E > .16) { o.drums.forEach((x, j) => D.hit('dum', t + x * o.e, (j ? .45 : .6) + .25 * E, { pan: -.15 })); [2, 3, 5, 6].filter(x => !o.drums.includes(x)).forEach((x, j) => D.hit('tek', t + x * o.e, .26 + .3 * E * (j % 2 ? .7 : 1), { pan: .3 })); } if (E > .35) D.hit('aro', t, .4 + .4 * E);
+      if (E > .62) { D.hit('tambor', t, .35 + .45 * E); D.hit('tambor2', t + 4 * o.e, .3 + .4 * E, { pan: .3 }); [2, 6].forEach(x => D.hit('bigorna', t + x * o.e, .22 + .25 * E, { pan: .45 })); D.put('trombones', D.near(tones[0], 41), t, v * .8, o.e * 1.8, { att: .02, rel: .6 }); D.put('trompas', D.near(tones[2], 48), t + 4 * o.e, v * .75, o.e * 1.6, { att: .02, rel: .6 }); } if (E > .8 && at === 3) [4, 4.5, 5, 5.5, 6, 6.5].forEach((x, j) => D.hit(j % 2 ? 'tek' : 'tambor2', t + x * o.e, .4 + j * .08));
+    },
+    seda(o, D, { t, tones, E, at, still }) { // piano e cordas de perto, sem peso até precisar
+      const v = .2 + .66 * E, q = D.four(tones, 45), w = [q[0], q[1], q[2], q[3], q[1] + 12, q[2] + 12], line = [0, 2, 3, 4, 3, 2]; line.forEach((x, j) => D.put(o.keys, w[Math.min(5, x + (E > .5 && j === 3 ? 1 : 0))], t + j * o.e, .3 + (j ? 0 : .14) + E * .25, o.e * 3.4, { pan: j % 2 ? .22 : -.22 }));
+      if (E > .22) D.put(o.keys === 'harpa' ? 'piano' : 'harpa', D.near(tones[1], 72), t + 3 * o.e, .24 + .3 * E, 1.6, { pan: .4 }); if (E > .16) D.pad(tones, t, v * .8, o.bar + .35, { thin: E < .34, full: E > .5, swell: at === 3 ? .9 : .5 }); else D.put('cellos', D.near(tones[0], 43), t, v * .8, o.bar + .3, { att: .5 });
+      if (at % 2 === 0 && E < .5) D.put('vidro', D.near(tones[2], 74), t + o.e, .22 + .2 * E, o.bar * 1.4, { att: .8 }); if (E > .55) { D.run(tones, o.run, t, .22 + .5 * E, E > .78); o.drums.forEach((x, j) => D.hit(j ? 'aro' : 'bumbo', t + x * o.e, .3 + .4 * E * (j ? .7 : 1))); }
+      if (E > .75) { D.put('trompas', D.near(tones[0], 48), t, v * .75, o.bar + .1, { att: .15, swell: .7 }); D.put('trombones', D.near(tones[2], 43), t, v * .6, o.bar + .1, { att: .15, swell: .7 }); if (at === 3 && !still) D.hit('timpano', t + 3 * o.e, .5); }
+    }
+  };
+  // A melodia: o tema da pessoa, conduzido pelas notas do acorde (musica.js). No acorde de casa, o tema aparece inteiro, como ela o compôs
+  function tuneOver(o, D, mode, tune, cell, c, prev, whole) {
+    const row = whole ? null : Musica.line(tune, cell, c, prev, o.S.strong, null), len = (j, at) => ((at[j + 1] === undefined ? o.n : at[j + 1]) - at[j]) * o.e; if (row) return [row[row.length - 1], row.map((d, j) => [cell[j] * o.e, o.tonic + D.semi(mode, d), len(j, cell)])];
+    const at = { 8: [0, 2, 3, 4, 6], 6: [0, 1, 2, 3, 4], 7: [0, 1, 2, 4, 5] }[o.n], line = tune.map(d => 7 + deg(d)); return [mod(line[4], 7) + 7, line.map((d, j) => [at[j] * o.e, o.tonic + D.semi(mode, d), len(j, at)])];
+  }
+  // Quem canta o quê, conforme a orquestra enche
+  function melody(o, D, row, t, E, voice, pan) {
+    const v = .4 + .48 * E; if (E < .4) return D.sing(voice, row, t, v + .06, { pan }); if (E < .7) { D.sing(voice, row, t, v, { pan }); D.sing(voice === 'cellos' ? 'violas' : 'cellos', row, t, v * .75, { pan }); if (E > .55) D.sing('violinos', row, t, v * .6); return; }
+    D.sing('violinos', row.map(([a, m, l]) => [a, m + 12, l]), t, v); D.sing('trompas', row, t, v * .95); D.sing('violas', row, t, v * .65); if (['violino', 'oboe', 'alaude', 'flauta'].includes(voice)) D.sing(voice, row, t, v * .8, { pan }); if (E > .88) D.sing('trombones', row.filter((_, j) => j % 2 === 0), t, v * .6);
+  }
+  // Por baixo da melodia, uma linha lenta que anda no sentido contrário
+  function counter(o, D, tones, row, t, E, inst) { if (E < .5 || !row.length) return; const down = row[row.length - 1][1] > row[0][1], a = D.near(tones[down ? 2 : 1], 55), b = D.near(tones[down ? 1 : 2], down ? a - 11 : a), h = o.S.strong[o.S.strong.length - 1] * o.e; D.put(inst, a, t, .22 + .4 * E, h + .1, { att: .15, pan: -.2 }); D.put(inst, b, t + h, .2 + .4 * E, o.bar - h + .2, { att: .12, pan: -.2 }); }
+
+  function write({ moves, tunes, sides, winner, seed, limit = 48, colors = [], start = 40 }) {
+    const story = read(moves, winner, seed, start), o = setup(seed, story.style), S = o.S, notes = [], D = desk(o, notes), who = cast(tunes.map((_, i) => colors[i] || ''), seed), cue = new Map(), snaps = new Map(), first = winner >= 0 ? winner : moves[0] ? moves[0].p : 0;
+    const outs = moves.filter(m => m.kind === 'out').length, rest = moves.length - outs, room = Math.max(6, Math.floor(limit / o.bar)), least = Math.min(room, o.bar < 2 ? 12 : 8);
     // Reparte as jogadas pelos compassos. A eliminação tem um só para ela
-    let bars, per = Math.max(1.5, rest / Math.max(1, Math.min(room, Math.max(8, Math.ceil(rest / 3) + outs)) - outs));
-    for (;; per *= 1.15) {
+    let bars, per = Math.max(1.5, rest / Math.max(1, Math.min(room, Math.max(least, Math.ceil(rest / 3) + outs)) - outs));
+    for (;; per *= 1.12) {
       bars = []; let now = null, left = 0; moves.forEach(m => { if (m.kind === 'out') { bars.push({ out: m, moves: [m] }); now = null; left = 0; return; } if (left < .999 / per || !now) { bars.push(now = { moves: [] }); left = 1; } now.moves.push(m); left -= 1 / per; });
       if (bars.length <= room || per > 400) break;
     }
-    while (bars.length < Math.min(room, 8) || bars.length % 2) bars.push({ moves: [] });
-    const others = tunes.map((_, i) => i).filter(i => i !== lead && moves.some(m => m.p === i)), B = bars.length; let prev = null, after = 0, dark = false, alive = tunes.length;
-    const fall = bars.findIndex(b => b.out);
+    while (bars.length < least || bars.length % 2) bars.push({ moves: [] });
+    const B = bars.length, hurt = bars.map(b => b.moves.reduce((a, m) => a + Math.abs(m.n || 0) * (m.kind === 'all' ? 1.5 : 1), 0)), worst = Math.max(1, ...hurt);
+    // O tom muda a cada queda, sempre por terças, e a última parte fica um tom abaixo: o final volta para casa subindo
+    const parts = 1 + bars.filter((b, i) => b.out && i < B - 1).length, keys = parts === 1 ? [0] : [0, ...[3, -4, 3, -4].slice(0, parts - 2), -2];
+    let t0 = 0, prev = null, after = 0, dark = false, alive = tunes.length, E = .15, part = 0, step = 0, chief = first;
 
     bars.forEach((b, i) => {
-      const t0 = i * o.bar, at = i % 4, phrase = Math.floor(i / 4), last = i === B - 1;
-      if (b.moves[0]) { dark = b.moves[0].dark; alive = b.moves[0].alive; }
-      const mode = dark && !b.out ? 'frigio' : o.mode, part = phrase % 3 === 2 ? 'c' : phrase % 2 ? 'b' : 'a', c = o.harmony[part][at], tones = D.chordOf(mode, c);
-      // Quanto a orquestra enche: cresce com a partida e a cada queda, e respira depois do golpe
-      const big = b.moves.some(m => m.kind !== 'small'), grow = Math.pow(i / Math.max(1, B - 1), 1.15), E = Math.max(.1, Math.min(1, .12 + .74 * grow + .16 * (1 - alive / tunes.length) + (big ? .1 : 0))) * (after === 2 ? .38 : after ? .7 : 1);
-      if (b.out) { // tudo para: o golpe, a cauda na sala, e um fio de som segurando
-        const m = b.out, s = sides[m.p]; cue.set(m.k, t0); snaps.set(m.k, t0 + o.beat); D.hit('bumbo', t0, .95); D.hit('tambor', t0 + .012, .9, { pan: s }); D.hit('gongo', t0, .55); D.hit('timpano', t0, .5);
-        ['trombones', 'trompas'].forEach((q, k) => { D.put(q, D.near(tones[0], k ? 48 : 41), t0, .85, o.beat * 1.6, { att: .03 }); D.put(q, D.near(tones[2], k ? 48 : 41), t0, .75, o.beat * 1.6, { att: .03 }); });
-        D.put('baixo', D.near(tones[0], 30), t0, .9, o.bar, { att: .02 }); D.put('tremulo', D.near(tones[0], 45), t0 + o.beat, .5, o.bar - o.beat, { swell: .5, att: .4 }); D.put('vidro', D.near(tones[2], 72), t0 + o.beat * 2, .4, o.bar * .6, { att: .5 });
-        after = 2; prev = null; return;
+      const last = i === B - 1, prog = i / Math.max(1, B - 1); o.clock(S.rush ? 1.14 - .3 * prog : last ? 1.08 : 1);
+      if (b.moves[0]) { const m = b.moves[b.moves.length - 1]; dark = b.moves[0].dark; alive = b.moves[0].alive; if (m.lives) { const top = Math.max(...m.lives.map(x => x === null ? -99 : x)), k = m.lives.indexOf(top); if (m.lives[k] !== null) chief = k; } }
+      const at = step % 4, phrase = Math.floor(step / 4), mode = dark && !b.out ? 'frigio' : o.mode, line = phrase % 3 === 2 ? 'c' : phrase % 2 ? 'b' : 'a', c = o.harmony[line][at]; b.t = t0;
+      if (b.out) { // tudo para: o golpe, a cauda na sala, e a voz de quem saiu dizendo o começo do seu tema
+        const m = b.out, s = sides[m.p], tones = D.chordOf(o.mode, 0), slow = Math.max(o.bar, 3.3); cue.set(m.k, t0); snaps.set(m.k, t0 + Math.min(.8, o.beat)); D.hit('bumbo', t0, .95); D.hit('tambor', t0 + .012, .9, { pan: s }); D.hit('gongo', t0, .4); D.hit('timpano', t0, .4);
+        ['trombones', 'trompas'].forEach((q, k) => { D.put(q, D.near(tones[0], k ? 48 : 41), t0, .85, 1.1, { att: .03 }); D.put(q, D.near(tones[2], k ? 48 : 41), t0, .75, 1.1, { att: .03 }); }); D.put('baixo', D.near(tones[0], 30), t0, .9, 1.1, { att: .02 });
+        if (!last) { D.put('tremulo', D.near(tones[0], 45), t0 + 1.1, .36, slow - .8, { swell: .5, att: .4 }); D.put('sinos', D.near(tones[0], 60), t0 + 1, .5, 4, { pan: s }); D.sing(who[m.p].voice, D.motif(tunes[m.p], 'eolio', 0, .55, 3), t0 + 1.15, .5, { pan: s * .6 }); }
+        t0 += last ? o.bar : slow; part++; o.tonic = o.home + (keys[Math.min(part, keys.length - 1)] || 0); after = 2; prev = null; step = 0; return;
       }
-      if (after) after--;
-      D.pad(tones, t0, .24 + .62 * E, o.bar + .35, { dark: dark || E > .85 && at === 3, full: E > .28, swell: at === 3 ? .95 : .5 });
-      if (dark || E > .6) D.put('orgao', D.near(tones[0], 36), t0, .35 + .4 * E, o.bar + .2, { att: .5, rel: 1.2 });
-      // Dedilhado no começo, arcos depois
-      const arp = [D.near(tones[0], 50), D.near(tones[2], 50), D.near(tones[0], 62), D.near(tones[1], 62)];
-      if (E < .62) o.run2.forEach((x, j) => { if (E > .25 || j % 2 === 0) D.put(o.keys, arp[x], t0 + j * o.e, .26 + (j % 4 ? 0 : .12) + E * .15, o.e * 2.5, { pan: j % 2 ? .3 : -.3 }); });
-      if (E > .38) D.run(tones, o.run, t0, .3 + .6 * E, E > .72);
-      // Tambores e viradas
-      if (E > .3) D.hit(E > .75 ? 'bumbo' : 'pulso', t0, .35 + .4 * E);
-      if (dark) [0, .28].forEach((x, k) => [0, 2].forEach(q => D.hit('pulso', t0 + q * o.beat + x, k ? .4 : .55)));
-      if (E > .5) o.drums.forEach((x, j) => D.hit(j ? 'tambor2' : 'tambor', t0 + x * o.e, (j ? .3 : .45) + .4 * (E - .4), { pan: j % 2 ? .35 : -.25 }));
-      if (at === 3 && !last && E > .4 && !(bars[i + 1] || {}).out) D.hit('prato', t0 + o.bar, .25 + .4 * E, { peak: 1 });
-      if (E > .7 && at === 3) D.hit('timpano', t0 + o.beat * 2, .35 + .3 * E);
-      // A melodia: quem venceu nas frases a, os outros nas b; quem canta muda conforme a orquestra enche
-      const who = part === 'a' || !others.length ? lead : others[(phrase + i) % others.length], cell = at === 3 ? [0, 4] : part === 'a' ? o.cell : o.cell2;
-      if (i > 0 || B < 9) {
-        let row; [prev, row] = tuneOver(o, D, mode, tunes[who], cell, c, prev); const v = .4 + .5 * E, pan = (sides[who] || 0) * .4;
-        if (E < .42) D.sing(phrase % 2 ? 'flauta' : o.solo === 'vidro' ? 'flauta' : o.solo, row, t0, v, { pan });
-        else if (E < .72) { D.sing('violas', row, t0, v * .9, { pan }); D.sing('cellos', row, t0, v, { pan }); if (o.solo === 'trompas' || o.solo === 'flauta') D.sing(o.solo, row, t0, v * .85); }
-        else { D.sing('violinos', row.map(([a, m, l]) => [a, m + 12, l]), t0, v); D.sing('trompas', row, t0, v * .95); D.sing('violas', row, t0, v * .7); if (E > .88) D.sing('trombones', row.filter((_, j) => j % 2 === 0), t0, v * .6); }
-      }
-      // Cada jogada se ouve: uma nota do tema de quem mudou de vida, do lado em que senta; o golpe grande pesa
-      const n = b.moves.length, grid = n <= 4 ? 4 : n <= 8 ? 8 : 16;
+      const goal = clamp((.12 + .42 * prog + .2 * (1 - alive / tunes.length) + .2 * hurt[i] / worst + (dark ? .08 : 0) + (b.moves.some(m => m.kind !== 'small') ? .06 : 0)) * (after === 2 ? .5 : after ? .8 : 1), .1); E = i ? E * .35 + goal * .65 : goal; if (after) after--;
+      const tones = D.chordOf(mode, c), next = bars[i + 1] || {}; PLAY[o.name](o, D, { t: t0, tones, E, at, dark, still: last || next.out });
+      if (dark) [0, .28].forEach((x, k) => S.strong.slice(0, 2).forEach(q => D.hit('pulso', t0 + q * o.e + x, k ? .36 : .5))); if (at === 3 && !last && E > .4 && !next.out) D.hit('prato', t0 + o.bar, .25 + .4 * E, { peak: 1 });
+      // Quem lidera a mesa conduz a melodia. Na ponte, responde quem mais apanha
+      const hitters = b.moves.filter(m => m.n < 0).map(m => m.p), lead = line === 'c' && hitters.length ? hitters[0] : at < 2 || !hitters.length ? chief : b.moves[0].from !== undefined ? b.moves[0].from : chief, cell = at === 3 ? S.hold : line === 'a' ? o.cell : o.cell2;
+      if (i > 0 || B < 9) { let row; [prev, row] = tuneOver(o, D, mode, tunes[lead], cell, c, prev, at === 0 && mod(c, 7) === 0); melody(o, D, row, t0, E, who[lead].voice, (sides[lead] || 0) * .4); counter(o, D, tones, row, t0, E, 'violas'); }
+      // Cada jogada se ouve no toque de quem mudou de vida, do lado em que senta; o golpe grande pesa
+      const n = b.moves.length, grid = n <= S.strong.length ? 0 : n <= o.n ? o.n : o.n * 2;
       b.moves.forEach((m, j) => {
-        const t = t0 + Math.floor(j * grid / Math.max(n, 1)) * o.bar / grid + (n > 16 ? (j % Math.ceil(n / 16)) * .03 : 0), d = tunes[m.p][mod(j + i, 5)], s = sides[m.p]; let k = 7 + Math.round(d * 7 / 12); while (![0, 2, 4].includes(mod(k - c, 7))) k += m.n > 0 ? 1 : -1;
-        cue.set(m.k, t); D.put('harpa', o.tonic + 12 + D.semi(mode, k), t, m.kind === 'small' ? .55 : .8, 1.6, { pan: s, tight: 1 }); if (m.kind === 'small' && E < .5) D.put('piano', o.tonic + D.semi(mode, k), t, .4, 1.4, { pan: s * .6, tight: 1 });
+        const t = t0 + (grid ? Math.floor(j * grid / n) * o.bar / grid : S.strong[Math.floor(j * S.strong.length / n)] * o.e) + (n > o.n * 2 ? (j % Math.ceil(n / o.n / 2)) * .03 : 0), s = sides[m.p], W = who[m.p]; let k = 7 + mod(deg(tunes[m.p][mod(j + i, 5)]), 7); while (![0, 2, 4].includes(mod(k - c, 7))) k += m.n > 0 ? 1 : -1;
+        cue.set(m.k, t); let z = o.tonic + W.up + D.semi(mode, k); while (z > RANGE[W.touch][1]) z -= 12; D.put(W.touch, z, t, m.kind === 'small' ? .56 : .8, 1.6, { pan: s, tight: 1 }); if (m.n > 0) D.put('harpa', z + (z < 76 ? 12 : 0), t + .07, .45, 1.6, { pan: s, tight: 1 });
         if (m.kind === 'small') return;
-        const a = m.from === undefined ? m.p : m.from; D.hit('tambor', t, .8, { pan: s }); D.hit('timpano', t, .45); ['trombones', 'trompas'].forEach((q, z) => D.put(q, D.near(tones[z * 2], z ? 52 : 43), t, .72, o.beat * .9, { att: .025, pan: sides[a] * .5 }));
-        [4, 3, 2, 1].forEach(z => D.put('arcos', D.near(tones[z % 3], 74 - z * 6), Math.max(0, t - z * o.e / 4), .7 - z * .08, .3, { tight: 1, pan: sides[a] * (z / 4) + s * (1 - z / 4) })); if (m.kind === 'all') D.hit('gongo', t, .35);
+        const a = m.from === undefined ? m.p : m.from; if (m.n > 0) { [0, 2, 4, 7].forEach((x, q) => D.put('harpa', o.tonic + 12 + D.semi(mode, c + x), t + q * .06, .6, 2, { pan: s })); return; } D.hit('tambor', t, .8, { pan: s }); D.hit('timpano', t, .45); ['trombones', 'trompas'].forEach((q, z2) => D.put(q, D.near(tones[z2 * 2], z2 ? 52 : 43), t, .72, .7, { att: .025, pan: sides[a] * .5 }));
+        [4, 3, 2, 1].forEach(q => D.put('arcos', D.near(tones[q % 3], 74 - q * 6), Math.max(0, t - q * o.e / 4), .7 - q * .08, .3, { tight: 1, pan: sides[a] * (q / 4) + s * (1 - q / 4) })); if (m.kind === 'all') D.hit('gongo', t, .35);
       });
+      t0 += o.bar; step++;
     });
-    const body = B * o.bar; D.hit('prato', body, winner >= 0 ? .85 : .35, { peak: 1 }); if (winner >= 0) D.hit('timpano', body - o.beat * 1.5, .5);
-    const total = finale({ o, D, tune: tunes[lead], t0: body, crown: winner >= 0, short: limit < 30 });
-    notes.sort((a, b) => a.t - b.t); return { notes, cue, snaps, finale: body, total, bar: o.bar, meter: '4/4', bars: B, recorded: true };
+    o.tonic = o.home; o.clock(S.rush ? .84 : 1); const body = t0; D.hit('prato', body, winner >= 0 && story.end !== 'sobrevivente' ? .85 : .35, { peak: 1 });
+    const total = finale({ o, D, tune: tunes[first], voice: who[first].voice, t0: body, end: story.end, short: limit < 30 });
+    notes.sort((a, b) => a.t - b.t); return { notes, cue, snaps, finale: body, total, bar: o.bar, bars: B, starts: bars.map(b => b.t), recorded: true, story, style: S.name, why: S.why, tone: TONES[mod(o.home, 12)], voice: who[first].voice };
   }
 
-  /* O fim: a orquestra inteira canta o tema de quem venceu, abre em maior, e sobra o piano com as cinco notas */
-  function finale({ o, D, tune, t0, crown, short }) {
-    const tail = o.beat * 1.25;
-    if (!crown) { D.pad(D.chordOf(o.mode, 5), t0, .5, o.bar + .5, { swell: .5 }); D.pad(D.chordOf(o.mode, 0), t0 + o.bar, .4, 4.4, { swell: .3 }); D.put('piano', o.tonic + 12, t0 + o.bar, .45, 4); return t0 + o.bar + 6.5; }
-    const chords = short ? [5, 6] : [0, 5, 2, 6, 5, 6]; let prev = null;
-    chords.forEach((c, i) => {
-      const t = t0 + i * o.bar, tones = D.chordOf(o.mode, c), up = i / chords.length, cell = i === chords.length - 1 ? [0, 4, 6] : o.cell; let row;
-      D.pad(tones, t, .85, o.bar + .35, { swell: .9 }); D.put('orgao', D.near(tones[0], 36), t, .75, o.bar + .2, { att: .15, rel: 1 }); D.run(tones, o.run, t, .8 + .15 * up, true);
-      D.hit('bumbo', t, .8); o.drums.forEach((x, j) => D.hit(j ? 'tambor2' : 'tambor', t + x * o.e, j ? .55 : .8, { pan: j % 2 ? .35 : -.25 }));
-      [prev, row] = tuneOver(o, D, o.mode, tune, cell, c, prev); D.sing('violinos', row.map(([a, m, l]) => [a, m + 12, l]), t, .92); D.sing('trompas', row, t, .92); D.sing('violas', row, t, .75); D.sing('trombones', row.filter((_, j) => j % 2 === 0), t, .65);
-    });
-    const end = t0 + chords.length * o.bar + .04, home = D.chordOf(o.mode, 0, true), long = 4.8; D.hit('prato', end, .9, { peak: 1 }); D.hit('timpano', end - o.beat * 2, .7); D.hit('bumbo', end, 1); D.hit('tambor', end, .9); D.hit('gongo', end, .5);
-    D.pad(home, end, .95, long, { swell: 0 }); D.put('orgao', D.near(home[0], 36), end, .8, long, { att: .05, rel: 1.5 }); [['trompas', 0, 50], ['trompas', 1, 54], ['trombones', 2, 45], ['trombones', 0, 41], ['violinos', 0, 80]].forEach(([q, x, f]) => D.put(q, D.near(home[x], f), end, .85, long - .4, { att: .04, rel: 1.4 }));
-    const quiet = end + long - .5, major = [0, 2, 4, 5, 7, 9, 11]; let t = quiet; // o tema outra vez, sozinho, em tom maior
-    tune.forEach((d, i) => { const k = Math.round(d * 7 / 12); D.put('piano', o.tonic + 12 + major[mod(k, 7)] + 12 * Math.floor(k / 7), t, .5 - i * .035, 3); if (!i) { D.put('cellos', D.near(home[0], 43), quiet, .32, 5, { att: .8, rel: 1.5 }); D.put('violas', D.near(home[1], 55), quiet, .3, 5, { att: .9, rel: 1.5 }); } t += tail * (.5 + i * .09); });
-    D.put('piano', o.tonic + 12, t + .1, .42, 4.4); D.put('piano', o.tonic - 12, t + .1, .4, 4.4); D.put('vidro', o.tonic + 24, t, .35, 4, { att: .8 }); return t + 5;
+  /* O fim, contado do jeito que a vitória veio: por um fio, de virada, soberana ou em triunfo. Depois, a voz de quem venceu, sozinha, em tom maior */
+  function finale({ o, D, tune, voice, t0, end, short }) {
+    const S = o.S; if (end === 'aberto') { D.pad(D.chordOf(o.mode, 5), t0, .5, o.bar + .5); D.pad(D.chordOf(o.mode, 0), t0 + o.bar, .4, 4.4, { swell: .3 }); D.put('piano', o.tonic + 12, t0 + o.bar, .45, 4); return t0 + o.bar + 6.5; }
+    const alone = end === 'sobrevivente' || end === 'virada', want = short ? 5.2 : 15, count = Math.max(short ? 2 : 4, Math.round(want / o.bar / 2) * 2), lift = Math.max(1, Math.round(count / 3)), base = o.harmony.a.concat(o.harmony.b); let t = t0, prev = null, row;
+    // Por um fio e de virada começam quase no silêncio: a voz sozinha, e o coração embaixo
+    if (alone) { const quiet = short ? 1.9 : 4.2, gap = quiet / 6; D.put('tremulo', D.near(o.tonic, 45), t, .36, quiet + .3, { att: .6, swell: .95 }); D.sing(voice, D.motif(tune, o.mode, 0, gap, 5), t + .1, .6); for (let x = 0; x < quiet - .3; x += .95) { D.hit('pulso', t + x, .55); D.hit('pulso', t + x + .28, .36); } t += quiet; D.hit('prato', t, .9, { peak: 1 }); }
+    for (let i = 0; i < count; i++) {
+      const up = i / count, rise = i >= count - lift, mode = rise ? 'maior' : o.mode, left = count - i, c = rise ? (left === 1 ? 4 : left % 2 ? 4 : 3) : base[i % base.length], tones = D.chordOf(mode, c), at = i % 4, E = Math.min(1, (alone ? .72 : .84) + .2 * up); o.clock((S.rush ? .84 : 1) * (left === 1 ? 1.1 : 1));
+      PLAY[o.name](o, D, { t, tones, E, at: rise ? 1 : at, dark: false, still: true }); if (o.name !== 'orbita') D.put('orgao', D.near(tones[0], 36), t, .65, o.bar + .2, { att: .15, rel: 1 }); if (end === 'soberano') S.strong.forEach((x, j) => { D.hit(j % 2 ? 'caixa2' : 'caixa', t + x * o.e, .5); D.hit('caixa', t + (x + 1) * o.e, .3); D.hit('caixa2', t + (x + 1.5) * o.e, .34); });
+      [prev, row] = tuneOver(o, D, mode, tune, left === 1 ? S.strong : at === 3 ? S.hold : o.cell, c, prev, !rise && mod(c, 7) === 0 && at === 0); melody(o, D, row, t, Math.max(.9, E), voice, 0); counter(o, D, tones, row, t, E, 'trombones'); if (at === 3) D.hit('prato', t + o.bar, .55, { peak: 1 }); t += o.bar;
+    }
+    const fin = t + .04, home = D.chordOf('maior', 0), long = S.rush ? 1.5 : 4.6; D.hit('prato', fin, .9, { peak: 1 }); D.hit('timpano', fin - .7, .7); D.hit('bumbo', fin, 1); D.hit('tambor', fin, .9); D.hit('gongo', fin, .5); D.put('sinos', D.near(home[0], 62), fin, .6, 4);
+    D.pad(home, fin, .95, long, { swell: 0 }); D.put('orgao', D.near(home[0], 36), fin, .8, long, { att: .05, rel: 1.5 }); [['trompas', 0, 50], ['trompas', 1, 54], ['trombones', 2, 45], ['trombones', 0, 41], ['violinos', 0, 80]].forEach(([q, x, f]) => D.put(q, D.near(home[x], f), fin, .85, long - .3, { att: .04, rel: 1.4 }));
+    const quiet = fin + long + (S.rush ? 1.9 : -.4), gap = .62, solo = short ? voice : S.coda === 'piano' ? 'piano' : voice, mine = D.motif(tune, 'maior', 0, gap, 5); // a Fissão corta no auge: um segundo de sala vazia, e o piano
+    D.put('cellos', D.near(home[0], 43), quiet, .3, 5, { att: .8, rel: 1.5 }); D.put('violas', D.near(home[1], 55), quiet, .28, 5, { att: .9, rel: 1.5 }); D.sing(solo, mine, quiet, .5); if (solo !== 'piano') D.sing('piano', mine, quiet, .32);
+    const t2 = quiet + gap * 6.4; D.put('piano', o.tonic + 12, t2, .4, 4.4); D.put('piano', o.tonic - 12, t2, .4, 4.4); D.put('vidro', o.tonic + 24, t2 - .2, .35, 4, { att: .8 }); return t2 + 4.6;
   }
   // Só o fim, para a hora da vitória e para ouvir o tema no perfil
-  function anthem(tune, seed, colors) { const o = setup(seed, colors), notes = [], D = desk(o, notes), t0 = o.beat * 2; D.hit('prato', t0, .7, { peak: 1 }); const total = finale({ o, D, tune, t0, crown: true, short: true }); notes.sort((a, b) => a.t - b.t); return { total, notes, recorded: true }; }
+  function anthem({ tune, seed, voice, style, end = 'triunfo' }) { const o = setup(seed, style), notes = [], D = desk(o, notes), t0 = .7; D.hit('prato', t0, .7, { peak: 1 }); const total = finale({ o, D, tune, voice: voice || cast([''], seed)[0].voice, t0, end, short: true }); notes.sort((a, b) => a.t - b.t); return { total, notes, recorded: true, style: o.S.name }; }
 
-  /* ---- Durante a partida ---- */
-  let bed = null; // a cama de tensão: entra quando alguém fica por um fio, cresce com o perigo e vai embora se nada acontece
-  const KEEP = 48;
-  function tense(level, key, seed, on) {
-    if (!on || !level) { if (bed) stop(6); return; }
-    if (!bed) { const o = setup(seed); bed = { o, bus: Gravado.bus(), i: 0, at: 0, key: '', until: 0 }; bed.bus.dry.gain.value = bed.bus.wet.gain.value = 0; bed.timer = setInterval(feed, 400); }
-    bed.level = level; if (bed.key !== key) { bed.key = key; bed.until = performance.now() + KEEP * 1000; bed.bus.fade(level > 1 ? .95 : .7, 3.5); }
-    feed();
+  /* ---- Durante a partida: a cama de tensão. Entra quando alguém fica por um fio ou sobram dois, muda com o perigo, e vai embora se nada acontece ---- */
+  let bed = null, seen = null;
+  const KEEP = 48, DUEL = 26;
+  // s: { on, level: 0 a 2, duel, key: muda a cada jogada que conta, count: jogadas até agora, seed, style(), who, tunes, weak: quem corre perigo, pair }
+  function tense(s) {
+    const was = seen; seen = s.on ? { level: s.level, duel: s.duel, count: s.count, out: s.out } : null;
+    const fresh = was && s.count > was.count, duel = s.duel && (!was || !was.duel || bed && bed.duel && !s.level); if (!s.on) { stop(1.5); return; }
+    if (!s.level && !duel) { if (bed && was && was.level && fresh && s.out === was.out) relief(); else stop(5); return; }
+    if (!bed) { const o = setup(s.seed, s.style()); bed = { o, bus: Gravado.bus(), i: 0, at: 0, key: '', until: 0, tones: null }; bed.bus.dry.gain.value = bed.bus.wet.gain.value = 0; bed.timer = setInterval(feed, 400); }
+    Object.assign(bed, { level: s.level, duel: !s.level, who: s.who, tunes: s.tunes, weak: s.weak, pair: s.pair, sides: s.sides });
+    if (bed.key !== s.key) { const fade = bed.key ? 1.5 : 3; bed.key = s.key; if (s.level || !was || !was.duel) bed.until = performance.now() + (s.level ? KEEP : DUEL) * 1000; go(bed, fade); }
+    if (fresh && s.level > was.level) sting(s.level); feed();
   }
+  // O susto: a nota que cresce até o corte, e o silêncio curto depois dela
+  function sting(level) {
+    const T = bed.o.home, P = (inst, m, w, v, x) => Gravado.play({ inst, m, v, ...x }, w); if (level < 2) { P('tremulo', T, .15, .5, { len: 2.4, att: .5, swell: .7 }); P('percussao', 'pulso', .15, .7); P('percussao', 'pulso', .45, .5); return; }
+    bed.at = Math.max(bed.at, Som.ctx.currentTime + 1.7); [0, 1, 6].forEach((x, i) => P(i < 2 ? 'violinos' : 'violas', T + 24 + x - (i > 1 ? 12 : 0), .05, .7, { len: 1.05, att: .3, swell: 1, rel: .2 })); P('percussao', 'prato', 1.1, .5, { peak: 1, len: 3.3 }); P('percussao', 'bumbo', 1.12, .85); P('trombones', T - 9, 1.12, .7, { len: .6, att: .02 });
+  }
+  // Escapou: a cama se resolve num acorde maior, e a harpa sobe
+  function relief() { const T = bed.o.home, c = Som.ctx.currentTime; bed.at = c + 99; bed.bus.fade(0, 1.4); [['cellos', 0], ['violas', 7], ['violas', 16], ['violinos', 24]].forEach(([inst, s]) => Gravado.play({ inst, m: T + s, v: .5, len: 2.6, att: .3, swell: .4, rel: 1.5 }, .35)); [0, 4, 7, 12, 16].forEach((s, i) => Gravado.play({ inst: 'harpa', m: T + 12 + s, v: .5 }, .45 + i * .11)); stop(1.4); }
+  const loud = b => b.level > 1 ? .9 : .66, go = (b, s) => { if (!b.hushed) b.bus.fade(loud(b), s); };
+  // O dano vem primeiro: a cada toque a cama abaixa, e volta em seguida
+  function duck() { const b = bed; if (!b || !b.until || b.hushed) return; b.bus.fade(loud(b) * .5, .05); clearTimeout(b.back); b.back = setTimeout(() => { if (bed === b && b.until) go(b, 1.1); }, 420); }
+  function hush(s) { if (!bed || !Som.ctx) return; bed.bus.fade(0, .12); bed.at = Som.ctx.currentTime + s; const b = bed; b.hushed = true; clearTimeout(b.back); setTimeout(() => { b.hushed = false; if (bed === b && b.until) go(b, 1.5); }, s * 1000); }
   function feed() {
-    const b = bed, c = Som.ctx; if (!b || !c || c.state !== 'running') return; if (performance.now() > b.until) { b.bus.fade(0, 8); b.at = Math.max(b.at, c.currentTime); if (performance.now() > b.until + 9000) { b.key = b.key; b.until = 0; } return; }
+    const b = bed, c = Som.ctx; if (!b || !c || c.state !== 'running') return; if (performance.now() > b.until) { if (b.until) { b.bus.fade(0, 7); b.until = 0; } b.at = Math.max(b.at, c.currentTime); return; }
     if (b.at < c.currentTime) b.at = c.currentTime + .1; if (b.at > c.currentTime + 1.2) return;
-    const list = [], D = desk(b.o, list), o = b.o, len = o.bar * 1.1, root = [0, 0, 1, 0, 5, 0, 1, 6][b.i % 8], tones = D.chordOf('frigio', root), v = b.level > 1 ? .62 : .42;
-    D.put('tremulo', D.near(tones[0], 45), 0, v, len + .8, { att: 1, swell: .6, rel: 1.4 }); D.put('orgao', D.near(o.tonic, 36), 0, v * .8, len + .5, { att: .9, rel: 1.4 }); if (b.i % 2) D.put('cellos', D.near(tones[1], 55), 0, v * .7, len, { att: .9, swell: .5, rel: 1.3 });
-    for (let q = 0; q < 4; q += b.level > 1 ? 1 : 2) { D.hit('pulso', q * o.beat + .02, .5); D.hit('pulso', q * o.beat + .3, .34); }
-    if (b.level > 1) { D.put('vidro', D.near(tones[2], 74), o.beat, .4, len, { att: 1.2 }); if (b.i % 2) o.run.forEach((x, j) => D.put('arcos', D.near(tones[x % 3], 45), j * o.e, .3 + (j % 4 ? 0 : .12), .3, { tight: 1 })); }
+    const list = [], D = desk(b.o, list), o = b.o, hot = Som.heat ? Som.heat() : 0, mode = b.level ? 'frigio' : 'eolio', at = b.i % 4, c1 = b.level > 1 ? [0, 1, 0, 6][at] : b.level ? [0, 0, 5, 1][at] : o.harmony.a[at], E = clamp((b.level > 1 ? .46 : b.level ? .22 : .42) + hot * .3, 0, .82); o.clock(b.level > 1 ? .94 : 1);
+    const tones = D.chordOf(mode, c1); b.tones = tones; PLAY[o.name](o, D, { t: 0, tones, E, at, dark: b.level > 0, still: true });
+    if (b.level) { D.put('orgao', D.near(o.tonic, 36), 0, .3 + .15 * b.level, o.bar + .5, { att: .6, rel: 1.4 }); for (let q = 0; q < o.bar - .3; q += b.level > 1 ? .72 : 1.05) { D.hit('pulso', q + .02, .5); D.hit('pulso', q + .28, .34); } }
+    if (b.level > 1) { const up = [0, 1, 3, 5, 6, 7, 8, 10][b.i % 8]; D.put('violinos', o.tonic + 24 + up, 0, .34 + .02 * (b.i % 8), o.bar + .3, { att: .5, swell: .9 }); } // uma linha que só sobe
+    // O tema de quem está por um fio, devagar; no duelo, os dois temas se respondem
+    const every = Math.max(2, Math.round(4.4 / o.bar)), turn = Math.floor(b.i / every), p = b.level ? b.weak : b.pair[turn % 2]; if (b.i % every === 0 && p >= 0) D.sing(b.who[p].voice, D.motif(b.tunes[p], mode, 0, every * o.bar / 8, b.level ? 3 : 5), 0, b.level ? .46 : .56, { pan: (b.sides[p] || 0) * .8 });
     list.forEach(n => Gravado.play(n, b.at - c.currentTime + n.t, b.bus)); b.at += o.bar; b.i++;
   }
-  function stop(s = 1) { if (!bed) return; const b = bed; bed = null; clearInterval(b.timer); b.bus.fade(0, s); setTimeout(() => b.bus.end(), s * 1000 + 2500); }
-  return { write, anthem, shift, tense, stop, setup, desk };
+  function stop(s = 1) { if (!bed) return; const b = bed; bed = null; clearInterval(b.timer); clearTimeout(b.back); b.bus.fade(0, s); setTimeout(() => b.bus.end(), s * 1000 + 2500); }
+  return { STYLES, write, anthem, read, cast, shift, tense, hush, duck, stop, setup, desk, deg, RANGE, get bed() { return bed && bed.until ? bed : null; } };
 })();

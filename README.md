@@ -23,7 +23,8 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Estatísticas:** placar por período, recordes e retrospecto de cada jogador.
 - **Histórico:** partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
 - **Comandante:** toque no nome, na área do jogador. A busca aceita português e inglês (dados do Scryfall) e lembra os já usados sem internet.
-- **Temáticas sonoras:** oito, em `timbres.js`, cada uma com instrumentos, percussão e sala próprios, gerados na hora, sem arquivos.
+- **Orquestra:** o som padrão. `trilha.js` lê a partida como história e escolhe uma de cinco linguagens (Saga, Órbita, Fissão, Submundo, Seda), o tom, a forma e o fim; `cena.js` cuida das reações ao vivo; `gravados.js` toca as gravações.
+- **Temáticas sonoras antigas:** oito, em `timbres.js`, cada uma com instrumentos, percussão e sala próprios, gerados na hora, sem arquivos.
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
 
 - **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica em Estatísticas.
@@ -50,4 +51,4 @@ A fonte Bricolage Grotesque é distribuída sob a licença em `fonts/LICENSE.txt
 
 ## Som gravado
 
-A temática Épico usa gravações da [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) e da [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios, em domínio público (CC0). Os arquivos em `sons/` são trechos cortados e nivelados para o app.
+A orquestra usa gravações da [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) e da [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios, em domínio público (CC0). Os arquivos em `sons/` são trechos cortados e nivelados para o app.

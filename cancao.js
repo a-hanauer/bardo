@@ -1,22 +1,38 @@
 /* A parte musical da mesa: o tema de cada jogador, a corda que arrebenta, a lira na espera e a canção em vídeo */
 
 // A frase de cada lugar: a que a pessoa compôs no perfil, ou a do assento
-Som.colors = i => i < 0 ? '' : [...new Set(seatCards(i).flatMap(t => [...(Cartas.read(t).c || '')]))].join(''); // as cores do comandante escolhem quem canta na trilha
+const manaOf = i => [...new Set(seatCards(i).flatMap(t => [...(Cartas.read(t).c || '')]))].join('');
 const themeOf = i => { const p = Grupos.all[matchSpace()].find(rawName(i)); return p && p.tune || PHRASES[i]; };
 // Alguém por um fio: a música da mesa escurece
 const gloomy = () => totals().some(p => !p.out && danger(p).level > 0);
 const champion = () => state.result && state.result.at === state.events.length ? state.result.winner : alive().length === 1 ? alive()[0] : -1;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// A partida como música: as jogadas da Pauta viram compassos (musica.js)
-function songOf(limit) {
-  const keep = viewAt, moves = cordEvents().filter(k => !state.events[k].undone).map(k => {
-    const e = state.events[k], n = e.type === 'life' ? e.n : -(e.n || 0); viewAt = k; const dark = gloomy(), left = alive().length; viewAt = keep;
-    return { k, p: e.p, from: e.type === 'cmd' ? e.from : undefined, n, dark, alive: left, kind: isOut(e) ? 'out' : e.type === 'group' && e.n >= 3 ? 'all' : Math.abs(n) >= (e.type === 'cmd' ? 5 : 7) ? 'key' : 'small' };
+// O que a trilha precisa saber da mesa: a voz de cada um sai das cores do comandante, e os temas, do perfil
+const seats = () => panels.map((_, i) => i);
+Som.table = () => ({ who: Trilha.cast(seats().map(manaOf), Som.seed), tunes: seats().map(themeOf) });
+Som.seat = i => side(i);
+// A partida como história: cada jogada da Pauta com a vida de todos depois dela
+function storyline() {
+  const keep = viewAt, list = cordEvents().filter(k => !state.events[k].undone).map(k => {
+    const e = state.events[k], n = e.type === 'life' ? e.n : -(e.n || 0); viewAt = k; const dark = gloomy(), all = totals(), left = alive().length; viewAt = keep;
+    return { k, p: e.p, from: e.type === 'cmd' ? e.from : undefined, n, at: e.t, dark, alive: left, lives: all.map(p => p.out ? null : p.life), kind: isOut(e) ? 'out' : e.type === 'group' && e.n >= 3 ? 'all' : Math.abs(n) >= (e.type === 'cmd' ? 5 : 7) ? 'key' : 'small' };
   });
-  viewAt = keep;
+  viewAt = keep; return list;
+}
+Som.tale = p => { const t = state.live || state.result ? Trilha.read(storyline(), p, Som.seed, state.start) : {}; return { style: t.style, end: t.end, voice: Som.table().who[p].voice }; };
+// A partida como música: as jogadas da Pauta viram compassos (trilha.js; sem as gravações, musica.js)
+function songOf(limit) {
   const make = Som.set().rec && Som.wake() && Som.rec() && Gravado.ready() ? Trilha : Musica;
-  return make.write({ moves, colors: Som.colors(champion()), tunes: panels.map((_, i) => themeOf(i)), sides: panels.map((_, i) => side(i)), winner: champion(), scale: Som.scale, seed: Math.floor(began() / 1000), limit });
+  return make.write({ moves: storyline(), colors: seats().map(manaOf), tunes: seats().map(themeOf), sides: seats().map(side), winner: champion(), scale: Som.scale, seed: Math.floor(began() / 1000), limit, start: state.start });
+}
+// A cama de tensão acompanha a mesa a cada mudança (trilha.js)
+function mood(now) {
+  if (!Som.set() || !Som.set().rec) return Trilha.stop(2);
+  const risk = now.players.map(p => danger(p)), level = Math.max(0, ...risk.map((d, i) => now.players[i].out ? 0 : d.level)), left = alive(), T = Som.table(), done = state.events.filter(e => !e.undone);
+  let weak = -1; left.forEach(i => { if (risk[i].level === level && level && (weak < 0 || now.players[i].life < now.players[weak].life)) weak = i; });
+  Trilha.tense({ on: !!(state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && left.length > 1 && !(state.result && state.result.at === state.events.length)), level, duel: state.count > 2 && left.length === 2, weak, pair: left, out: state.count - left.length,
+    key: now.players.map(p => p.life + '/' + p.poison + '/' + p.cmd.flat().join()).join('|'), count: done.length, seed: Som.seed, style: () => Trilha.read(storyline(), -1, Som.seed, state.start).style, who: T.who, tunes: T.tunes, sides: seats().map(side) });
 }
 
 /* ---------- A corda que arrebenta ---------- */
@@ -77,7 +93,7 @@ function themePage(id, back) {
     foot: `<button class="wide" data-act="done">Pronto</button>${own ? '<button class="wide dark" data-act="none" data-sure="Apagar o tema?" data-why="Volta a valer a frase sorteada pelo Bardo." data-yes="Apagar">Apagar o tema</button>' : ''}` }, b => {
     const act = b.dataset.act;
     if (act === 'play') { Som.dark = false; tune.forEach((d, i) => { Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * 200)); }); return; }
-    if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; Som.hymn(0); Som.phrase = keep; return; }
+    if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; const tale = Som.tale; Som.tale = null; Som.hymn(0); Som.phrase = keep; Som.tale = tale; return; }
     if (act === 'none') { hold(undefined); return themePage(id, back); }
     timers.forEach(clearTimeout); back();
   });

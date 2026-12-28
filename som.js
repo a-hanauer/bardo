@@ -1,7 +1,7 @@
 /* Som do Bardo: instrumentos gerados na hora (timbres.js), sem arquivos. Cada partida tem a sua escala (modo medieval)
    e cada jogador, a sua frase dentro dela: dá para saber de ouvido de quem é a vida que mudou. */
 const SCALES = {
-  epico: { name: 'Épico', note: 'Orquestra gravada', root: 146.83, steps: [0, 2, 3, 5, 7, 10] }, // toca com gravados.js e trilha.js
+  epico: { name: 'Orquestra', note: 'Segue a partida', root: 146.83, steps: [0, 2, 3, 5, 7, 10] }, // toca com gravados.js, trilha.js e cena.js
   dorico: { name: 'Aventura', note: 'Modo dórico', root: 220, steps: [0, 3, 5, 7, 9, 10] },
   mixolidio: { name: 'Taverna', note: 'Modo mixolídio', root: 196, steps: [0, 2, 4, 7, 9, 10] },
   lidio: { name: 'Encanto', note: 'Modo lídio', root: 174.61, steps: [0, 2, 4, 7, 9, 11] },
@@ -51,7 +51,7 @@ const Som = {
     if (!this.ctx || this.place === this.scale) return;
     const R = this.set().hall; this.place = this.scale; if (this.set().rec) { Gravado.plug(this.ctx, this.out); if (!Gravado.ready()) this.fetch(); } const real = this.rec();
     this.room.buffer = this.rooms[this.scale] || (this.rooms[this.scale] = this.air(this.ctx, R)); this.wet.gain.value = real ? 0 : R.wet; // a orquestra traz a própria sala
-    this.limit.threshold.value = real ? -5 : -14; this.limit.ratio.value = real ? 10 : 6; this.limit.attack.value = .003; this.limit.release.value = real ? .12 : .25;
+    this.limit.threshold.value = real ? -7 : -14; this.limit.ratio.value = real ? 10 : 6; this.limit.attack.value = .003; this.limit.release.value = real ? .12 : .25;
   },
   /* O eco também é gerado: ruído que some aos poucos e fica mais abafado, como o som batendo na pedra */
   air(c, R) {
@@ -115,32 +115,27 @@ const Som = {
 
   /* Cada jogador tem a sua frase de cinco notas. A vida diz em que nota ela está: perder anda para a frente, ganhar volta */
   life(p, life, n, side, when = 0) {
+    if (this.rec()) return Cena.life(p, life, n, side, when);
     const dir = Math.sign(n), size = Math.abs(n), own = this.phrase(p), k = size < 5 ? 1 : Math.min(6, Math.ceil(size / 2));
     for (let i = 0; i < k; i++) this.pluck(own[(((dir * (k - 1 - i) - life) % 5) + 5) % 5], when + i * .055, .75 - i * .04, side, i < k - 1 ? .09 : 0);
   },
-  attack(n, from, to, when = 0) {
-    if (this.rec()) { // os arcos correm até quem apanha, e o tambor cai
-      const k = Math.max(3, Math.min(7, n)), T = this.key(), P = (inst, m, w, v, x) => Gravado.play({ inst, m, v, ...x }, when + w); for (let i = 0; i < k; i++) P('arcos', T + 12 + this.steps()[(k - i) % 6] + (k - i > 5 ? 12 : 0), i * .055, .4 + i * .06, { len: .3, pan: from + (to - from) * i / k });
-      const w = k * .055 + .03, hard = Math.min(1, .5 + n * .05); P('percussao', 'tambor', w, hard, { pan: to }); if (n >= 5) P('percussao', 'bumbo', w, hard * .8); [['cellos', 0], ['cellos', 7], ['trombones', 0]].forEach(([q, s]) => P(q, T + s, w, hard * .8, { len: .8, att: .02, pan: to, rel: .9 })); return;
-    }
+  attack(n, from, to, when = 0, a, b, total) {
+    if (this.rec()) return Cena.attack(n, from, to, when, a, b, total);
     const k = Math.max(3, Math.min(7, n));
     for (let i = 0; i < k; i++) this.pluck(6 + k - i, when + i * .042, .4 + i * .05, from, .08);
     this.pluck(0, when + k * .042 + .03, .95, to); this.pluck(this.fifth(), when + k * .042 + .03, .7, to);
   },
   /* Quintas e oitavas abertas, como no canto medieval */
-  chord(when = 0, vol = .5) { if (this.rec()) { this.swell(when, vol, 1.8); Gravado.play({ inst: 'percussao', m: 'tambor', v: .4 + vol * .5 }, when); return; } const q = this.fifth(); [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + i * .035, vol, 0, 1.2, 'full')); },
+  chord(when = 0, vol = .5, list) { if (this.rec()) return Cena.all(when, vol, list); const q = this.fifth(); [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + i * .035, vol, 0, 1.2, 'full')); },
   // Um acorde das cordas, que abre e some na sala
   swell(when, v, len, full = false) { const T = this.key(); [['cellos', 0], ['violas', 7], ['violas', 15], ['violinos', 24], ...(full ? [['trompas', 7], ['baixo', -12]] : [])].forEach(([inst, s]) => Gravado.play({ inst, m: T + s, v, len, att: .12, rel: 1.4 }, when)); },
   open() { if (this.rec()) { this.swell(0, .6, 2.6, true); Gravado.play({ inst: 'percussao', m: 'bumbo', v: .6 }); [0, 7, 12, 15].forEach((s, i) => Gravado.play({ inst: 'harpa', m: this.key() + 12 + s, v: .6 }, .12 + i * .09)); return; } const q = this.fifth(); this.run([0, q, 6, 8, 6 + q, 12, 12 + q], .05, .5); this.beat(this.set().gust || this.set().blow, 0, .5); },
   undo() { const q = this.fifth(); this.run([6, 6 + q, 12], .07, .45); },
-  turn() { const q = this.fifth(); this.run([6 + q, 12], .11, .45); },
+  turn(p, side = 0) { if (p !== undefined && this.rec()) return Cena.turn(p, side); const q = this.fifth(); this.run([6 + q, 12], .11, .45); },
   tick(up) { this.pluck(up ? 13 : 11, 0, .35); },
   /* Eliminação: um acorde cheio e grave, rasgueado em duas batidas, no tom da partida */
-  fall(side = 0, when = 0) {
-    if (this.rec()) { // o chão some: bumbo, gongo e metais, e as cordas tremendo na cauda
-      const T = this.key(), P = (inst, m, w, v, x) => Gravado.play({ inst, m, v, pan: side * .5, ...x }, when + w); P('percussao', 'tambor', 0, .7); P('trombones', T - 5, 0, .7, { len: .35, att: .02 }); P('percussao', 'bumbo', SNAP, 1); P('percussao', 'gongo', SNAP, .6); P('percussao', 'tambor', SNAP, .95, { pan: side });
-      [['trombones', 0], ['trombones', -9], ['trompas', 3], ['trompas', 7], ['baixo', -12]].forEach(([q, s]) => P(q, T + s, SNAP, .85, { len: 1.8, att: .02, rel: 1.4 })); P('tremulo', T, SNAP + .5, .55, { len: 3.4, att: .7, swell: .4, rel: 1.5 }); return;
-    }
+  fall(side = 0, when = 0, p) {
+    if (this.rec()) return Cena.fall(side, when, p);
     const q = this.fifth(), t = this.third();
     [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, when + i * .018, .8, side * (1 - i / 6), 0, 'full'));
     [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + .42 + i * .022, .95, side * (1 - i / 4), 1.4, 'full'));
@@ -163,7 +158,7 @@ const Som = {
     loose.connect(lg); lg.connect(pan); loose.start(t); loose.stop(t + .7);
   },
   /* O tema de quem venceu, em quatro compassos (musica.js). Devolve a duração */
-  hymn(p) { this.dark = false; if (this.set().rec) Trilha.stop(1.2); const a = this.rec() && Gravado.ready() ? Trilha.anthem(this.phrase(p), this.seed, this.colors ? this.colors(p) : '') : Musica.anthem(this.phrase(p), this.scale, this.seed); this.perform(a); return a.total; },
+  hymn(p) { this.dark = false; if (this.set().rec) { Trilha.stop(1.2); Cena.quiet(1); } const a = this.rec() && Gravado.ready() ? Trilha.anthem({ tune: this.phrase(p), seed: this.seed, ...(this.tale ? this.tale(p) : {}) }) : Musica.anthem(this.phrase(p), this.scale, this.seed); this.perform(a); return a.total; },
   strike(n, when, to) {
     if (n.inst) return Gravado.play(n, when, to);
     if (n.snap) { this.snap(n.side, when, to); this.beat(this.set().blow, when, .6, n.side * .3, to); }
@@ -186,6 +181,7 @@ const Som = {
     timer = setInterval(feed, 60); setTimeout(() => { if (timer) feed(); }, 5);
     return (this.show = { at, stop: () => { clearInterval(timer); timer = null; const t = c.currentTime; if (real) { bus.fade(0, .5); setTimeout(() => bus.end(), 1500); return; } bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + .09); setTimeout(() => bus.disconnect(), 400); } });
   },
+  heat() { return Cena.heat(); },
   roll() { for (let i = 0; i < 7; i++) this.pluck(Math.floor(Math.random() * 13), i * .045, .32); this.pluck(12, .36, .6); },
   scales() { this.run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], .09, .5); this.chord(1.35); }
 };
