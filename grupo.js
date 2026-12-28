@@ -57,7 +57,7 @@ const Space = {
   me() { const p = this.sync.me && this.real(this.sync.me); return p && !p.gone ? p : null; },
   // Ao dizer quem é, a pessoa leva o perfil dela para a ficha. Se tocou no nome errado e trocou depois, a ficha errada volta a ser o que era
   setMe(id) {
-    const last = this.sync.me, was = this.sync.was, look = p => ({ name: p.name, color: p.color, two: p.two, ins: p.ins, tune: p.tune });
+    const last = this.sync.me, was = this.sync.was, look = p => ({ name: p.name, color: p.color, two: p.two, ins: p.ins, tune: p.tune, decks: p.decks });
     if (last && last !== id && was && was.id === last && this.people[last]) {
       if (this.key(was.look.name) === this.key(this.people[last].name) && !(this.stats()[last] || {}).games) this.remove(last); // ficha criada só para ela, sem partidas: some
       else this.edit(last, { ...was.look, owner: false });
@@ -69,8 +69,8 @@ const Space = {
   // O perfil vale em todos os grupos; esta é a cópia dele na ficha deste. Se outra pessoa daqui já usa o nome, só o nome fica como estava
   wear() {
     const p = this.me(), s = Grupos.self; if (!p || !s) return true;
-    const other = this.find(s.name), taken = !!other && other.id !== p.id, to = { name: taken ? p.name : s.name, color: s.color, two: s.two, ins: s.ins, tune: s.tune };
-    if (['name', 'color', 'two', 'ins'].some(k => p[k] !== to[k]) || String(p.tune || '') !== String(to.tune || '')) this.edit(p.id, to);
+    const other = this.find(s.name), taken = !!other && other.id !== p.id, to = { name: taken ? p.name : s.name, color: s.color, two: s.two, ins: s.ins, tune: s.tune, decks: s.decks || p.decks };
+    if (['name', 'color', 'two', 'ins'].some(k => p[k] !== to[k]) || ['tune', 'decks'].some(k => JSON.stringify(p[k] || '') !== JSON.stringify(to[k] || ''))) this.edit(p.id, to);
     return !taken;
   },
   // O dono é o aparelho que criou o grupo, ou outro que digitou o código do dono. Dizer que se é o criador não basta
@@ -106,6 +106,7 @@ const Space = {
   merge(keep, others) {
     const before = [keep, ...others].map(id => ({ ...this.people[id] }));
     if (others.some(id => this.people[id].owner)) this.edit(keep, { owner: true });
+    const decks = Decks.mix(...[keep, ...others].map(id => this.people[id].decks)); if (decks.length) this.edit(keep, { decks });
     others.forEach(id => this.edit(id, { gone: true, into: keep, owner: false }));
     return before;
   },
@@ -242,7 +243,7 @@ const Space = {
     let x; try { x = JSON.parse(text); } catch (e) { return null; }
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? tone(v) : PALETTE[9], str = v => String(v || '').slice(0, NAME);
     if (!x || !id(x.id)) return null;
-    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(known(x.ins) ? { ins: known(x.ins) } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
+    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(known(x.ins) ? { ins: known(x.ins) } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}), ...(Array.isArray(x.decks) ? { decks: Decks.clean(x.decks) } : {}) };
     if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u), ...(/^[0-9a-f]{32}$/.test(x.key) ? { key: x.key } : {}) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
@@ -272,7 +273,7 @@ const Space = {
 let Grupo; // o espaço em uso
 const Grupos = {
   all: {}, ids: [], auth: {}, asking: null, // ids: os códigos, na ordem em que a pessoa entrou
-  self: null, // o perfil de quem usa o aparelho: nome, cores, símbolo e tema. Um só, para todos os grupos
+  self: null, // o perfil de quem usa o aparelho: nome, cores, símbolo, tema e decks. Um só, para todos os grupos
   open(id, data = {}) { const g = Object.create(Space); g.id = id; this.all[id] = g; return g.load(data); },
   load() {
     const saved = readKey('bardo.spaces');
@@ -291,7 +292,7 @@ const Grupos = {
     else { const p = this.ids.map(id => this.all[id].me()).find(Boolean); if (p) { this.self = this.lookOf(p); this.store(); this.each(g => g.wear()); } }
     this.settle(); this.use(this.ids[0]);
   },
-  lookOf(p) { return { name: p.name, ...arms(p), ...(p.tune ? { tune: p.tune } : {}) }; },
+  lookOf(p) { return { name: p.name, ...arms(p), ...(p.tune ? { tune: p.tune } : {}), ...(p.decks ? { decks: p.decks } : {}) }; },
   // Quem tem perfil também está na lista de "Sem grupo"
   settle() { const g = this.all.local, s = this.self; if (!s) return; if (!g.me()) g.sync.me = g.byName(s.name, s.color); g.wear(); g.store(); },
   // Muda o perfil e leva a mudança a todos os grupos. Devolve os grupos onde o nome já era de outra pessoa

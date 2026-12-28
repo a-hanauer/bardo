@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 73; // a mesma do CACHE em sw.js
+const VERSION = 74; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1040,9 +1040,10 @@ function matchSpace() {
   if (state.space === undefined) state.space = Grupos.ids[0] || 'local';
   return Grupos.all[state.space] ? state.space : 'local';
 }
+// Trocar o número de jogadores antes de começar mantém os comandantes já ditos; partida nova começa sem eles
 function startGame(count, done) {
-  const space = matchSpace();
-  state = { ...fresh(count), space }; offerRedo(null);
+  const space = matchSpace(), cmds = !state.live && state.cmds ? Object.fromEntries(Object.entries(state.cmds).filter(([i]) => i < count)) : null;
+  state = { ...fresh(count), space, ...(cmds ? { cmds } : {}) }; offerRedo(null);
   deltas.forEach(d => d && clearTimeout(d.timer)); deltas.length = 0;
   tune(); save(); build(); done();
 }
@@ -1118,13 +1119,15 @@ function herePage(done) {
 }
 
 /* ---------- Meu perfil: um só, para todos os grupos ---------- */
+const local = f => { const at = Grupo.id; Grupos.use('local'); try { return f(); } finally { Grupos.use(at); } }; // o perfil também é uma ficha em "Sem grupo"
 function profilePage(back, { msg = '' } = {}) {
   const s = Grupos.self, look = s || newArms(), names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
   const el = screen({ title: 'Meu perfil', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}
-    ${s ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
+    ${s ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
     <p>${!s ? 'Escreva seu nome para criar o perfil.' : names.length ? `Vale em ${names.length > 1 ? `todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + ' e nos próximos grupos em que você entrar'}. As vitórias ficam separadas, em cada grupo.` : 'Vale em todos os grupos em que você entrar.'}</p>` }, b => {
     if (pick.tap(b)) return;
+    if (b.dataset.act === 'decks') { const at = Grupo.id; Grupos.use('local'); decksPage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
     if (b.dataset.act === 'tune') { const at = Grupo.id; Grupos.use('local'); themePage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
   });
   const pick = herald(el, look, (Grupo.me() || {}).id, now => { if (Grupos.self) Grupos.setSelf(now); }), input = $('input', el);
@@ -1275,7 +1278,7 @@ function seatChips() {
 }
 function toggleSeat(id) {
   const p = Grupo.people[id], at = seatOf(p), free = freeSeat();
-  if (at >= 0) cfg.players[at].name = '';
+  if (at >= 0) { cfg.players[at].name = ''; if (state.cmds && !state.live) delete state.cmds[at]; }
   else if (free >= 0) {
     takeHue(free, p); cfg.players[free].name = p.name; build();
   }
@@ -1286,7 +1289,7 @@ const spaceChips = () => !Grupos.ids.length ? '' : `<div class="friends" role="g
 function chooseSpace(id) {
   if (id === matchSpace()) return;
   state.space = id; Grupos.use(id);
-  if (!state.events.length) cfg.players.forEach(q => { if (!Grupo.find(q.name)) q.name = ''; }); // outra turma: os lugares voltam a Jogador 1, 2…
+  if (!state.events.length) cfg.players.forEach((q, i) => { if (!Grupo.find(q.name)) { q.name = ''; if (state.cmds) delete state.cmds[i]; } }); // outra turma: os lugares voltam a Jogador 1, 2…
   save(); saveCfg(); update();
 }
 const tableList = () => `<div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">

@@ -40,3 +40,30 @@ const Cartas = (() => {
   const typed = t => { const n = t.trim().replace(/\|/g, ' '), hit = Object.keys(known).find(k => flat(k) === flat(n) || flat(known[k].p || '') === flat(n)); return hit ? card(hit) : { n }; };
   return { search, keep, pack, read, typed, stop: () => { turn++; }, named: list => (list || []).map(t => read(t).n).join(' + ') };
 })();
+
+/* Os decks de cada jogador. A lista nasce das partidas; a ficha guarda só o que foi dito à mão: { c: um ou dois comandantes, t: quando, off: desmontado }.
+   Deck desmontado sai da hora de escolher e continua nas estatísticas. Se voltar a jogar depois disso, volta sozinho. Os de quem usa o aparelho somam todos os grupos. */
+const Decks = {
+  key: list => list.map(t => t.split('|')[0]).sort().join('+'),
+  clean: x => (Array.isArray(x) ? x : []).filter(d => d && Array.isArray(d.c)).slice(0, 60).map(d => ({ c: d.c.slice(0, 2).map(c => String(c).slice(0, 125)).filter(Boolean), t: Number.isFinite(d.t) ? d.t : 0, ...(d.off ? { off: 1 } : {}) })).filter(d => d.c.length),
+  // Duas fichas da mesma pessoa: de cada deck fica o que foi dito por último
+  mix(...lists) { const box = {}; lists.flatMap(l => l || []).forEach(d => { const k = this.key(d.c); if (!box[k] || d.t > box[k].t) box[k] = d; }); return Object.values(box); },
+  mine: p => !!Grupos.self && (Grupo.me() || {}).id === p.id,
+  said(p) { return (this.mine(p) ? Grupos.self.decks : p.decks) || []; },
+  of(id) {
+    const p = id && Grupo.real(id), box = {}; if (!p) return [];
+    (this.mine(p) ? Object.values(Grupos.all) : [Grupo]).forEach(g => {
+      const who = g === Grupo ? p : g.me(); if (!who) return;
+      g.list().forEach(m => { const i = m.ids.findIndex(x => x && (g.real(x) || {}).id === who.id), c = (m.cmds || [])[i] || []; if (i < 0 || !c.length) return;
+        const k = this.key(c), d = box[k] = box[k] || { games: 0, wins: 0, t: 0 }; d.games++; if (m.winner === i) d.wins++; if (m.t >= d.t) { d.t = m.t; d.c = c; } });
+    });
+    this.said(p).forEach(s => { const k = this.key(s.c), d = box[k]; if (!d) box[k] = { games: 0, wins: 0, ...s }; else if (s.t > d.t) { d.t = s.t; if (s.off) d.off = 1; } });
+    return Object.values(box).sort((a, b) => b.t - a.t);
+  },
+  ready(id) { return this.of(id).filter(d => !d.off).map(d => d.c); },
+  // off: true desmonta, false monta, null esquece o que foi dito
+  say(id, c, off) {
+    const p = Grupo.real(id), k = this.key(c), rest = this.said(p).filter(s => this.key(s.c) !== k), decks = (off === null ? rest : [...rest, { c, t: Date.now(), ...(off ? { off: 1 } : {}) }]).slice(-60);
+    if (this.mine(p)) Grupos.setSelf({ decks }); else Grupo.edit(p.id, { decks });
+  }
+};

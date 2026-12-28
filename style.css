@@ -660,7 +660,10 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .query{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-right:-8px}
 .ready{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--paper);color:var(--ink);font-size:var(--t2);font-weight:800}
 .drawer .friends{max-height:160px;overflow-y:auto;scrollbar-width:none}
-.choosing:not(.side) :is(.paused,.flow>.seg,.rules,.foot){display:none}
+.seats{flex:none;display:flex;align-items:center;gap:14px;padding-left:4px}
+.seats span{font-size:var(--t2);font-weight:600;line-height:1;color:var(--muted)}
+.seats .seg{flex:1;min-width:0}
+.choosing:not(.side) :is(.paused,.seats,.rules,.foot){display:none}
 .choosing:not(.side) .list{padding-bottom:0;-webkit-mask-image:none;mask-image:none}
 .home.choosing:not(.side){gap:12px}
 .choosing:not(.side){padding-bottom:0}
@@ -684,13 +687,37 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home{grid-template:auto auto auto auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(0,1fr);gap:10px 16px}
 .side.home :is(.list,.flow){display:contents}
 .side.home .stage{grid-column:1;grid-row:2/-1;min-height:0;height:auto}
-.side.home :is(.seg.joined,.rules,.paused){grid-column:2}
+.side.home :is(.seats,.rules,.paused){grid-column:2}
 .side.home .foot{grid-column:2;grid-row:6;width:auto}
 .side.home:has(.paused) .foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .side.home .rules button{height:72px}
 .side.home:has(.paused) .rules button{height:auto;padding:8px 0;grid-template-rows:auto;gap:2px}
 .side.home:has(.paused) .rules :is(b,.ic){font-size:var(--t4);width:auto;height:20px}
 .side.home .drawer{position:absolute;margin:0;overflow-y:auto;scrollbar-width:none;right:-12px;bottom:-12px;top:-12px;width:calc(47% + 12px);padding:30px 24px 24px;max-height:none;border-radius:28px 0 0 28px}
+
+/* O comandante: no lugar de cada um e na gaveta */
+.seat .helm{max-width:100%;font-style:normal;font-size:var(--t1);font-weight:600;line-height:1.2;text-align:center;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.choosing .seat .helm{display:none}
+@container (max-height:72px){.seat:not(.turned) .helm{display:none}}
+@container (max-width:104px){.seat.turned .helm{display:none}}
+.drawer .query h2{min-width:0}
+.drawer .query small{display:block;margin-top:3px;font:600 var(--t2)/1.15 Bricolage,system-ui,sans-serif;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer .group{flex:none}
+.drawer .line{min-height:54px;padding:9px 16px;gap:12px}
+.drawer .line+.line{border-color:#403A4F}
+.drawer .found{max-height:218px;overflow-y:auto;scrollbar-width:none;border-radius:24px}
+.drawer .found p{padding:0 4px}
+.typing.decking .stage{display:none}
+.typing.decking .list{display:none}
+.typing.decking .drawer{flex:1;min-height:0}
+.typing.decking .found{flex:1;max-height:none;min-height:0}
+.side.home .drawer .found{max-height:none;overflow:visible}
+.line.deck{gap:12px;padding-right:8px}
+.line.deck small{display:flex;align-items:center;gap:10px}
+.line.deck .mana u{width:10px;height:10px}
+.line.deck .mana{gap:4px}
+.act{flex:none;min-height:44px;padding:0 12px;font-size:var(--t2);font-weight:800;color:var(--paper)}
+.past span{color:var(--muted)}
 
 /* Temática sonora: na criação da partida e em Ajustes */
 .moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
