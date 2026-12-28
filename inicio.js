@@ -20,7 +20,7 @@ const DRAWERS = {
     <div class="seg joined" style="--n:3">${[20, 30, 40].map(n => `<button data-lives="${n}" aria-pressed="${n === cfg.life}">${n}</button>`).join('')}</div>`,
   seat: i => `<div class="query"><h2 style="color:${color(i)}">Quem senta aqui?</h2><button class="ready" data-act="shut">Pronto</button></div>
     ${Grupo.roster().length ? `<div class="friends">${Grupo.roster().map(p => { const at = seatOf(p); return `<button data-friend="${p.id}" style="--c:${at >= 0 ? color(at) : p.color}" class="${at >= 0 && at !== i ? 'taken' : ''}" aria-pressed="${at === i}">${flag(p)}${esc(p.name)}</button>`; }).join('')}</div>` : ''}
-    <div class="person"><input maxlength="12" value="${Grupo.find(cfg.players[i].name) ? '' : esc(cfg.players[i].name)}" placeholder="${Grupo.roster().length ? 'Outro nome' : 'Nome'}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    <div class="person"><input maxlength="${NAME}" value="${Grupo.find(cfg.players[i].name) ? '' : esc(cfg.players[i].name)}" placeholder="${Grupo.roster().length ? 'Outro nome' : 'Nome'}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     <div class="dots" role="group" aria-label="Cor">${PALETTE.map((c, k) => `<button data-hue="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>`
 };
 // Escolher alguém para um lugar. Se a pessoa já está em outro, os dois trocam. Tocar em quem já está ali libera o lugar
@@ -85,7 +85,7 @@ function homePage() {
   if (!seat) return;
   const input = $('.drawer input', el), i = drawer;
   input.onfocus = () => keys(el);
-  input.oninput = () => { cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b', el).textContent = cfg.players[i].name.trim() || `Jogador ${i + 1}`; };
+  input.oninput = () => { cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b', el).textContent = tableName(i); };
   input.onkeydown = e => { if (e.key === 'Enter') { drawer = null; input.blur(); homePage(); } };
 }
 // A mesa desliza de onde estava para onde vai ficar

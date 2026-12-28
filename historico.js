@@ -48,7 +48,7 @@ function resultPage(count = state.count) {
   const { winner, ms, song } = state.result, m = tableMatch(), id = 'g' + began(), can = Grupos.use(matchSpace()).games[id] && Grupo.edits(id);
   screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds),
     body: `${chartOf(m)}
-      <div class="legend">${m.lives.map((v, i) => `<span style="--c:${color(i)}">${name(i)} <b>${minus(v)}</b></span>`).join('')}</div>
+      <div class="legend">${m.lives.map((v, i) => `<span style="--c:${color(i)}"><i class="cut">${name(i)}</i><b>${minus(v)}</b></span>`).join('')}</div>
       <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
       ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
     foot: `<button class="wide" data-act="again">Voltar ao início</button>${can ? '<button class="wide dark" data-act="fix">Corrigir o resultado</button>' : ''}` }, b => {
@@ -102,8 +102,8 @@ const night = t => new Date(t - 6 * 36e5); // partida que passa da meia-noite ai
 const stampOf = t => { const d = night(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const dayName = t => { const d = night(t), y = d.getFullYear(); return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toLowerCase()}${y === new Date().getFullYear() ? '' : ' ' + y}`; };
 const when = g => `${dayName(g.t)}, ${duration(g.ms)}${rounds(g.rounds)}`;
-// O nome mostrado é o atual do jogador, não o que valia no dia
-const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(p ? p.name : g.names[i]); };
+// O nome mostrado é o atual do jogador, não o que valia no dia. Curto, para caber numa linha
+const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(brief(p ? p.name : g.names[i])); };
 const has = (g, id) => g.ids.some(x => x && (Grupo.real(x) || {}).id === id);
 const wonBy = g => g.winner >= 0 && g.ids[g.winner] ? (Grupo.real(g.ids[g.winner]) || {}).id : null;
 const crewFlag = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return p ? flag(p) : pennant(g.colors[i]); };
@@ -127,7 +127,7 @@ function records(list) {
 function board(list) {
   const s = Grupo.stats(list), titles = epithets(Grupo), rank = Object.keys(s).map(id => ({ ...Grupo.people[id], ...s[id] })).filter(p => !p.gone).sort((a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name));
   if (!rank.length) return `<p>${Grupo.sync.code ? 'Dê nome aos jogadores para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>${records(list)}`;
-  const lead = rank.filter(p => p.wins && p.wins === rank[0].wins), names = lead.map(p => esc(p.name)), of = `${list.length} ${list.length > 1 ? 'partidas' : 'partida'}`;
+  const lead = rank.filter(p => p.wins && p.wins === rank[0].wins), names = lead.map(p => esc(brief(p.name))), of = `${list.length} ${list.length > 1 ? 'partidas' : 'partida'}`;
   const last = list.slice(-5);
   return `${lead.length ? `<div class="fame" style="--a:${lead.length > 1 ? 'var(--paper)' : lead[0].color}"><b>${lead.length > 1 ? 'Empate na ponta' : names[0] + ' lidera'}</b><small>${lead.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}: ` : ''}${lead[0].wins} ${lead[0].wins > 1 ? 'vitórias' : 'vitória'}${lead.length > 1 ? ' cada' : ''} em ${of}</small></div>` : ''}
     <h2 class="split">Vitórias${last.length > 2 ? `<small>últimas ${last.length}</small>` : ''}</h2><div class="group">${rank.map(p => `<button class="line match" data-who="${p.id}"><b class="tally">${p.wins}</b>${banner(p)}<span>${esc(p.name)}<small>${Math.round(100 * p.wins / p.games)}% de ${p.games}${titles[p.id] ? ', ' + titles[p.id].title : ''}</small></span>${last.length > 2 ? `<em class="pips">${last.map(g => `<u class="${has(g, p.id) ? '' : 'off'}" ${wonBy(g) === p.id ? `style="background:${p.color}"` : ''}></u>`).join('')}</em>` : ''}${icon('go')}</button>`).join('')}</div>
@@ -177,13 +177,13 @@ function matchPage(id, back) {
 }
 function balladPage(id, back) {
   const g = Grupo.games[id], list = g.names.map((_, i) => seatName(g, i));
-  screen({ title: 'A balada', mark: 'scroll', tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], note: when(g), back, body: `${Balada.html(g.song, list, g.colors)}<div class="legend">${g.lives.map((v, i) => `<span style="--c:${g.colors[i]}">${list[i]} <b>${minus(v)}</b></span>`).join('')}</div>` });
+  screen({ title: 'A balada', mark: 'scroll', tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], note: when(g), back, body: `${Balada.html(g.song, list, g.colors)}<div class="legend">${g.lives.map((v, i) => `<span style="--c:${g.colors[i]}"><i class="cut">${list[i]}</i><b>${minus(v)}</b></span>`).join('')}</div>` });
 }
 function editPage(id, back, e = null) {
   const g = Grupo.games[id]; e = e || { winner: g.winner, bracket: g.bracket, t: g.t, ids: [...g.ids], names: g.names.map((_, i) => savedMatch(g).names[i]), cmds: g.names.map((_, i) => ((g.cmds || [])[i] || []).slice()), open: null };
   const d0 = new Date(e.t), day = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`, again = x => editPage(id, back, { ...e, ...x });
   const el = screen({ title: 'Editar partida', upright: true, tint: TINT.paper, back,
-    body: `<h2>Quem venceu?</h2><div class="tiles">${e.names.map((n, i) => `<button class="row pick" data-win="${i}" style="--c:${g.colors[i]}" aria-pressed="${e.winner === i}">${esc(n)}</button>`).join('')}<button class="row${e.names.length % 2 ? '' : ' full'}" data-win="-1" aria-pressed="${e.winner === -1}">Empate</button></div>
+    body: `<h2>Quem venceu?</h2><div class="tiles">${e.names.map((n, i) => `<button class="row pick" data-win="${i}" style="--c:${g.colors[i]}" aria-pressed="${e.winner === i}"><i class="cut">${esc(brief(n))}</i></button>`).join('')}<button class="row${e.names.length % 2 ? '' : ' full'}" data-win="-1" aria-pressed="${e.winner === -1}">Empate</button></div>
       <h2>Quem jogou</h2><div class="group">${e.names.map((n, i) => `<button class="line" data-seat="${i}" aria-expanded="${e.open === i}"><u class="dot" style="background:${g.colors[i]}"></u><span>${esc(n)}<small>${e.cmds[i].length ? esc(Cartas.named(e.cmds[i])) : 'Sem comandante'}</small></span>${icon(e.open === i ? 'x' : 'go')}</button>${e.open === i ? `<div class="inside"><div class="friends">${Grupo.roster().map(p => `<button data-put="${p.id}" style="--c:${p.color}" aria-pressed="${e.ids[i] === p.id}">${esc(p.name)}</button>`).join('')}</div><button class="sweep" data-act="cmdr">${icon('pen')}${e.cmds[i].length ? 'Trocar' : 'Dizer'} o comandante</button></div>` : ''}`).join('')}</div>
       <h2>Data</h2><div class="person"><input type="date" value="${day}" aria-label="Data da partida"></div>
       <h2>Bracket${e.bracket ? ': ' + BRACKETS[e.bracket - 1] : ''}</h2><div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${e.bracket === n}">${n}</button>`).join('')}</div>
@@ -202,7 +202,7 @@ function editPage(id, back, e = null) {
     const moved = e.winner !== g.winner, open = state.result && 'g' + began() === id; let song = g.song;
     if (moved && open) { state.result.winner = e.winner; song = state.result.song = Balada.write(Balada.facts()); save(); } else if (moved) song = undefined;
     const m = savedMatch(g), low = !moved ? g.low : e.winner >= 0 && m.rows.length ? Math.min(...m.rows.map(r => r[e.winner])) : undefined;
-    Grupo.change(id, { winner: e.winner, bracket: e.bracket, t: e.t, ids: e.ids, names: e.names.map(n => n.slice(0, 12)), song, low, ...(e.cmds.some(c => c.length) || g.cmds ? { cmds: e.cmds } : {}) });
+    Grupo.change(id, { winner: e.winner, bracket: e.bracket, t: e.t, ids: e.ids, names: e.names.map(n => n.slice(0, NAME)), song, low, ...(e.cmds.some(c => c.length) || g.cmds ? { cmds: e.cmds } : {}) });
     back();
   });
   $('input[type=date]', el).onchange = x => { const [y, mo, da] = x.target.value.split('-').map(Number); if (!y) return; const t = new Date(e.t); t.setFullYear(y, mo - 1, da); again({ t: Math.min(t.getTime(), Date.now()) }); };
@@ -254,7 +254,7 @@ function playerPage(id, back, { msg = '' } = {}) {
   const cards = {}; mine.forEach(g => { const i = at(g), list = (g.cmds || [])[i] || []; if (!list.length) return; const k = list.map(t => t.split('|')[0]).sort().join('+'), c = cards[k] = cards[k] || { list, games: 0, wins: 0 }; c.games++; if (g.winner === i) c.wins++; });
   const falls = { c: 0, p: 0, v: 0 }; let first = 0, slow = [0, 0]; mine.forEach(g => { const i = at(g), o = (g.outs || []).find(x => x[0] === i); if (o) falls[o[1]]++; if ((g.falls || []).length > 1 && g.falls[0] === i) first++; if (g.pace && g.pace[i]) { slow[0] += g.pace[i]; slow[1]++; } });
   const cell = (n, one, many) => n ? `<div><b>${n}</b>${n === 1 ? one : many}</div>` : '', facts = cell(first, 'vez, o primeiro a cair', 'vezes, o primeiro a cair') + cell(falls.c, 'queda por comandante', 'quedas por comandante') + cell(falls.p, 'queda por veneno', 'quedas por veneno') + (slow[1] ? `<div><b>${fmt(1000 * slow[0] / slow[1])}</b>por turno, em média</div>` : '');
-  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="${NAME}" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}
     ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
     ${edits ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em>${SYMBOLS[arms(p).ins][0]}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}

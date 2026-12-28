@@ -27,7 +27,7 @@ function fateText() {
   if (!fate) return;
   panels.forEach((p, i) => {
     const b = $('.fate', p); if (!b) return;
-    if ($('b', b).textContent !== rawName(i)) $('b', b).textContent = rawName(i);
+    if ($('b', b).textContent !== tableName(i)) $('b', b).textContent = tableName(i);
     $('small', b).textContent = fateHint(i);
     b.setAttribute('aria-label', fate.rolls[i] === null ? `${rawName(i)}: rolar o d20` : `${rawName(i)} tirou ${fate.rolls[i]}`);
     b.classList.toggle('idle', fate.rolls[i] === null && fate.in.includes(i));

@@ -2,6 +2,7 @@
    Tudo funciona sem internet: grava no aparelho e envia quando der.
    Cada grupo é um espaço separado, com jogadores, partidas e código próprios. O espaço 'local' é o "Sem grupo":
    fica só no aparelho. `Grupo` é sempre o espaço que está sendo mostrado; `Grupos` cuida da coleção. */
+const NAME = 24; // letras no nome de um jogador
 const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const Space = {
   // Estes valores são públicos por natureza; quem protege os dados são as regras do banco
@@ -44,7 +45,7 @@ const Space = {
     if (old && old.into) return this.real(old.id).id; // nome de alguém que foi unido a outro jogador
     if (old) { this.people[old.id] = { ...old, gone: false, u: Date.now() }; this.mark('players', old.id); return old.id; } // quem volta a jogar reaparece na lista
     const id = 'p' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 14);
-    this.people[id] = { id, name: name.trim().slice(0, 12), color, u: when || Date.now() }; this.mark('players', id);
+    this.people[id] = { id, name: name.trim().slice(0, NAME), color, u: when || Date.now() }; this.mark('players', id);
     return id;
   },
   // Num grupo, nome novo vira jogador ao salvar. Sem grupo, só se liga a quem já foi cadastrado: visita não enche a lista
@@ -222,7 +223,7 @@ const Space = {
   // Dado que vem de fora é conferido campo a campo antes de entrar no app
   clean(kind, text) {
     let x; try { x = JSON.parse(text); } catch (e) { return null; }
-    const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? tone(v) : PALETTE[9], str = v => String(v || '').slice(0, 12);
+    const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? tone(v) : PALETTE[9], str = v => String(v || '').slice(0, NAME);
     if (!x || !id(x.id)) return null;
     if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(known(x.ins) ? { ins: known(x.ins) } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
     if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u), ...(/^[0-9a-f]{32}$/.test(x.key) ? { key: x.key } : {}) };
