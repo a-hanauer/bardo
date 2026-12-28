@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 52; // a mesma do CACHE em sw.js
+const VERSION = 53; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -565,9 +565,16 @@ function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som
 /* Som: cada jogador soa do lado em que senta, e cada partida tem a sua escala */
 const side = i => Math.max(-.5, Math.min(.5, (panels[i].box.left + panels[i].box.w / 2 - frame.cx) / frame.w * 1.4));
 function tune() {
-  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES); state.scale = keys[random(keys.length)]; save(); }
-  Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: SCALES[cfg.scale] ? cfg.scale : state.scale, seed: Math.floor(began() / 1000) });
+  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES); state.scale = SCALES[cfg.scale] ? cfg.scale : keys[random(keys.length)]; save(); }
+  Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: state.scale, seed: Math.floor(began() / 1000) });
 }
+// A temática é de cada partida. Na criação ela também fica como escolha para a próxima; 'auto' sorteia
+function pickMood(k) { if (opening) cfg.scale = k; state.scale = k === 'auto' ? null : k; saveCfg(); tune(); save(); if (k === 'auto') quiet(); else sample(); }
+const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${[...(opening ? ['auto'] : []), ...Object.keys(SCALES)].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
+// Um trecho curto, com o tema do primeiro jogador, para escolher de ouvido
+let taste = null;
+function quiet() { if (taste && Som.show === taste) taste.stop(); taste = null; }
+function sample() { quiet(); if (Som.wake()) taste = Som.perform(Musica.anthem(Som.phrase(0), state.scale, 1)); }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
   const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
@@ -899,6 +906,12 @@ Object.assign(ICONS, {
   scroll: '<path d="M7 4h11a2 2 0 012 2v2h-4M7 4a2 2 0 00-2 2v11M16 8V6M16 8v10a2 2 0 01-2 2H5a2 2 0 01-2-2v-1h9v1a2 2 0 002 2M8 9h4.500M8 13h4.500"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
+  auto: '<path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.800 0 3-1.300 4-3M14 10c1-1.800 2-3 3.500-3H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  dorico: '<circle cx="12" cy="12" r="9"/><path d="M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z"/>',
+  mixolidio: '<path d="M5 9h11v10a2 2 0 01-2 2H7a2 2 0 01-2-2zM16 11.500h2.500a2 2 0 012 2V15a2 2 0 01-2 2H16M5 9a2.800 2.800 0 012.500-4.300 3.500 3.500 0 016.200 0A2.800 2.800 0 0116 9M9 13v4M12.200 13v4"/>',
+  lidio: '<path d="M10 4l1.900 5.100L17 11l-5.100 1.900L10 18l-1.900-5.100L3 11l5.100-1.900zM18.500 15.500v5M16 18h5M18.500 3v4M16.500 5h4"/>',
+  frigio: '<path d="M20 14.500A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/>',
+  eolio: '<path d="M12 3c3.500 4.500 6 7.500 6 11a6 6 0 01-12 0c0-3.500 2.500-6.500 6-11zM9.500 14.500a2.500 2.500 0 002.500 2.500"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
@@ -1436,10 +1449,10 @@ function settings(where = 'lista') {
   const pages = {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
     lista: () => ['Ajustes', [
-      ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock')]]),
+      ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('clima', 'Temática sonora', SCALES[state.scale].name, state.scale)]]),
       ['Grupos e histórico', 'paper', moreRows()],
-      ['Na mesa', 'start', toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Som', cfg.sound ? cfg.scale === 'auto' ? 'Escala sorteada' : SCALES[cfg.scale].name : 'Desligado', 'sound') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
+      ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
+      ['Aplicativo', 'time', go('som', 'Som', ['Desligado', 'Baixo', 'Normal'][cfg.sound], 'sound') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
     mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
     nomes: () => ['Jogadores', `${Grupos.ids.length && !opening ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<p>Toque na cor para trocar.</p>${Array.from({ length: state.count }, (_, i) => `<div class="person"><button class="swatch" data-edit="${i}" style="--c:${color(i)}" aria-label="Cor de ${name(i)}" aria-expanded="${editing === i}"></button>
@@ -1447,20 +1460,21 @@ function settings(where = 'lista') {
       ${editing === i ? `<div class="palette">${PALETTE.map((c, k) => `<button data-color="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>` : ''}`).join('')}<h2>Escolher da lista</h2>${seatChips()}`],
     turnos: () => ['Turnos e tempo', choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>Minutos por turno</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
     som: () => ['Som', `<h2>Volume</h2>${choose('sound', [[0, 'Desligado', ''], [1, 'Baixo', ''], [2, 'Normal', '']])}
-      ${navigator.audioSession ? `<div class="group">${toggle('loud', 'Tocar no modo silencioso', 'Pausa a música de outros apps')}</div>` : '<p>No iPhone, a chave de silencioso também corta este som.</p>'}
-      <h2>Escala</h2>${choose('scale', [['auto', 'Sortear a cada partida', `Nesta: ${SCALES[state.scale].name.toLowerCase()}`], ...Object.keys(SCALES).map(k => [k, SCALES[k].name, SCALES[k].note])])}`],
+      ${navigator.audioSession ? `<div class="group">${toggle('loud', 'Tocar no modo silencioso', 'Pausa a música de outros apps')}</div>` : '<p>No iPhone, a chave de silencioso também corta este som.</p>'}`],
+    clima: () => ['Temática sonora', moods(state.scale)],
     segurar: () => ['Segurar + ou −', choose('hold', HOLD)],
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const area = { mesa: 'dice', nomes: 'dice', turnos: 'dice', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? homePage : null : where === 'turnos' && opening ? homePage : () => settings() }, b => {
+  const area = { mesa: 'dice', nomes: 'dice', clima: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? homePage : null : () => { quiet(); settings(); }, exit: () => { quiet(); toTable(); } }, b => {
     const d = b.dataset;
     if (d.to) return goTo(d.to);
     if (d.act === 'new') return addPage(() => settings('nomes'));
     if (d.space) { chooseSpace(d.space); return settings('nomes'); }
     if (d.friend) toggleSeat(d.friend);
     else if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }
+    else if (d.mood) pickMood(d.mood);
     else if (d.edit) editing = editing === +d.edit ? null : +d.edit;
     else if (d.color) {
       // Cor já usada: os dois jogadores trocam
@@ -1469,7 +1483,7 @@ function settings(where = 'lista') {
       cfg.players[editing].color = c; editing = null; build();
     } else if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; layout(); update(); }
     else if (d.set) {
-      cfg[d.set] = ['zeros', 'turnMode', 'scale'].includes(d.set) ? d.v : +d.v;
+      cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       update();
     }
     if (where === 'som') { tune(); Som.wake(); Som.scales(); }

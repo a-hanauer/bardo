@@ -5,7 +5,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 ## Como usar
 
 - **Vida:** toque nas laterais do seu painel, em + ou −. Segure para mudar de 5 em 5 ou de 10 em 10.
-- **Abertura:** sem partida em andamento, o app abre numa tela para escolher mesa, jogadores, vida e turnos.
+- **Abertura:** sem partida em andamento, o app abre numa tela para escolher mesa, jogadores, vida e temática sonora.
 - **Quem começa:** com a mesa criada, cada um rola um d20 no próprio painel e o maior começa. Dá para pular, e corrigir tocando no 1º ao lado do nome.
 - **A partida vira canção:** cada jogador tem um tema de cinco notas, que pode compor no perfil. A corda de quem cai arrebenta, a música escurece perto da morte e quem vence ouve o próprio tema por inteiro.
 - **Balada, epítetos e vídeo:** o resultado traz quadras com o que aconteceu de verdade, o histórico dá um título a cada jogador, e a partida pode ser gravada em vídeo no próprio aparelho.
@@ -17,7 +17,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Dano e taxa:** toque no centro do painel: no número, no nome ou nos três pontos. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
 - **Lira (botão central):** desfazer, dados, ajustes e encerrar. O histórico fica em Ajustes.
-- **Ajustes:** o que vale para a partida atual (formato, jogadores, turnos) e as preferências (som, Pauta, contadores, lado do menu).
+- **Ajustes:** o que vale para a partida atual (formato, jogadores, temática sonora) e as preferências (turnos, som, Pauta, contadores, lado do menu).
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
 
 - **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica no Histórico.

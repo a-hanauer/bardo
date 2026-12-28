@@ -692,3 +692,11 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home:has(.paused) .rules button{height:auto;padding:8px 0;grid-template-rows:auto;gap:2px}
 .side.home:has(.paused) .rules :is(b,.ic){font-size:20px;width:auto;height:20px}
 .side.home .drawer{position:absolute;margin:0;overflow-y:auto;scrollbar-width:none;right:-12px;bottom:-12px;top:-12px;width:calc(47% + 12px);padding:30px 24px 24px;max-height:none;border-radius:28px 0 0 28px}
+
+/* Temática sonora: na criação da partida e em Ajustes */
+.moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.moods button{height:88px;border-radius:20px;background:var(--raise,var(--card));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;line-height:1;color:var(--paper)}
+.moods .ic{width:28px;height:28px;color:#EFA91E}
+.moods button[aria-checked="true"]{background:var(--paper);color:var(--ink)}
+.moods button[aria-checked="true"] .ic{color:var(--ink)}
+.side .flow>.moods{grid-column:1/-1}
