@@ -764,7 +764,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .pennant{flex:none;width:14px;height:17.500px;display:block}
 :is(.banner,.pennant) .left{fill:var(--b1)}:is(.banner,.pennant) .right{fill:var(--b2)}
 .banner .hem{display:none}.pole .hem{display:inline;fill:none;stroke-width:1.500;stroke-linecap:butt;stroke-linejoin:round}.banner .one{stroke:var(--b2)}.banner .two{stroke:var(--b1)}
-.banner .sign{fill:var(--ink)}
+.banner .sign{fill:var(--ink)}.banner .far{fill:var(--s2)}
 .line:has(.banner){min-height:60px;padding:10px 16px;gap:14px}
 .line:has(>.pennant){min-height:60px;padding:10px 16px;gap:14px}
 .line>.pennant{width:20px;height:25px}
@@ -785,15 +785,14 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .tints button{height:24px;padding:3px 0;display:block}
 .tints button i{display:block;height:18px;border-radius:9px;background:var(--c);transition:margin .15s}
 .tints button:nth-of-type(6){margin-top:10px}
-/* A barra escolhida avança para a bandeira; a que já é a principal vira só um contorno, sem cor */
+/* A barra escolhida avança para a bandeira; a que já é a principal fica vazia e riscada */
 .tints button:not([aria-pressed="true"]) i{margin:0 0 0 14px}
 .hoist .tints:first-child button:not([aria-pressed="true"]) i{margin:0 14px 0 0}
 .tints button[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--card),0 0 0 4.500px #fff}
-.tints button:disabled i{background:none;border:2px dashed #4A4558;position:relative}
-.tints button:disabled i::after{content:"em uso";position:absolute;inset:0;display:grid;place-items:center;font:800 10px/1 Bricolage,sans-serif;font-style:normal;color:var(--muted)}
+.tints button:disabled i{border:2px solid #4A4558;background:linear-gradient(to top right,transparent calc(50% - 1px),#4A4558 calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
 .tints small{margin-top:12px;font-size:13px;line-height:16px;font-weight:800;color:var(--muted);text-align:center}
-.palette.band{padding:0}
-.band button{height:60px;background:var(--card);color:var(--paper);display:grid;place-items:center}
+.palette.band{padding:0;gap:7px}
+.band button{height:52px;background:var(--card);color:var(--paper);display:grid;place-items:center}
 .band button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:none}
 .symbol{width:34px;height:34px;overflow:visible;display:block}
 /* Deitado: o estandarte de um lado, os símbolos do outro */
@@ -806,5 +805,5 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side .tints button{height:20px;padding:3px 0}.side .tints button i{height:14px}
 .side .tints button:nth-of-type(6){margin-top:6px}
 .side .tints small{margin-top:6px}
-.side .band button{height:48px}
+.side .band button{height:44px}
 .tints small{text-align:right}.hoist .tints:first-child small{text-align:left}

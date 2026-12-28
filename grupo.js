@@ -224,7 +224,7 @@ const Space = {
     let x; try { x = JSON.parse(text); } catch (e) { return null; }
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? tone(v) : PALETTE[9], str = v => String(v || '').slice(0, 12);
     if (!x || !id(x.id)) return null;
-    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(typeof x.ins === 'string' && Object.hasOwn(SYMBOLS, x.ins) ? { ins: x.ins } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
+    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(known(x.ins) ? { ins: known(x.ins) } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
     if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u), ...(/^[0-9a-f]{32}$/.test(x.key) ? { key: x.key } : {}) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
