@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 75; // a mesma do CACHE em sw.js
+const VERSION = 76; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1121,20 +1121,20 @@ function herePage(done) {
 /* ---------- Meu perfil: um só, para todos os grupos ---------- */
 const local = f => { const at = Grupo.id; Grupos.use('local'); try { return f(); } finally { Grupos.use(at); } }; // o perfil também é uma ficha em "Sem grupo"
 function profilePage(back, { msg = '' } = {}) {
-  const s = Grupos.self, look = s || newArms(), names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
+  const s = Grupos.self, names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
   const el = screen({ title: 'Meu perfil', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-    ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}
-    ${s ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
+    ${msg ? `<p role="status">${msg}</p>` : ''}
+    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
     <p>${!s ? 'Escreva seu nome para criar o perfil.' : names.length ? `Vale em ${names.length > 1 ? `todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + ' e nos próximos grupos em que você entrar'}. As vitórias ficam separadas, em cada grupo.` : 'Vale em todos os grupos em que você entrar.'}</p>` }, b => {
-    if (pick.tap(b)) return;
+    if (b.dataset.act === 'arms') return bannerPage(null, () => profilePage(back));
     if (b.dataset.act === 'decks') { const at = Grupo.id; Grupos.use('local'); decksPage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
     if (b.dataset.act === 'tune') { const at = Grupo.id; Grupos.use('local'); themePage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
   });
-  const pick = herald(el, look, (Grupo.me() || {}).id, now => { if (Grupos.self) Grupos.setSelf(now); }), input = $('input', el);
+  const input = $('input', el);
   input.onchange = () => {
     const to = input.value.trim(), old = Grupos.self; if (old && (!to || to === old.name)) { input.value = old.name; return; }
     if (!to || /^jogador \d$/i.test(to)) return;
-    const kept = Grupos.setSelf({ ...pick.now, name: to });
+    const kept = Grupos.setSelf({ ...(old ? {} : newArms()), name: to });
     profilePage(back, { msg: kept.length ? `Em ${kept.map(esc).join(' e ')} já existe outra pessoa com esse nome. Lá, o seu continua como estava.` : old ? '' : 'Perfil criado.' });
   };
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };

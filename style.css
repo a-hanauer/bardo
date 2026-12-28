@@ -696,6 +696,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home:has(.paused) .rules :is(b,.ic){font-size:var(--t4);width:auto;height:20px}
 .side.home .drawer{position:absolute;margin:0;overflow-y:auto;scrollbar-width:none;right:-12px;bottom:-12px;top:-12px;width:calc(47% + 12px);padding:30px 24px 24px;max-height:none;border-radius:28px 0 0 28px}
 
+.line.line:has(em.mine){min-height:68px;padding:14px 18px;gap:16px}
+.line em.mine .banner{width:24px;height:28.800px;margin:-4px 0}
 /* O comandante na tela inicial */
 /* O ícone ao lado do nome diz que a pessoa já tem comandante */
 .seat b .ic{flex:none;width:1.2em;height:1.2em}

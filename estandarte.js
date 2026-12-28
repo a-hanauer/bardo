@@ -97,9 +97,10 @@ function herald(el, start, id, keep = () => {}) {
     draw(); keep(now); return true;
   } };
 }
+// Sem id, o estandarte é o do perfil, que vale em todos os grupos
 function bannerPage(id, back) {
-  const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id;
+  const me = !id, p = me ? { id: '', ...Grupos.self } : Grupo.real(id);
   const el = screen({ title: me ? 'Meu estandarte' : `Estandarte de ${esc(p.name)}`, key: 'Estandarte', upright: true, back, body: `${heraldry()}
     <p>Na partida vale a cor principal. Se alguém da mesa já estiver com ela, entra a reserva, no tom vivo.</p>` }, b => pick.tap(b));
-  const pick = herald(el, arms(p), p.id, now => { const q = Grupo.people[p.id]; if (['color', 'two', 'ins'].some(k => q[k] !== now[k])) Grupo.edit(p.id, now); });
+  const pick = herald(el, arms(p), me ? (Grupo.me() || {}).id : p.id, now => { if (me) return Grupos.setSelf(now); const q = Grupo.people[p.id]; if (['color', 'two', 'ins'].some(k => q[k] !== now[k])) Grupo.edit(p.id, now); });
 }
