@@ -495,6 +495,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .chart{flex:none;width:100%;height:auto;border-radius:24px;background:var(--card)}
 .chart path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .chart .grid{stroke:#35303F;stroke-width:1.500}
+.chart .lap{fill:#fff;opacity:.035}
 .chart .skull{fill:var(--ink)}
 .chart text{fill:var(--muted);font-size:12px}
 .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}

@@ -7,38 +7,56 @@ function curves() {
   const keep = viewAt, rows = [panels.map(() => state.start)], live = cordEvents().filter(k => !state.events[k].undone);
   live.forEach(k => { viewAt = k; rows.push(situation().players.map(p => p.life)); });
   viewAt = keep; const now = totals();
-  return { rows, ends: panels.map((_, i) => now[i].out ? live.findIndex(k => isOut(state.events[k]) && state.events[k].p === i) + 1 : 0) };
+  return { rows, ...turnsOf(live), ends: panels.map((_, i) => now[i].out ? live.findIndex(k => isOut(state.events[k]) && state.events[k].p === i) + 1 : 0) };
+}
+// Com a passagem de turno em uso, cada jogada tem o seu lugar: o turno e a fração dele. turns: de quem foi cada turno, com | entre as rodadas
+function turnsOf(live) {
+  if (!turnInfo() || turnEvents().length < 2) return {};
+  let turns = String(state.starter), round = 1, n = 0; const spot = [], inside = [0];
+  state.events.forEach((e, k) => {
+    if (e.type === 'turn' && !e.undone) { turns += (e.round > round ? '|' : '') + e.p; round = e.round; inside[++n] = 0; }
+    else if (live.includes(k)) spot.push([n, ++inside[n]]);
+  });
+  return { turns, when: [0, ...spot.map(([t, q]) => (t + q / (inside[t] + 1)) / (n + 1))] };
 }
 const tableMatch = () => ({ ...curves(), ...state.result, t: began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)), lives: totals().map(p => p.life) });
-/* No histórico cabem até 24 leituras: a primeira, a última, as quedas e o resto espalhado. Duas letras por vida */
-function packCurve({ rows, ends }) {
-  const last = rows.length - 1, pick = new Set([0, last, ...ends.filter(Boolean)]), most = Math.min(24, rows.length);
+/* No histórico cabem até 48 leituras, ou menos em mesa grande: a primeira, a última, as quedas e o resto espalhado. Duas letras por vida */
+const pair = v => Math.max(0, Math.min(1295, Math.round(v))).toString(36).padStart(2, '0');
+function packCurve({ rows, ends, turns, when }) {
+  const last = rows.length - 1, pick = new Set([0, last, ...ends.filter(Boolean)]), most = Math.min(48, Math.floor(200 / rows[0].length), rows.length);
   for (let k = 1; pick.size < most && k < 200; k++) pick.add(Math.round(last * (k * .618034 % 1)));
   const at = [...pick].sort((a, b) => a - b);
-  return { curve: at.map(k => rows[k].map(v => (Math.max(0, Math.min(1295, v + 200))).toString(36).padStart(2, '0')).join('')).join(''), at };
+  return { curve: at.map(k => rows[k].map(v => pair(v + 200)).join('')).join(''), at, ...(turns && turns.length <= 300 ? { turns, when: at.map(k => pair(when[k] * 1295)).join('') } : {}) };
 }
 function savedMatch(g) {
   const n = g.names.length, rows = [], names = g.names.map((_, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return p ? p.name : g.names[i]; });
   for (let k = 0; g.curve && k < g.curve.length; k += 2 * n) rows.push(g.names.map((_, i) => parseInt(g.curve.substr(k + 2 * i, 2), 36) - 200));
-  return { ...g, names, rows, ends: g.names.map((_, i) => ((g.outs || []).find(o => o[0] === i) || [0, 0, 0, 0])[3]) };
+  const when = g.turns && g.when && g.when.length === 2 * rows.length ? rows.map((_, k) => parseInt(g.when.substr(2 * k, 2), 36) / 1295) : null;
+  return { ...g, names, rows, when, turns: when && g.turns, ends: g.names.map((_, i) => ((g.outs || []).find(o => o[0] === i) || [0, 0, 0, 0])[3]) };
 }
 // O que só dá para saber com a partida aberta: a curva, como cada um caiu, os comandantes e o tempo de cada turno
 function record(tale) {
-  const c = curves(), { curve, at } = packCurve(c), cmds = panels.map((_, i) => seatCards(i)), pace = panels.map(() => [0, 0]);
+  const c = curves(), { curve, at, turns, when } = packCurve(c), cmds = panels.map((_, i) => seatCards(i)), pace = panels.map(() => [0, 0]);
   if (turnInfo()) { let p = state.starter, t = began(); turnEvents().forEach(e => { pace[p][0] += e.t - t; pace[p][1]++; p = e.p; t = e.t; }); }
-  return { curve, outs: tale.falls.map(f => { const by = f.from !== null ? f.from : f.blow ? f.blow.from : -1; return [f.p, f.poison ? 'p' : f.from !== null ? 'c' : 'v', by, Math.max(0, at.indexOf(c.ends[f.p]))]; }),
+  return { curve, ...(turns ? { turns, when } : {}), outs: tale.falls.map(f => { const by = f.from !== null ? f.from : f.blow ? f.blow.from : -1; return [f.p, f.poison ? 'p' : f.from !== null ? 'c' : 'v', by, Math.max(0, at.indexOf(c.ends[f.p]))]; }),
     ...(cmds.some(x => x.length) ? { cmds } : {}), ...(pace.some(x => x[1]) ? { pace: pace.map(([ms, k]) => k ? Math.round(ms / k / 1000) : 0) } : {}) };
 }
 function plot(m, W, H, pad = 0) { // as linhas prontas para SVG e para a imagem
   const { rows, ends } = m, start = Math.max(...rows[0]), top = Math.max(start, ...rows.flat()), low = Math.min(0, ...rows.flat()), n = Math.max(1, rows.length - 1);
-  const x = k => pad + (W - 2 * pad) * k / n, y = v => pad + (H - 2 * pad) * (top - v) / (top - low || 1);
-  return { x, y, marks: [0, start / 2, start], lines: m.names.map((_, i) => { const end = ends[i] || n; return { i, end, gone: !!ends[i], pts: rows.slice(0, end + 1).map((r, k) => [x(k), y(r[i])]) }; }) };
+  const along = t => pad + (W - 2 * pad) * t, x = k => along(m.turns ? m.when[k] : k / n), y = v => pad + (H - 2 * pad) * (top - v) / (top - low || 1);
+  // Todos os turnos têm a mesma largura. laps: onde cada rodada começa
+  const seats = m.turns ? [...m.turns.replace(/\|/g, '')] : [], laps = [0]; if (m.turns) m.turns.split('|').forEach(r => laps.push(laps[laps.length - 1] + r.length)); laps.pop();
+  return { x, y, seats: seats.map((p, k) => ({ p: +p, from: along(k / seats.length), to: along((k + 1) / seats.length) })), laps: seats.length ? laps.map(k => along(k / seats.length)) : [], marks: [0, start / 2, start], lines: m.names.map((_, i) => { const end = ends[i] || n; return { i, end, gone: !!ends[i], pts: rows.slice(0, end + 1).map((r, k) => [x(k), y(r[i])]) }; }) };
 }
 function chartOf(m) {
   if (m.rows.length < 2) return '';
-  const W = 340, H = 220, c = plot(m, W, H, 12), order = [...c.lines].sort((a, b) => (a.i === m.winner) - (b.i === m.winner));
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vida de cada jogador durante a partida">
+  const W = 340, H = 220, c = plot(m, W, H, 12), order = [...c.lines].sort((a, b) => (a.i === m.winner) - (b.i === m.winner)), foot = c.seats.length ? 34 : 0;
+  const step = Math.ceil(c.laps.length / 12); // com muitas rodadas, nem todo número cabe
+  return `<svg class="chart" viewBox="0 0 ${W} ${H + foot}" role="img" aria-label="Vida de cada jogador durante a partida${foot ? `, em ${c.laps.length} rodadas` : ''}">
+      ${c.laps.map((x, k) => k % 2 ? `<rect class="lap" x="${x.toFixed(1)}" y="12" width="${((c.laps[k + 1] || W - 12) - x).toFixed(1)}" height="${H - 24}"/>` : '').join('')}
       ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${String(v).replace('.', ',')}</text>`).join('')}
+      ${c.seats.map(t => { const gap = t.to - t.from > 5 ? .75 : .25; return `<rect x="${(t.from + gap).toFixed(1)}" y="${H + 1}" width="${(t.to - t.from - 2 * gap).toFixed(1)}" height="6" rx="${gap * 2}" fill="${m.colors[t.p]}"/>`; }).join('')}
+      ${foot ? c.laps.map((x, k) => k % step ? '' : `<text x="${((x + (c.laps[k + 1] || W - 12)) / 2).toFixed(1)}" y="${H + 24}" text-anchor="middle">${k + 1}</text>`).join('') : ''}
       ${order.map(l => `<path d="M${l.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" stroke="${m.colors[l.i]}" stroke-width="${l.i === m.winner ? 6 : 4}"/>`).join('')}
       ${c.lines.map(l => { const [x, y] = l.pts[l.pts.length - 1]; return l.gone ? `<g transform="translate(${x} ${y})"><circle r="10" fill="${m.colors[l.i]}"/><path class="skull" transform="translate(-6.500 -6.500) scale(.54)" fill-rule="evenodd" d="${GLYPHS.skull}"/></g>` : `<circle cx="${x}" cy="${y}" r="7" fill="${m.colors[l.i]}"/>`; }).join('')}</svg>`;
 }
@@ -70,7 +88,9 @@ async function saveImage(m) {
   do { g.font = `900 ${size}px Titulo,serif`; size -= 4; } while (g.measureText(title).width > W - 160 && size > 40);
   text(title, 80, 190, g.font, winner < 0 ? '#EDEFD6' : m.colors[winner]);
   text(`${new Date(m.t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`, 80, 250, '600 36px Bricolage,sans-serif', '#B4AFC2');
-  const c = draws ? plot(m, W - 160, tall) : { marks: [], lines: [] }, ox = 80, oy = 330;
+  const c = draws ? plot(m, W - 160, tall) : { marks: [], lines: [], laps: [], seats: [] }, ox = 80, oy = 330;
+  c.laps.forEach((x, k) => { if (k % 2) { g.fillStyle = '#211D2B'; g.fillRect(ox + x, oy, (c.laps[k + 1] || W - 160) - x, tall); } });
+  c.seats.forEach(t => { g.fillStyle = m.colors[t.p]; g.beginPath(); g.roundRect(ox + t.from + 1.5, oy + tall + 20, Math.max(1, t.to - t.from - 3), 12, 4); g.fill(); });
   g.lineCap = g.lineJoin = 'round';
   c.marks.forEach(v => { g.strokeStyle = '#35303F'; g.lineWidth = 3; g.beginPath(); g.moveTo(ox, oy + c.y(v)); g.lineTo(W - 80, oy + c.y(v)); g.stroke(); });
   [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner)).forEach(l => {

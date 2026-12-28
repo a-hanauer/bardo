@@ -196,7 +196,7 @@ const Space = {
         const no = e => e.status === 400 || e.status === 403;
         // Se o banco recusar o lote, vai um por um: um registro ruim não segura os outros. Partida grande demais vai sem o gráfico, e em último caso só com o resultado
         const one = async w => {
-          const d = JSON.parse(w.update.fields.d.stringValue), less = [{}, { curve: undefined }, { curve: undefined, outs: undefined, cmds: undefined, pace: undefined, song: undefined }].slice(0, d.names ? 3 : 1);
+          const d = JSON.parse(w.update.fields.d.stringValue), less = [{}, { curve: undefined, turns: undefined, when: undefined }, { curve: undefined, turns: undefined, when: undefined, outs: undefined, cmds: undefined, pace: undefined, song: undefined }].slice(0, d.names ? 3 : 1);
           const forms = less.flatMap(cut => [w, ...(w.update.fields.by ? [this.unsign(w)] : [])].map(v => ({ ...v, update: { ...v.update, fields: { ...v.update.fields, d: { stringValue: JSON.stringify({ ...d, ...cut }) } } } })));
           for (let k = 0; k < forms.length; k++) try { return await send([forms[k]]); } catch (e) { if (!no(e) || k === forms.length - 1) throw e; }
         };
@@ -250,6 +250,7 @@ const Space = {
     const more = { ...(Array.isArray(x.falls) ? { falls: [...new Set(x.falls.filter(seat))] } : {}), ...(Number.isFinite(x.low) ? { low: x.low } : {}),
       ...(x.blow && seat(x.blow.by) && Number.isFinite(x.blow.n) ? { blow: { by: x.blow.by, n: x.blow.n } } : {}), ...(typeof x.song === 'string' && /^[a-zA-Z0-9.|]{1,300}$/.test(x.song) ? { song: x.song } : {}),
       ...(typeof x.curve === 'string' && /^[0-9a-z]{4,400}$/.test(x.curve) && x.curve.length % (2 * x.names.length) === 0 ? { curve: x.curve } : {}),
+      ...(typeof x.turns === 'string' && /^[0-5](\|?[0-5]){1,300}$/.test(x.turns) && [...x.turns].every(z => z === '|' || +z < x.names.length) && typeof x.when === 'string' && /^([0-9a-z]{2}){2,48}$/.test(x.when) ? { turns: x.turns, when: x.when } : {}),
       ...(Array.isArray(x.outs) ? { outs: x.outs.filter(o => Array.isArray(o) && seat(o[0]) && /^[vcp]$/.test(o[1])).slice(0, 6).map(o => [o[0], o[1], seat(o[2]) ? o[2] : -1, Math.max(0, Math.min(99, Math.trunc(n(o[3]))))]) } : {}),
       ...(Array.isArray(x.cmds) ? { cmds: each(i => (Array.isArray(x.cmds[i]) ? x.cmds[i] : []).slice(0, 2).map(c => String(c).slice(0, 125)).filter(Boolean)) } : {}),
       ...(Array.isArray(x.pace) ? { pace: each(i => Math.max(0, Math.trunc(n(x.pace[i])))) } : {}) };
