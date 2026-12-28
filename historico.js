@@ -139,7 +139,7 @@ function historyPage() {
   const spaces = [...Grupos.ids, ...(Grupos.all.local.list().length || !Grupos.ids.length || Grupo.id === 'local' ? ['local'] : [])], placar = hist.tab === 'placar';
   const list = placar ? all.filter(g => stampOf(g.t).startsWith(hist.span)) : all.filter(g => !hist.who || has(g, hist.who));
   const spans = [['', 'Tudo'], ...(years.length > 1 ? years.map(y => [y, y]) : []), ...months.map(m => [m, MONTHS[+m.slice(5) - 1] + (years.length > 1 ? ' ' + m.slice(2, 4) : '')])];
-  screen({ title: 'Histórico', note: Grupo.sync.code ? esc(Grupo.title()) : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, foot: hist.erased ? toast('Partida apagada') : '',
+  screen({ title: 'Histórico', tab: 'historico', note: Grupo.sync.code ? esc(Grupo.title()) : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, foot: hist.erased ? toast('Partida apagada') : '',
     body: `${spaces.length > 1 ? chips('space', spaces.map(id => [id, esc(Grupos.all[id].title())]), Grupo.id) : ''}
       ${!all.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' : `<div class="seg joined" style="--n:2">${[['placar', 'Placar'], ['partidas', 'Partidas']].map(([k, t]) => `<button data-tab="${k}" aria-pressed="${hist.tab === k}">${t}</button>`).join('')}</div>
       ${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color])], hist.who) : '') + nights(list)}`}` }, b => {
@@ -271,7 +271,7 @@ function playerPage(id, back, { colors = false, msg = '' } = {}) {
     if (act === 'all') { Object.assign(hist, { tab: 'partidas', who: p.id }); return historyPage(); }
     if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
     if (act === 'tune') return themePage(p.id, () => playerPage(p.id, back));
-    if (act === 'swap') return whoPage(() => settings());
+    if (act === 'swap') return whoPage(goUp);
     if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
     Grupo.edit(p.id, { gone: true }); back();
   });

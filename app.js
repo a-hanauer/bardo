@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 57; // a mesma do CACHE em sw.js
+const VERSION = 58; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -895,7 +895,8 @@ const ICONS = {
 };
 ICONS.all = ICONS.dice;
 Object.assign(ICONS, {
-  table: '<rect x="3" y="3" width="7.500" height="18" rx="2"/><rect x="13.500" y="3" width="7.500" height="18" rx="2"/>',
+  table: '<rect x="3" y="3" width="18" height="7.500" rx="2.200"/><rect x="3" y="14" width="7.500" height="7" rx="2.200"/><rect x="14" y="14" width="7" height="7" rx="2.200"/>',
+  cards: '<rect x="9" y="3" width="12" height="16" rx="2.800"/><path d="M5.700 7.300l-1.200.5A2.200 2.200 0 003.300 10.700l3.500 8.700a2.200 2.200 0 002.900 1.200l1.300-.5"/><path d="M15 7.800l2.300 3.200-2.300 3.200-2.300-3.200z" fill="currentColor" stroke-width="1"/>',
   people: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 010 7M18.500 14.500c2.200 1 3.500 3.300 3.500 6.500"/>',
   heart: '<path d="M12 20.500C6.500 16.500 2.500 13 2.500 8.500A5 5 0 0112 6.500a5 5 0 019.500 2c0 4.500-4 8-9.500 12z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', staff: '<path d="M6 3v18M12 3v18M18 3v18"/><g class="solid"><circle cx="6" cy="15" r="3"/><circle cx="12" cy="8" r="3"/><circle cx="18" cy="13" r="3"/></g>',
@@ -948,15 +949,17 @@ function calm(root) {
   ($('span', b) || b).textContent = b.dataset.calm; b.classList.remove('danger');
 }
 
-function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright, tint }, onClick) {
-  const old = $('.page', layer), key = title;
+// tab: a tela é a raiz de uma aba; sem partida, ela mostra a barra e a engrenagem no lugar do ✕
+function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright, tint, tab, key = title }, onClick) {
+  const old = $('.page', layer), root = opening && tab;
+  if (root) { back = null; tabNow = tab; }
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
   open(`<div class="page" role="dialog" aria-label="${title}" style="--a:${tint || TINT[mark] || TINT.paper}">
     <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
-      <button class="nav exit" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></header>
-    <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`);
-  const el = $('.page', layer);
+      ${root ? `<button class="nav gear" data-to="lista" aria-label="Ajustes">${icon('gear')}</button>` : opening && back ? '' : `<button class="nav exit" data-nav="exit" aria-label="${opening ? 'Fechar' : 'Voltar à mesa'}">${icon('x')}</button>`}</header>
+    <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}${root ? navBar(tab) : ''}</div>`);
+  const el = $('.page', layer); el.classList.toggle('tabbed', !!root);
   el.place = () => {
     const rot = upright ? 0 : menuRot(), a = area(), quarter = Math.abs(rot) === 90;
     const w = Math.min((quarter ? a.h : a.w) / unit, 900), h = (quarter ? a.w : a.h) / unit, side = w > h * 1.1;
@@ -973,6 +976,8 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const nav = b.dataset.nav;
+    if (b.dataset.tabTo) return openTab(b.dataset.tabTo);
+    if (root && b.dataset.to === 'lista') { drawer = null; quiet(); return settings(); }
     if (nav === 'exit') { editing = null; exit(); }
     else if (nav === 'back') { editing = null; back(); }
     else if (!askTwice(b, el)) onClick(b);
@@ -1021,7 +1026,7 @@ function flash(e) {
 
 /* Volta à mesa; partida nova ainda sem quem começa: sorteia agora */
 function toTable() {
-  if (opening) return homePage(); // sem partida, o ✕ das outras telas volta à abertura
+  if (opening) return openTab(); // sem partida, o ✕ das outras telas volta à aba
   if (draft) skipIdle();
   draft = null; close(); // sair sem salvar é seguir com a partida que estava em aberto
   moveOn(); // turnos ligados no meio da partida, com a vez em quem já caiu
@@ -1148,17 +1153,18 @@ const linkRow = (attr, label, note = '', color = '', end = 'go') => `<button cla
 const people = n => `${n} ${n === 1 ? 'jogador' : 'jogadores'}`;
 const failed = e => e.status === 404 ? 'Não achei esse grupo. Confira o código.' : e.status ? 'Não deu certo. Tente de novo.' : 'Sem internet agora.';
 // Depois de criar ou entrar: quem é você, e então a página do grupo
-const goUp = () => settings();
+const goUp = () => opening ? openTab() : settings();
 function welcome(id) {
   Grupos.use(id);
   if (opening) chooseSpace(id); // quem cria ou entra antes de jogar quer jogar nele
-  if (Grupo.me()) groupPage(); else whoPage(() => { Grupos.use(id); groupPage(); }); }
-function groupsPage({ msg = '', typed = '', busy = false } = {}) {
-  const el = screen({ title: 'Grupos', upright: true, tint: TINT.paper, back: goUp, body: `${Grupos.ids.length ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
+  const next = () => { Grupos.use(id); if (opening) groupTab(); else groupPage(); }; if (Grupo.me()) next(); else whoPage(next); }
+// inner: aberta de dentro da aba Grupo. Sem nenhum grupo, ela é a própria aba
+function groupsPage({ msg = '', typed = '', busy = false, inner = Grupos.ids.length > 0 } = {}) {
+  const el = screen({ title: 'Grupos', upright: true, tint: TINT.paper, back: goUp, tab: inner ? null : 'grupo', body: `${Grupos.ids.length ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
       '<p>Com um grupo, jogadores, partidas e vitórias ficam iguais nos celulares de todos. Dá para ter vários: um para cada turma.</p>'}
       <h2>Entrar num grupo</h2><div class="person"><input maxlength="16" value="${esc(typed)}" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true" ${busy ? 'disabled' : ''}>Entrar</button></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
     foot: '<button class="wide" data-act="create">Criar um grupo</button>' }, async b => {
-    if (b.dataset.open) { Grupos.use(b.dataset.open); Grupo.fresh(); return Grupo.me() ? groupPage() : welcome(Grupo.id); }
+    if (b.dataset.open) { Grupos.use(b.dataset.open); Grupo.fresh(); if (opening && Grupo.me()) { chooseSpace(Grupo.id); return groupTab(); } return Grupo.me() ? groupPage() : welcome(Grupo.id); }
     if (b.dataset.act === 'create') return createPage();
     const code = $('input', el).value;
     groupsPage({ typed: code, busy: true, msg: 'Um instante…' });
@@ -1183,10 +1189,10 @@ function groupPage(msg = '') {
   const g = Grupo, code = g.sync.code; if (!code) return groupsPage();
   const busy = g.status === 'busy', left = Object.keys(g.sync.dirty).length, me = g.me(), list = g.roster(), boss = g.isOwner(), loose = Grupos.all.local.list().length;
   const now = { ok: 'Tudo sincronizado.', busy: 'Sincronizando…', wait: 'Aguardando.', offline: `Sem internet. ${left ? 'O que falta será enviado depois.' : ''}`, error: 'A sincronização falhou. Tente de novo.' }[g.status];
-  const el = screen({ title: 'Grupo', upright: true, tint: TINT.paper, back: () => groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(g.title())}" aria-label="Nome do grupo" ${boss ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const el = screen({ title: 'Grupo', upright: true, tint: TINT.paper, back: () => opening ? groupTab() : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(g.title())}" aria-label="Nome do grupo" ${boss ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
       <div class="code">${g.pretty(code)}</div><p class="turnLine">${msg || now}</p>
-      ${me ? '' : `<div class="group">${linkRow('data-act="who"', 'Dizer quem sou eu')}</div>`}
-      <h2>Jogadores</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div>
+      ${opening ? '' : `${me ? '' : `<div class="group">${linkRow('data-act="who"', 'Dizer quem sou eu')}</div>`}
+      <h2>Jogadores</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div>`}
       ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', 'Unir jogadores repetidos')}</div>` : boss ? '' : `<div class="group">${g.hasOwner() ? linkRow('data-act="claim"', 'Tenho o código do dono') : !list.some(p => p.owner) || me && me.owner ? linkRow('data-act="own"', 'Fui eu que criei o grupo') : ''}</div>`.replace('<div class="group"></div>', '')}
       ${boss && g.sync.key ? `<h2>Código do dono</h2><div class="group">${linkRow('data-act="mykey"', g.pretty(g.sync.key), 'Copiar', '', 'copy')}</div><p>Só para você. Guarde este código: ele devolve o controle do grupo se você trocar de celular.</p>` : ''}
       ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Toque de novo para trazer"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
@@ -1202,15 +1208,11 @@ function groupPage(msg = '') {
     if (act === 'claim') return claimPage(home);
     if (act === 'mykey') { try { await navigator.clipboard.writeText(g.pretty(g.sync.key)); groupPage('Código do dono copiado.'); } catch (e) { /* segue na tela */ } return; }
     if (act === 'own') { g.sync.made = true; if (me) g.setMe(me.id); g.store(); g.run(); return groupPage(); }
-    if (act === 'share') {
-      const text = g.pretty(code);
-      try { if (navigator.share) await navigator.share({ text: `Código do grupo ${g.title()} no Bardo: ${text}` }); else { await navigator.clipboard.writeText(text); groupPage('Código copiado.'); } } catch (e) { /* a pessoa desistiu */ }
-      return;
-    }
+    if (act === 'share') return shareCode(g, () => groupPage('Código copiado.'));
     if (act === 'sync') return g.run();
     if (act === 'leave') {
       if (Object.keys(g.sync.dirty).length) { await g.run(); if (Object.keys(g.sync.dirty).length) return groupPage('Há dados que ainda não foram enviados. Conecte-se à internet antes de sair.'); }
-      Grupos.leave(g.id); save(); return groupsPage();
+      Grupos.leave(g.id); save(); return opening ? openTab('grupo') : groupsPage();
     }
   });
   const big = $('.code', el); // letras largas (M, W) não podem estourar a largura
@@ -1225,6 +1227,7 @@ Space.onChange = (news, g) => {
   if (at === 'Grupos' && news) return groupsPage();
   if (g !== Grupo) return;
   if (at === 'Grupo') groupPage();
+  else if (at === 'aba-grupo') groupTab();
   else if (news && at === 'Histórico') historyPage();
   else if (news && at === 'Partida' && Grupo.games[seen.id]) matchPage(seen.id, seen.back);
   else if (news && at === 'Bardo') homePage();
@@ -1293,7 +1296,7 @@ function begin() {
   if (state.events.length && !done) keepPaused(snapshot());
   goHome();
 }
-function goHome() { opening = true; drawer = null; dropFate(); startGame(state.count, homePage); }
+function goHome() { opening = true; tabNow = 'jogar'; drawer = null; dropFate(); startGame(state.count, homePage); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') begin(); }); // o app pode ter ficado aberto de um dia para o outro
 
 /* ---------- Ajustes ---------- */
@@ -1332,7 +1335,7 @@ function settings(where = 'lista') {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
     lista: () => ['Ajustes', [
       ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('clima', 'Temática sonora', SCALES[state.scale].name, state.scale)]]),
-      ['Grupos e histórico', 'paper', moreRows()],
+      ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
       ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
       ['Aplicativo', 'time', go('som', 'Som', ['Desligado', 'Baixo', 'Normal'][cfg.sound], 'sound') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
@@ -1349,7 +1352,7 @@ function settings(where = 'lista') {
   };
   const [title, body] = pages[where](), root = where === 'lista';
   const area = { mesa: 'dice', nomes: 'dice', clima: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? homePage : null : () => { quiet(); settings(); }, exit: () => { quiet(); toTable(); } }, b => {
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? () => openTab() : null : () => { quiet(); settings(); }, exit: () => { quiet(); toTable(); } }, b => {
     const d = b.dataset;
     if (d.to) return goTo(d.to);
     if (d.act === 'new') return addPage(() => settings('nomes'));

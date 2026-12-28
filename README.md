@@ -16,8 +16,9 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Dano na mesa inteira e dreno:** arraste do seu painel até a lira.
 - **Dano e taxa:** toque no centro do painel: no número, no nome ou nos três pontos. Em "+ Extra", coloque um a um: veneno, energia, experiência, radiação, storm, mana, livre, Anel, velocidade, masmorra, monarca, iniciativa, bênção, dia e noite.
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
-- **Lira (botão central):** desfazer, dados, ajustes e encerrar. O histórico fica em Ajustes.
+- **Lira (botão central):** desfazer, dados, ajustes e encerrar. Durante a partida, o histórico fica em Ajustes.
 - **Ajustes:** o que vale para a partida atual (formato, jogadores, temática sonora) e as preferências (turnos, som, Pauta, contadores, lado do menu).
+- **Abas (só fora da partida):** Jogar, Histórico e Grupo. O perfil fica no topo de Grupo, e Ajustes, na engrenagem.
 - **Histórico:** placar por período, partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
 - **Comandante:** toque no nome, na área do jogador. A busca aceita português e inglês (dados do Scryfall) e lembra os já usados sem internet.
 - **Temáticas sonoras:** oito, em `timbres.js`, cada uma com instrumentos, percussão e sala próprios, gerados na hora, sem arquivos.

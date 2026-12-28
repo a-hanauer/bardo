@@ -732,3 +732,20 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .top .lead small{display:block;margin-top:2px;font-size:14px;line-height:1.2;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side .flow>:is(.records,.person,.chosen,.found){grid-column:1/-1}
 .side .flow:has(.group) .group:has(.inside){display:block}
+
+/* Abas, só fora da partida */
+.page.tabbed:not(.side){padding-bottom:0}
+.nave{flex:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0 -28px -12px;padding:8px 36px calc(12px + max(8px,calc(var(--sab) - 6px)));background:var(--card)}
+.nave button{height:52px;display:grid;place-content:center;justify-items:center;gap:5px;font-size:13px;line-height:1;font-weight:800;color:#8B869B}
+.nave .ic{width:25px;height:25px}
+.nave [aria-current]{color:var(--paper)}
+.nave [aria-current] .ic{color:#EFA91E}
+.choosing .nave{display:none}
+/* Deitado, a barra sobe para o cabeçalho, só com os ícones */
+.side .nave{position:absolute;top:8px;right:70px;margin:0;padding:0;border-radius:22px;grid-template-columns:repeat(3,56px)}
+.side .nave button{height:44px}
+.side .nave span{display:none}
+/* Com partida em aberto, os dois botões dividem a linha para a mesa caber inteira */
+.home.tabbed:not(.side):not(.choosing) .foot:has(.wide+.wide){flex:none;display:grid;grid-template-columns:1.35fr 1fr;gap:8px}
+.home.tabbed:not(.side) .foot .wide+.wide,.home.tabbed:not(.side) .foot .wide:has(+.wide){font-size:16px;padding:0 6px;white-space:nowrap}
+.home.tabbed:has(.paused) .stage{min-height:164px}

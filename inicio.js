@@ -38,7 +38,7 @@ function homePage() {
   if (typeof drawer === 'number' && drawer >= state.count) drawer = null;
   const fresh = homePage.drawn !== drawer, rise = fresh && !$('.drawer', layer), moodName = SCALES[cfg.scale] ? SCALES[cfg.scale].name : 'Sortear som'; homePage.drawn = drawer;
   const was = $('.home .stage', layer), from = fresh && was && !$('.home.side', layer) ? was.getBoundingClientRect() : null;
-  const el = screen({ title: 'Bardo', mark: 'dice', upright: true, body: `${paused ? slimPaused() : ''}
+  const el = screen({ title: 'Bardo', tab: 'jogar', mark: 'dice', upright: true, body: `${paused ? slimPaused() : ''}
       ${Grupos.ids.length ? `<button class="crew" data-act="space" aria-label="Grupo da partida: ${esc(Grupo.title())}"><span>${esc(Grupo.title())}</span>${icon('down')}</button>` : ''}
       <div class="seg joined" style="--n:5" role="group" aria-label="Quantos jogadores">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
       ${stage()}
@@ -47,7 +47,6 @@ function homePage() {
     const d = b.dataset, act = d.act;
     if (act === 'resume') return resume();
     if (act === 'start') return paused ? askPaused() : launch();
-    if (d.to) { drawer = null; quiet(); return goTo(d.to); }
     if (d.count) { drawer = null; return +d.count === state.count ? homePage() : startGame(+d.count, homePage); }
     if (act === 'space' || act === 'life' || act === 'mood') drawer = act;
     if (act === 'shut') drawer = null;
@@ -66,7 +65,6 @@ function homePage() {
     saveCfg(); update(); homePage();
   });
   el.classList.add('home'); $('.from', el).innerHTML = $('svg', menuBtn).outerHTML;
-  $('.exit', el).outerHTML = `<button class="nav gear" data-to="lista" aria-label="Ajustes">${icon('gear')}</button>`; // aqui não há mesa para onde voltar
   // Vida: toque muda de 1 em 1; segurar anda de 5 em 5
   let timer = 0, held = false;
   const setLife = v => { cfg.life = state.start = Math.max(1, Math.min(999, v)); saveCfg(); save(); update(); const o = $('.amount output', el); if (o) o.textContent = cfg.life; el.querySelectorAll('.seat i,.rules b').forEach(x => { x.textContent = cfg.life; }); el.querySelectorAll('[data-lives]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.lives === cfg.life)); };

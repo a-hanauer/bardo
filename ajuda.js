@@ -69,14 +69,14 @@ const Ajuda = (() => {
     ['Grupo', [
       ['lista', 'Jogadores', 'Na tela inicial, toque num lugar da mesa para escolher quem senta ali e a cor. Se a pessoa já estiver em outro lugar, os dois trocam. O botão do centro muda o formato da mesa.'],
       ['pauta', 'Seu tema', 'No perfil, componha as cinco notas que soam quando a sua vida muda. Antes da primeira jogada, deslize o dedo nas cordas do centro para tocar o tema de cada um.'],
-      ['grupo', 'Mesmo grupo, vários celulares', 'Em Ajustes, Grupos, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
+      ['grupo', 'Mesmo grupo, vários celulares', 'Na aba Grupo, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
       ['escolha', 'De qual grupo é a partida?', 'O nome no alto da tela inicial é o grupo da partida: toque para trocar. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
   ];
   let at = 0;
   function open(tab = 0) {
     at = tab;
-    const el = screen({ title: 'Como usar', back: goUp, body: `<div class="seg lessonTabs" style="--n:3" role="tablist">${PAGES.map((p, i) => `<button role="tab" data-tab="${i}" aria-pressed="${i === at}" aria-selected="${i === at}">${p[0]}</button>`).join('')}</div>
+    const el = screen({ title: 'Como usar', back: () => settings(), body: `<div class="seg lessonTabs" style="--n:3" role="tablist">${PAGES.map((p, i) => `<button role="tab" data-tab="${i}" aria-pressed="${i === at}" aria-selected="${i === at}">${p[0]}</button>`).join('')}</div>
       ${PAGES[at][1].map(([k, title, text, more]) => `<article class="lesson">${ART[k]()}<div><h3>${title}</h3><p>${text}</p>${more ? more() : ''}</div></article>`).join('')}` }, b => { if (b.dataset.tab) { open(+b.dataset.tab); } });
     $('.list', el).scrollTop = 0;
   }
