@@ -1,0 +1,292 @@
+/* Histórico: Placar e Partidas, o detalhe e a correção de uma partida, o perfil do jogador e o comandante de cada um.
+   Só define funções; usa as telas e o estado de app.js. */
+
+/* ---------- A partida desenhada: a mesa aberta e as salvas passam pelo mesmo gráfico ---------- */
+// rows: a vida de cada um a cada jogada. ends: em que jogada cada um caiu
+function curves() {
+  const keep = viewAt, rows = [panels.map(() => state.start)], live = cordEvents().filter(k => !state.events[k].undone);
+  live.forEach(k => { viewAt = k; rows.push(situation().players.map(p => p.life)); });
+  viewAt = keep; const now = totals();
+  return { rows, ends: panels.map((_, i) => now[i].out ? live.findIndex(k => isOut(state.events[k]) && state.events[k].p === i) + 1 : 0) };
+}
+const tableMatch = () => ({ ...curves(), ...state.result, t: began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)), lives: totals().map(p => p.life) });
+/* No histórico cabem até 24 leituras: a primeira, a última, as quedas e o resto espalhado. Duas letras por vida */
+function packCurve({ rows, ends }) {
+  const last = rows.length - 1, pick = new Set([0, last, ...ends.filter(Boolean)]), most = Math.min(24, rows.length);
+  for (let k = 1; pick.size < most && k < 200; k++) pick.add(Math.round(last * (k * .618034 % 1)));
+  const at = [...pick].sort((a, b) => a - b);
+  return { curve: at.map(k => rows[k].map(v => (Math.max(0, Math.min(1295, v + 200))).toString(36).padStart(2, '0')).join('')).join(''), at };
+}
+function savedMatch(g) {
+  const n = g.names.length, rows = [], names = g.names.map((_, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return p ? p.name : g.names[i]; });
+  for (let k = 0; g.curve && k < g.curve.length; k += 2 * n) rows.push(g.names.map((_, i) => parseInt(g.curve.substr(k + 2 * i, 2), 36) - 200));
+  return { ...g, names, rows, ends: g.names.map((_, i) => ((g.outs || []).find(o => o[0] === i) || [0, 0, 0, 0])[3]) };
+}
+// O que só dá para saber com a partida aberta: a curva, como cada um caiu, os comandantes e o tempo de cada turno
+function record(tale) {
+  const c = curves(), { curve, at } = packCurve(c), cmds = panels.map((_, i) => seatCards(i)), pace = panels.map(() => [0, 0]);
+  if (turnInfo()) { let p = state.starter, t = began(); turnEvents().forEach(e => { pace[p][0] += e.t - t; pace[p][1]++; p = e.p; t = e.t; }); }
+  return { curve, outs: tale.falls.map(f => { const by = f.from !== null ? f.from : f.blow ? f.blow.from : -1; return [f.p, f.poison ? 'p' : f.from !== null ? 'c' : 'v', by, Math.max(0, at.indexOf(c.ends[f.p]))]; }),
+    ...(cmds.some(x => x.length) ? { cmds } : {}), ...(pace.some(x => x[1]) ? { pace: pace.map(([ms, k]) => k ? Math.round(ms / k / 1000) : 0) } : {}) };
+}
+function plot(m, W, H, pad = 0) { // as linhas prontas para SVG e para a imagem
+  const { rows, ends } = m, start = Math.max(...rows[0]), top = Math.max(start, ...rows.flat()), low = Math.min(0, ...rows.flat()), n = Math.max(1, rows.length - 1);
+  const x = k => pad + (W - 2 * pad) * k / n, y = v => pad + (H - 2 * pad) * (top - v) / (top - low || 1);
+  return { x, y, marks: [0, start / 2, start], lines: m.names.map((_, i) => { const end = ends[i] || n; return { i, end, gone: !!ends[i], pts: rows.slice(0, end + 1).map((r, k) => [x(k), y(r[i])]) }; }) };
+}
+function chartOf(m) {
+  if (m.rows.length < 2) return '';
+  const W = 340, H = 220, c = plot(m, W, H, 12), order = [...c.lines].sort((a, b) => (a.i === m.winner) - (b.i === m.winner));
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vida de cada jogador durante a partida">
+      ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${v}</text>`).join('')}
+      ${order.map(l => `<path d="M${l.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" stroke="${m.colors[l.i]}" stroke-width="${l.i === m.winner ? 6 : 4}"/>`).join('')}
+      ${c.lines.map(l => { const [x, y] = l.pts[l.pts.length - 1]; return l.gone ? `<g transform="translate(${x} ${y})"><circle r="10" fill="${m.colors[l.i]}"/><path class="skull" transform="translate(-6.500 -6.500) scale(.54)" fill-rule="evenodd" d="${GLYPHS.skull}"/></g>` : `<circle cx="${x}" cy="${y}" r="7" fill="${m.colors[l.i]}"/>`; }).join('')}</svg>`;
+}
+const minus = v => String(v).replace('-', '−'), rounds = n => n ? `, ${n} ${n > 1 ? 'rodadas' : 'rodada'}` : '';
+
+function resultPage(count = state.count) {
+  const { winner, ms, song } = state.result, m = tableMatch(), id = 'g' + began(), can = Grupos.use(matchSpace()).games[id] && Grupo.edits(id);
+  screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds),
+    body: `${chartOf(m)}
+      <div class="legend">${m.lives.map((v, i) => `<span style="--c:${color(i)}">${name(i)} <b>${minus(v)}</b></span>`).join('')}</div>
+      <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
+      ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
+    foot: `<button class="wide" data-act="again">Voltar ao início</button>${can ? '<button class="wide dark" data-act="fix">Corrigir o resultado</button>' : ''}` }, b => {
+    const act = b.dataset.act;
+    if (act === 'listen') return score(() => resultPage(count));
+    if (act === 'image') return saveImage(m);
+    if (act === 'film') return filmPage(() => resultPage(count));
+    if (act === 'fix') { Grupos.use(matchSpace()); return editPage(id, () => resultPage(count)); }
+    if (act === 'again') goHome();
+  });
+}
+/* Imagem do resultado, no formato 4:5 */
+async function saveImage(m) {
+  const { winner, ms, rounds, song } = m, draws = m.rows.length > 1, W = 1080, tall = !draws ? -60 : song ? 440 : 640, H = song ? 1920 - (draws ? 0 : 420) : draws ? 1350 : 720, cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
+  await Promise.all(['900 90px Titulo', '800 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {});
+  const text = (t, x, y, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(t, x, y); };
+  g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
+  const title = winner < 0 ? 'Empate' : `${m.names[winner]} venceu`; let size = 104;
+  do { g.font = `900 ${size}px Titulo,serif`; size -= 4; } while (g.measureText(title).width > W - 160 && size > 40);
+  text(title, 80, 190, g.font, winner < 0 ? '#EDEFD6' : m.colors[winner]);
+  text(`${new Date(m.t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`, 80, 250, '600 36px Bricolage,sans-serif', '#B4AFC2');
+  const c = draws ? plot(m, W - 160, tall) : { marks: [], lines: [] }, ox = 80, oy = 330;
+  g.lineCap = g.lineJoin = 'round';
+  c.marks.forEach(v => { g.strokeStyle = '#35303F'; g.lineWidth = 3; g.beginPath(); g.moveTo(ox, oy + c.y(v)); g.lineTo(W - 80, oy + c.y(v)); g.stroke(); });
+  [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner)).forEach(l => {
+    g.strokeStyle = m.colors[l.i]; g.lineWidth = l.i === winner ? 16 : 10; g.beginPath(); l.pts.forEach(([x, y], k) => g[k ? 'lineTo' : 'moveTo'](ox + x, oy + y)); g.stroke();
+  });
+  c.lines.forEach(l => {
+    const [x, y] = l.pts[l.pts.length - 1]; g.fillStyle = m.colors[l.i]; g.beginPath(); g.arc(ox + x, oy + y, l.gone ? 28 : 18, 0, 7); g.fill();
+    if (l.gone) { g.save(); g.translate(ox + x - 18, oy + y - 18); g.scale(1.5, 1.5); g.fillStyle = '#14121A'; g.fill(new Path2D(GLYPHS.skull), 'evenodd'); g.restore(); }
+  });
+  const n = m.names.length, cols = n > 4 ? 3 : n, cw = (W - 160 - 20 * (cols - 1)) / cols, rows = Math.ceil(n / cols), ch = rows > 1 ? 104 : 170;
+  m.lives.forEach((v, i) => {
+    const x = 80 + (i % cols) * (cw + 20), y = oy + tall + 50 + Math.floor(i / cols) * (ch + 16);
+    g.fillStyle = m.colors[i]; g.beginPath(); g.roundRect(x, y, cw, ch, 32); g.fill();
+    let f = 32; do { g.font = `600 ${f}px Bricolage,sans-serif`; f -= 2; } while (g.measureText(m.names[i]).width > cw - 32 && f > 16);
+    text(m.names[i], x + cw / 2, y + (rows > 1 ? 36 : 50), g.font, '#14121A', 'center');
+    text(String(v).replace('-', '−'), x + cw / 2, y + ch - (rows > 1 ? 16 : 28), `800 ${rows > 1 ? 58 : 96}px Numeros,serif`, '#14121A', 'center');
+  });
+  if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
+  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#EFA91E', 'right');
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- Histórico ---------- */
+const hist = { tab: 'placar', span: '', who: '', erased: null }; // span: '' é tudo, '2026' um ano, '2026-12' um mês
+const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const night = t => new Date(t - 6 * 36e5); // partida que passa da meia-noite ainda é da mesma noite
+const stampOf = t => { const d = night(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const dayName = t => { const d = night(t), y = d.getFullYear(); return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toLowerCase()}${y === new Date().getFullYear() ? '' : ' ' + y}`; };
+const when = g => `${dayName(g.t)}, ${duration(g.ms)}${rounds(g.rounds)}`;
+// O nome mostrado é o atual do jogador, não o que valia no dia
+const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(p ? p.name : g.names[i]); };
+const has = (g, id) => g.ids.some(x => x && (Grupo.real(x) || {}).id === id);
+const wonBy = g => g.winner >= 0 && g.ids[g.winner] ? (Grupo.real(g.ids[g.winner]) || {}).id : null;
+const gameRow = g => `<button class="line match" data-open="${g.id}"><u class="crest" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : glyph('monarch')}</u>
+  <span>${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}<small>${duration(g.ms)}${rounds(g.rounds)}</small></span><em>${g.colors.map((c, i) => i === g.winner ? '' : `<u style="background:${c}"></u>`).join('')}</em>${icon('go')}</button>`;
+function nights(list) {
+  const by = new Map(); [...list].reverse().forEach(g => { const k = dayName(g.t); by.set(k, [...(by.get(k) || []), g]); });
+  return [...by].map(([day, games]) => `<h2 class="split">${day}<small>${games.length > 1 ? `${games.length} partidas, ` : ''}${duration(games.reduce((a, g) => a + g.ms, 0))}</small></h2><div class="group">${games.map(gameRow).join('')}</div>`).join('');
+}
+const chips = (attr, list, now) => `<div class="friends slide">${list.map(([id, label, c]) => `<button class="${c ? '' : 'plain'}" ${c ? `style="--c:${c}"` : ''} data-${attr}="${id}" aria-pressed="${id === now}">${label}</button>`).join('')}</div>`;
+
+function records(list) {
+  const top = (from, f) => from.reduce((a, g) => !a || f(g) > f(a) ? g : a, null), out = [];
+  const blow = top(list.filter(g => g.blow), g => g.blow.n), thin = top(list.filter(g => g.winner >= 0 && g.low >= 1), g => -g.low), long = top(list, g => g.ms), known = list.filter(g => g.starter !== null && g.winner >= 0);
+  if (blow) out.push([blow, blow.blow.n, `maior golpe, de ${seatName(blow, blow.blow.by)}`, blow.colors[blow.blow.by]]);
+  if (thin) out.push([thin, thin.low, `de vida, e ${seatName(thin, thin.winner)} ainda venceu`, thin.colors[thin.winner]]);
+  if (list.length > 1) out.push([long, duration(long.ms), 'a partida mais longa']);
+  if (known.length > 2) out.push([null, Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%', 'das vezes, quem começou venceu']);
+  return out.length ? `<h2>Recordes</h2><div class="records">${out.map(([g, n, text, c]) => `<${g ? `button data-open="${g.id}"` : 'div'}><b ${c ? `style="color:${c}"` : ''}>${n}</b><small>${text}</small></${g ? 'button' : 'div'}>`).join('')}</div>` : '';
+}
+function board(list) {
+  const s = Grupo.stats(list), titles = epithets(Grupo), rank = Object.keys(s).map(id => ({ ...Grupo.people[id], ...s[id] })).filter(p => !p.gone).sort((a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name));
+  if (!rank.length) return `<p>${Grupo.sync.code ? 'Dê nome aos jogadores para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>${records(list)}`;
+  const lead = rank.filter(p => p.wins && p.wins === rank[0].wins), names = lead.map(p => esc(p.name)), of = `${list.length} ${list.length > 1 ? 'partidas' : 'partida'}`;
+  const last = list.slice(-5);
+  return `${lead.length ? `<div class="fame" style="--a:${lead.length > 1 ? 'var(--paper)' : lead[0].color}"><b>${lead.length > 1 ? 'Empate na ponta' : names[0] + ' lidera'}</b><small>${lead.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}: ` : ''}${lead[0].wins} ${lead[0].wins > 1 ? 'vitórias' : 'vitória'}${lead.length > 1 ? ' cada' : ''} em ${of}</small></div>` : ''}
+    <h2 class="split">Vitórias${last.length > 2 ? `<small>últimas ${last.length}</small>` : ''}</h2><div class="group">${rank.map(p => `<button class="line match" data-who="${p.id}"><u class="crest num" style="--c:${p.color}">${p.wins}</u><span>${esc(p.name)}<small>${Math.round(100 * p.wins / p.games)}% de ${p.games}${titles[p.id] ? ', ' + titles[p.id].title : ''}</small></span>${last.length > 2 ? `<em class="pips">${last.map(g => `<u class="${has(g, p.id) ? '' : 'off'}" ${wonBy(g) === p.id ? `style="background:${p.color}"` : ''}></u>`).join('')}</em>` : ''}${icon('go')}</button>`).join('')}</div>
+    ${records(list)}`;
+}
+function historyPage() {
+  Grupo.fresh(); const all = Grupo.list(), months = [...new Set(all.map(g => stampOf(g.t)))].reverse(), years = [...new Set(months.map(m => m.slice(0, 4)))];
+  if (!months.some(m => m.startsWith(hist.span))) hist.span = '';
+  const people = Object.keys(Grupo.stats(all)).map(id => Grupo.people[id]).filter(p => !p.gone).sort((a, b) => a.name.localeCompare(b.name)); if (!people.some(p => p.id === hist.who)) hist.who = '';
+  const spaces = [...Grupos.ids, ...(Grupos.all.local.list().length || !Grupos.ids.length || Grupo.id === 'local' ? ['local'] : [])], placar = hist.tab === 'placar';
+  const list = placar ? all.filter(g => stampOf(g.t).startsWith(hist.span)) : all.filter(g => !hist.who || has(g, hist.who));
+  const spans = [['', 'Tudo'], ...(years.length > 1 ? years.map(y => [y, y]) : []), ...months.map(m => [m, MONTHS[+m.slice(5) - 1] + (years.length > 1 ? ' ' + m.slice(2, 4) : '')])];
+  screen({ title: 'Histórico', note: Grupo.sync.code ? esc(Grupo.title()) : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, foot: hist.erased ? toast('Partida apagada') : '',
+    body: `${spaces.length > 1 ? chips('space', spaces.map(id => [id, esc(Grupos.all[id].title())]), Grupo.id) : ''}
+      ${!all.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' : `<div class="seg joined" style="--n:2">${[['placar', 'Placar'], ['partidas', 'Partidas']].map(([k, t]) => `<button data-tab="${k}" aria-pressed="${hist.tab === k}">${t}</button>`).join('')}</div>
+      ${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color])], hist.who) : '') + nights(list)}`}` }, b => {
+    const d = b.dataset, erased = hist.erased; hist.erased = null;
+    if (d.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
+    if (d.open) return matchPage(d.open, () => historyPage());
+    if (d.who) return playerPage(d.who, () => historyPage());
+    if (d.space) { Grupos.use(d.space); hist.span = hist.who = ''; }
+    if (d.tab) hist.tab = d.tab; if (d.span !== undefined) hist.span = d.span; if (d.only !== undefined) hist.who = d.only;
+    historyPage(); if (d.tab || d.space) $('.list', layer).scrollTop = 0;
+  });
+  const on = $('.slide:last-of-type [aria-pressed="true"]', layer); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
+}
+
+/* ---------- Uma partida ---------- */
+let seen = {}; // a partida aberta, para redesenhar quando chega novidade do grupo
+function matchPage(id, back) {
+  seen = { id, back }; const g = Grupo.games[id], m = savedMatch(g), at = Grupo.places(g), who = m.names.map(esc), order = g.names.map((_, i) => i).sort((a, b) => at ? at[a] - at[b] : (b === g.winner) - (a === g.winner) || g.lives[b] - g.lives[a]);
+  const fell = i => { const o = (g.outs || []).find(x => x[0] === i), by = o && o[2] >= 0 && o[2] !== i ? who[o[2]] : ''; return !o ? (g.falls || []).includes(i) ? 'caiu' : '' : o[1] === 'p' ? 'caiu por veneno' : o[1] === 'c' ? `caiu para o comandante${by ? ' de ' + by : ''}` : by ? 'caiu para ' + by : 'caiu sem vida'; };
+  const how = i => { const c = esc(Cartas.named((g.cmds || [])[i])), f = i === g.winner ? '' : fell(i); return [c, f].filter(Boolean).join(', '); };
+  const left = Grupo.manages() ? 0 : Grupo.left(id), can = Grupo.edits(id);
+  screen({ title: 'Partida', note: `${when(g)}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}`, tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], back,
+    body: `<div class="fame"><b>${g.winner < 0 ? 'Empate' : who[g.winner] + ' venceu'}</b>${g.winner >= 0 && g.low >= 1 && g.low <= 10 ? `<small>chegou a ficar com ${g.low} de vida</small>` : ''}</div>${chartOf(m)}
+      <div class="group">${order.map(i => { const text = how(i); return `<div class="line"><u class="crest num" style="--c:${g.colors[i]}">${at ? at[i] + 'º' : i === g.winner ? glyph('monarch') : ''}</u><span>${who[i]}${text ? `<small>${text}</small>` : ''}</span><b class="finale">${minus(g.lives[i])}</b></div>`; }).join('')}</div>
+      <div class="pairBtns">${g.song ? `<button class="sweep" data-act="song">${icon('scroll')}Ler a balada</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button></div>
+      ${left ? `<p>Você salvou esta partida e pode corrigi-la por mais ${Math.ceil(left / 60000)} min.</p>` : ''}`,
+    foot: can ? '<div class="twins"><button class="wide dark" data-act="edit">Editar</button><button class="wide dark" data-act="drop" data-sure="Apagar mesmo?">Apagar</button></div>' : '' }, b => {
+    const act = b.dataset.act, again = () => matchPage(id, back);
+    if (act === 'song') return balladPage(id, again);
+    if (act === 'image') return saveImage(m);
+    if (!Grupo.edits(id)) return again(); // o prazo acabou com a tela aberta
+    if (act === 'edit') return editPage(id, again);
+    Grupo.drop(id); hist.erased = id; historyPage();
+  });
+}
+function balladPage(id, back) {
+  const g = Grupo.games[id], list = g.names.map((_, i) => seatName(g, i));
+  screen({ title: 'A balada', mark: 'scroll', tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], note: when(g), back, body: `${Balada.html(g.song, list, g.colors)}<div class="legend">${g.lives.map((v, i) => `<span style="--c:${g.colors[i]}">${list[i]} <b>${minus(v)}</b></span>`).join('')}</div>` });
+}
+function editPage(id, back, e = null) {
+  const g = Grupo.games[id]; e = e || { winner: g.winner, bracket: g.bracket, t: g.t, ids: [...g.ids], names: g.names.map((_, i) => savedMatch(g).names[i]), cmds: g.names.map((_, i) => ((g.cmds || [])[i] || []).slice()), open: null };
+  const d0 = new Date(e.t), day = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`, again = x => editPage(id, back, { ...e, ...x });
+  const el = screen({ title: 'Editar partida', upright: true, tint: TINT.paper, back,
+    body: `<h2>Quem venceu?</h2><div class="tiles">${e.names.map((n, i) => `<button class="row pick" data-win="${i}" style="--c:${g.colors[i]}" aria-pressed="${e.winner === i}">${esc(n)}</button>`).join('')}<button class="row${e.names.length % 2 ? '' : ' full'}" data-win="-1" aria-pressed="${e.winner === -1}">Empate</button></div>
+      <h2>Quem jogou</h2><div class="group">${e.names.map((n, i) => `<button class="line" data-seat="${i}" aria-expanded="${e.open === i}"><u class="dot" style="background:${g.colors[i]}"></u><span>${esc(n)}<small>${e.cmds[i].length ? esc(Cartas.named(e.cmds[i])) : 'Sem comandante'}</small></span>${icon(e.open === i ? 'x' : 'go')}</button>${e.open === i ? `<div class="inside"><div class="friends">${Grupo.roster().map(p => `<button data-put="${p.id}" style="--c:${p.color}" aria-pressed="${e.ids[i] === p.id}">${esc(p.name)}</button>`).join('')}</div><button class="sweep" data-act="cmdr">${icon('pen')}${e.cmds[i].length ? 'Trocar' : 'Dizer'} o comandante</button></div>` : ''}`).join('')}</div>
+      <h2>Data</h2><div class="person"><input type="date" value="${day}" aria-label="Data da partida"></div>
+      <h2>Bracket${e.bracket ? ': ' + BRACKETS[e.bracket - 1] : ''}</h2><div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${e.bracket === n}">${n}</button>`).join('')}</div>
+      ${e.winner !== g.winner && g.song ? '<p>A balada conta a vitória de antes, então será refeita ou retirada.</p>' : ''}`,
+    foot: '<button class="wide" data-act="save">Salvar</button>' }, b => {
+    const d = b.dataset;
+    if (d.win) return again({ winner: +d.win });
+    if (d.b) return again({ bracket: e.bracket === +d.b ? 0 : +d.b });
+    if (d.seat) return again({ open: e.open === +d.seat ? null : +d.seat });
+    if (d.put) { // quem já está em outro lugar troca com este
+      const i = e.open, j = e.ids.findIndex(x => x && (Grupo.real(x) || {}).id === d.put), ids = [...e.ids], names = [...e.names];
+      if (j >= 0 && j !== i) { ids[j] = ids[i]; names[j] = names[i]; } ids[i] = d.put; names[i] = Grupo.people[d.put].name; return again({ ids, names });
+    }
+    if (d.act === 'cmdr') { const i = e.open; return commanderPage({ who: esc(e.names[i]), tint: g.colors[i], now: e.cmds[i], past: cardsOf(e.ids[i]) }, list => again({ cmds: e.cmds.map((c, j) => j === i ? list : c) })); }
+    if (!Grupo.edits(id)) return back();
+    const moved = e.winner !== g.winner, open = state.result && 'g' + began() === id; let song = g.song;
+    if (moved && open) { state.result.winner = e.winner; song = state.result.song = Balada.write(Balada.facts()); save(); } else if (moved) song = undefined;
+    const m = savedMatch(g), low = !moved ? g.low : e.winner >= 0 && m.rows.length ? Math.min(...m.rows.map(r => r[e.winner])) : undefined;
+    Grupo.change(id, { winner: e.winner, bracket: e.bracket, t: e.t, ids: e.ids, names: e.names.map(n => n.slice(0, 12)), song, low, ...(e.cmds.some(c => c.length) || g.cmds ? { cmds: e.cmds } : {}) });
+    back();
+  });
+  $('input[type=date]', el).onchange = x => { const [y, mo, da] = x.target.value.split('-').map(Number); if (!y) return; const t = new Date(e.t); t.setFullYear(y, mo - 1, da); again({ t: Math.min(t.getTime(), Date.now()) }); };
+}
+
+/* ---------- Comandante ---------- */
+const seatCards = i => (state.cmds && state.cmds[i]) || [];
+// Os comandantes que esta pessoa já usou, do mais recente para o mais antigo
+const cardsOf = id => { const p = id && Grupo.real(id); return p ? [...new Set(Grupo.list().reverse().flatMap(g => g.ids.flatMap((x, i) => x && (Grupo.real(x) || {}).id === p.id ? (g.cmds || [])[i] || [] : [])))] : []; };
+function seatCommander(i) {
+  const p = Grupos.use(matchSpace()).find(rawName(i));
+  commanderPage({ who: name(i), tint: color(i), now: seatCards(i), past: p ? cardsOf(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); playerSheet(i); });
+}
+const MANA = { W: '#EDEFD6', U: '#5990FE', B: '#8D7FA8', R: '#E2603C', G: '#2E9E8E' };
+function commanderPage({ who, tint, now, past }, done) {
+  let list = [...now], shown = [];
+  const line = (c, attr, end) => `<button class="line" ${attr}><span>${esc(c.p || c.n)}${c.p ? `<small>${esc(c.n)}</small>` : ''}</span><em>${[...(c.c || '')].map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>${icon(end)}</button>`;
+  const el = screen({ title: 'Comandante', note: who, upright: true, tint, back: () => { Cartas.stop(); done(list); }, body: '<div class="chosen"></div><div class="person"><input maxlength="40" placeholder="Nome, em português ou inglês" aria-label="Nome do comandante" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><div class="found"></div>',
+    foot: '<button class="wide" data-act="ok">Pronto</button>' }, b => {
+    const d = b.dataset;
+    if (d.act === 'ok') { Cartas.stop(); return done(list); }
+    if (d.off) list.splice(+d.off, 1);
+    else { const c = d.past ? Cartas.read(past[+d.past]) : d.free ? { n: input.value.trim().replace(/\|/g, ' ') } : shown[+d.card], text = Cartas.pack(c); if (!d.free) Cartas.keep([c]); if (!list.some(x => x.split('|')[0] === c.n)) list = [...list, text].slice(-2); input.value = ''; input.blur(); }
+    paint(); find();
+  }), input = $('input', el);
+  const paint = () => {
+    $('.chosen', el).innerHTML = list.length ? `<div class="group">${list.map((t, k) => line(Cartas.read(t), `data-off="${k}" aria-label="Tirar"`, 'x')).join('')}</div>` : '';
+    input.parentNode.hidden = list.length > 1; input.placeholder = list.length ? 'Tem um segundo comandante?' : 'Nome, em português ou inglês';
+  };
+  const find = () => {
+    const text = input.value.trim(), box = $('.found', el);
+    if (!text) { Cartas.stop(); const old = past.map((t, k) => [t, k]).filter(([t]) => !list.some(x => x.split('|')[0] === t.split('|')[0])).slice(0, 8); box.innerHTML = !list.length && old.length ? `<h2>Já usados por ${who}</h2><div class="group">${old.map(([t, k]) => line(Cartas.read(t), `data-past="${k}"`, 'plus')).join('')}</div>` : ''; return; }
+    Cartas.search(text, (cards, how) => {
+      if (!box.isConnected) return; shown = cards; const over = how === 'done' || how === 'offline', free = over && text.length > 2 && !cards.length;
+      box.innerHTML = `${cards.length ? `<div class="group">${cards.map((c, k) => line(c, `data-card="${k}"`, 'plus')).join('')}</div>` : ''}${free ? `<div class="group"><button class="line" data-free="1"><span>Usar “${esc(text)}”<small>${how === 'offline' ? 'Sem internet para procurar a carta' : 'Nenhum comandante com esse nome'}</small></span>${icon('plus')}</button></div>` : how === 'busy' && !cards.length ? '<p>Procurando…</p>' : ''}`;
+    });
+  };
+  input.oninput = find; input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+  paint(); find();
+}
+
+/* ---------- O jogador ---------- */
+function playerPage(id, back, { colors = false, msg = '' } = {}) {
+  const p = Grupo.real(id), s = Grupo.stats()[p.id] || { games: 0, wins: 0, ms: 0, best: 0, placed: 0, foes: {} };
+  const me = (Grupo.me() || {}).id === p.id, boss = Grupo.manages(), edits = me || boss;
+  const mine = Grupo.list().filter(g => has(g, p.id)), at = g => g.ids.findIndex(x => x && (Grupo.real(x) || {}).id === p.id), fame = epithets(Grupo)[p.id];
+  const foes = Object.entries(s.foes).map(([k, f]) => ({ ...Grupo.people[k], ...f })).filter(f => !f.gone && f.ahead + f.behind).sort((a, b) => b.games - a.games);
+  const gap = f => f.ahead - f.behind, ends = foes.filter(f => f.games > 2).sort((a, b) => gap(a) - gap(b)), worst = ends[0] && gap(ends[0]) < 0 ? ends[0].id : null, prey = ends.length && gap(ends[ends.length - 1]) > 0 ? ends[ends.length - 1].id : null;
+  const cards = {}; mine.forEach(g => { const i = at(g), list = (g.cmds || [])[i] || []; if (!list.length) return; const k = list.map(t => t.split('|')[0]).sort().join('+'), c = cards[k] = cards[k] || { list, games: 0, wins: 0 }; c.games++; if (g.winner === i) c.wins++; });
+  const falls = { c: 0, p: 0, v: 0 }; let first = 0, slow = [0, 0]; mine.forEach(g => { const i = at(g), o = (g.outs || []).find(x => x[0] === i); if (o) falls[o[1]]++; if ((g.falls || []).length > 1 && g.falls[0] === i) first++; if (g.pace && g.pace[i]) { slow[0] += g.pace[i]; slow[1]++; } });
+  const cell = (n, one, many) => n ? `<div><b>${n}</b>${n === 1 ? one : many}</div>` : '', facts = cell(first, 'vez, o primeiro a cair', 'vezes, o primeiro a cair') + cell(falls.c, 'queda por comandante', 'quedas por comandante') + cell(falls.p, 'queda por veneno', 'quedas por veneno') + (slow[1] ? `<div><b>${fmt(1000 * slow[0] / slow[1])}</b>por turno, em média</div>` : '');
+  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch" data-act="colors" style="--c:${p.color}" aria-label="Cor" aria-expanded="${colors}" ${edits ? '' : 'disabled'}></button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${colors ? palette(p.color, 'data-paint') : ''}${msg ? `<p role="status">${msg}</p>` : ''}
+    ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
+    ${edits ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
+    ${s.games ? `<div class="stats"><div><b>${s.wins}/${s.games}</b>vitórias</div><div><b>${Math.round(100 * s.wins / s.games)}%</b>de vitórias</div><div><b>${s.placed ? (s.sum / s.placed).toFixed(1).replace('.', ',') + 'º' : '–'}</b>posição média</div>
+      <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${duration(s.ms / s.games)}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>` : '<p>Ainda sem partidas salvas.</p>'}
+    ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
+    ${Object.keys(cards).length ? `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${Object.values(cards).sort((a, b) => b.games - a.games || b.wins - a.wins).map(c => `<div class="line duel"><span>${esc(Cartas.named(c.list))}</span><b>${c.wins}/${c.games}</b></div>`).join('')}</div>` : ''}
+    ${facts ? `<h2>${first || falls.c || falls.p ? 'Como cai' : 'Ritmo'}</h2><div class="stats">${facts}</div>` : ''}
+    ${mine.length ? `<h2>Últimas partidas</h2><div class="group">${mine.slice(-3).reverse().map(gameRow).join('')}${mine.length > 3 ? linkRow('data-act="all"', `Ver as ${mine.length}`) : ''}</div>` : ''}`,
+    foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {
+    const act = b.dataset.act;
+    if (b.dataset.paint) { Grupo.edit(p.id, { color: PALETTE[+b.dataset.paint] }); return playerPage(p.id, back); }
+    if (b.dataset.open) return matchPage(b.dataset.open, () => playerPage(p.id, back));
+    if (act === 'all') { Object.assign(hist, { tab: 'partidas', who: p.id }); return historyPage(); }
+    if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
+    if (act === 'tune') return themePage(p.id, () => playerPage(p.id, back));
+    if (act === 'swap') return whoPage(() => settings());
+    if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
+    Grupo.edit(p.id, { gone: true }); back();
+  });
+  const input = $('input', el);
+  input.onchange = () => {
+    const to = input.value.trim(), other = to && Grupo.find(to); if (!to || to === p.name) { input.value = p.name; return; }
+    if (other && other.id !== p.id) return boss ? mergePage([p.id, other.id], other.id, () => playerPage(p.id, back)) : playerPage(p.id, back, { msg: `Já existe ${esc(other.name)} no grupo. Se é a mesma pessoa, peça ao criador para unir os dois.` });
+    renameSeats(p.name, to); Grupo.edit(p.id, { name: to }); playerPage(p.id, back);
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+}
+
+/* ---------- Voltar a ser o dono em outro aparelho ---------- */
+function claimPage(back, msg = '') {
+  const el = screen({ title: 'Sou o dono', upright: true, tint: TINT.paper, back, body: `<p>Digite o código do dono, que aparece na página do grupo no aparelho que o criou.</p><div class="person"><input maxlength="10" placeholder="Código de 8 letras" aria-label="Código do dono" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
+    foot: '<button class="wide" data-act="ok">Confirmar</button>' }, async () => await Grupo.claim($('input', el).value) ? groupPage('Pronto. Você é o dono deste grupo.') : claimPage(back, 'Esse não é o código do dono.'));
+  $('input', el).onkeydown = e => { if (e.key === 'Enter') $('[data-act=ok]', el).click(); };
+}

@@ -25,7 +25,7 @@ const Space = {
     try { localStorage.setItem('bardo.s.' + this.id, JSON.stringify({ people: this.people, games: Object.values(this.games), sync: this.sync })); } catch (e) { /* aparelho sem espaço: segue em memória */ }
   },
   title() { return (this.games.info || {}).title || (this.sync.code ? 'Grupo ' + this.sync.code.slice(0, 4) : 'Sem grupo'); },
-  rename(title) { this.touch('games', { id: 'info', title: title.trim().slice(0, 20) }); }, // o nome do grupo viaja junto com as partidas
+  rename(title) { this.touch('games', { ...this.games.info, id: 'info', title: title.trim().slice(0, 20) }); }, // o nome do grupo viaja junto com as partidas
   mark(kind, id) { if (this.sync.code) this.sync.dirty[kind + '/' + id] = 1; },
   touch(kind, item) { item.u = Date.now(); this[kind === 'players' ? 'people' : 'games'][item.id] = item; this.mark(kind, item.id); this.store(); this.soon(); return item; },
 
@@ -51,8 +51,20 @@ const Space = {
   /* ---- quem usa este aparelho, e quem criou o grupo ---- */
   me() { const p = this.sync.me && this.real(this.sync.me); return p && !p.gone ? p : null; },
   setMe(id) { this.sync.me = id; if (this.sync.made && !this.people[id].owner) this.edit(id, { owner: true }); this.store(); },
-  isOwner() { const m = this.me(); return !!(this.sync.made || m && m.owner); },
-  hasOwner() { return !!this.sync.made || Object.values(this.people).some(p => p.owner && !p.gone); },
+  // O dono é o aparelho que criou o grupo, ou outro que digitou o código do dono. Dizer que se é o criador não basta
+  isOwner() { return !!this.sync.made; },
+  hasOwner() { return !!this.sync.made || !!(this.games.info || {}).key; },
+  async lock(code) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.id + ':' + code.toUpperCase().replace(/[^A-Z0-9]/g, ''))); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); },
+  // O grupo guarda só a marca do código, nunca o código
+  async guard() {
+    if (!this.sync.made || !(this.games.info || {}).title || this.games.info.key) return;
+    this.sync.key = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => this.letters[b % 32]).join('');
+    this.touch('games', { ...this.games.info, key: await this.lock(this.sync.key) });
+  },
+  async claim(code) {
+    if ((this.games.info || {}).key !== await this.lock(code)) return false;
+    this.sync.made = true; this.sync.key = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.store(); if (this.sync.me) this.setMe(this.sync.me); return true;
+  },
   manages() { return !this.sync.code || this.isOwner(); }, // sem grupo, o aparelho é de quem usa
   // Duas pessoas na mesma partida não podem ser a mesma
   clash(ids) { return this.list().some(g => new Set(g.ids.map((x, i) => x && ids.includes(this.real(x).id) ? i : -1).filter(i => i >= 0)).size > 1); },
@@ -69,22 +81,37 @@ const Space = {
 
   /* ---- partidas ---- */
   list() { return Object.values(this.games).filter(g => g.names && !g.gone).sort((a, b) => a.t - b.t); },
-  save(g) { return this.touch('games', { ...g, id: 'g' + g.t, ids: this.seats(g.names, g.colors), gone: false }); },
+  save(g) {
+    const id = 'g' + g.t; this.sync.saved = { ...Object.fromEntries(Object.entries(this.sync.saved || {}).filter(([, t]) => Date.now() - t < this.FIX)), [id]: (this.sync.saved || {})[id] || Date.now() };
+    return this.touch('games', { ...g, id, ids: this.seats(g.names, g.colors), gone: false });
+  },
   // Leva para este grupo o que foi salvo sem grupo
   bring(from) {
     from.list().forEach(g => this.save({ ...g, names: g.names.map((n, i) => { const p = g.ids[i] && from.real(g.ids[i]); return p ? p.name : n; }) }));
     from.people = {}; from.games = {}; from.sync.me = null; from.store();
   },
+  // Quem salvou a partida pode corrigi-la por alguns minutos. Depois, só o dono
+  FIX: 10 * 60000,
+  left(id) { return Math.max(0, ((this.sync.saved || {})[id] || 0) + this.FIX - Date.now()); },
+  edits(id) { return this.manages() || this.left(id) > 0; },
+  change(id, to) { const g = { ...this.games[id], ...to }; Object.keys(g).forEach(k => g[k] === undefined && delete g[k]); return this.touch('games', g); },
+  // A classificação de cada lugar: 1 para quem venceu, e depois quem resistiu mais. Partidas antigas podem não ter como saber
+  places(g) {
+    const n = g.names.length, falls = (g.falls || []).filter(i => i !== g.winner); if (g.winner < 0) return null;
+    if (n > 2 && !falls.length) return null;
+    const stood = n - 1 - falls.length; return g.names.map((_, i) => i === g.winner ? 1 : falls.includes(i) ? n - falls.indexOf(i) : stood ? 2 : n);
+  },
   drop(id, gone = true) { this.touch('games', { ...this.games[id], gone }); },
-  stats() {
+  stats(list = this.list()) {
     const s = {};
-    this.list().forEach(g => g.ids.forEach((raw, i) => {
+    list.forEach(g => { const at = this.places(g); g.ids.forEach((raw, i) => {
       const p = raw && this.real(raw); if (!p) return;
-      const r = s[p.id] = s[p.id] || { games: 0, wins: 0, last: 0, ms: 0, streak: 0, best: 0, foes: {} }, won = g.winner === i;
+      const r = s[p.id] = s[p.id] || { games: 0, wins: 0, last: 0, ms: 0, streak: 0, best: 0, sum: 0, placed: 0, foes: {} }, won = g.winner === i;
       r.games++; r.ms += g.ms; r.last = Math.max(r.last, g.t);
       if (won) { r.wins++; r.streak++; r.best = Math.max(r.best, r.streak); } else r.streak = 0;
-      g.ids.forEach((o, j) => { const q = j !== i && o && this.real(o); if (!q) return; const f = r.foes[q.id] = r.foes[q.id] || { games: 0, lost: 0, beat: 0 }; f.games++; if (g.winner === j) f.lost++; if (won) f.beat++; });
-    }));
+      if (at) { r.sum += at[i]; r.placed++; }
+      g.ids.forEach((o, j) => { const q = j !== i && o && this.real(o); if (!q) return; const f = r.foes[q.id] = r.foes[q.id] || { games: 0, ahead: 0, behind: 0 }; f.games++; const a = at ? at[i] : won ? 1 : 2, b = at ? at[j] : g.winner === j ? 1 : 2; if (a < b) f.ahead++; if (b < a) f.behind++; });
+    }); });
     return s;
   },
 
@@ -122,18 +149,20 @@ const Space = {
     if (this.busy) { this.again = true; return; }
     this.busy = true; this.tried = Date.now(); this.status = 'busy'; this.onChange(false, this);
     try {
-      const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0;
+      const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0, refused = false;
       for (const kind of ['players', 'games']) news += await this.pull(kind, base, auth);
-      this.unify();
+      this.unify(); await this.guard();
       const todo = Object.keys(this.sync.dirty);
       for (let i = 0; i < todo.length; i += 100) {
         const part = todo.slice(i, i + 100), sent = {};
         const writes = part.map(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x) return null; sent[k] = x.u;
           return { update: { name: `${this.root}${base}/${kind}/${id}`, fields: { d: { stringValue: JSON.stringify(x) }, u: { integerValue: String(x.u) } } }, updateTransforms: this.stamp }; }).filter(Boolean);
-        if (writes.length) await this.call(this.url('', ':commit'), { writes }, auth);
-        part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x || x.u === sent[k]) delete this.sync.dirty[k]; });
+        const send = list => this.call(this.url('', ':commit'), { writes: list }, auth);
+        // Se o banco recusar o lote, vai um por um: um registro ruim não segura os outros
+        if (writes.length) try { await send(writes); } catch (e) { if (e.status !== 400 && e.status !== 403 || writes.length === 1) throw e; let bad = null; for (const w of writes) try { await send([w]); } catch (z) { if (z.status !== 400 && z.status !== 403) throw z; bad = z; delete sent[w.update.name.split('/').slice(-2).join('/')]; } if (bad) { this.error = bad; refused = true; } }
+        part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x || sent[k] && x.u === sent[k]) delete this.sync.dirty[k]; });
       }
-      this.sync.at = Date.now(); this.status = 'ok'; this.store();
+      this.sync.at = Date.now(); this.status = refused ? 'error' : 'ok'; this.store();
       if (news) this.onChange(true, this);
     } catch (e) { this.status = navigator.onLine === false || !e.status ? 'offline' : 'error'; this.error = e; }
     this.busy = false; this.onChange(false, this);
@@ -160,12 +189,16 @@ const Space = {
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '#8D94C0', str = v => String(v || '').slice(0, 12);
     if (!x || !id(x.id)) return null;
     if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
-    if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u) };
+    if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u), ...(/^[0-9a-f]{32}$/.test(x.key) ? { key: x.key } : {}) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
     const seat = v => Number.isInteger(v) && v >= 0 && v < x.names.length;
     const more = { ...(Array.isArray(x.falls) ? { falls: [...new Set(x.falls.filter(seat))] } : {}), ...(Number.isFinite(x.low) ? { low: x.low } : {}),
-      ...(x.blow && seat(x.blow.by) && Number.isFinite(x.blow.n) ? { blow: { by: x.blow.by, n: x.blow.n } } : {}), ...(typeof x.song === 'string' && /^[a-zA-Z0-9.|]{1,300}$/.test(x.song) ? { song: x.song } : {}) };
+      ...(x.blow && seat(x.blow.by) && Number.isFinite(x.blow.n) ? { blow: { by: x.blow.by, n: x.blow.n } } : {}), ...(typeof x.song === 'string' && /^[a-zA-Z0-9.|]{1,300}$/.test(x.song) ? { song: x.song } : {}),
+      ...(typeof x.curve === 'string' && /^[0-9a-z]{4,400}$/.test(x.curve) && x.curve.length % (2 * x.names.length) === 0 ? { curve: x.curve } : {}),
+      ...(Array.isArray(x.outs) ? { outs: x.outs.filter(o => Array.isArray(o) && seat(o[0]) && /^[vcp]$/.test(o[1])).slice(0, 6).map(o => [o[0], o[1], seat(o[2]) ? o[2] : -1, Math.max(0, Math.min(99, Math.trunc(n(o[3]))))]) } : {}),
+      ...(Array.isArray(x.cmds) ? { cmds: each(i => (Array.isArray(x.cmds[i]) ? x.cmds[i] : []).slice(0, 2).map(c => String(c).slice(0, 125)).filter(Boolean)) } : {}),
+      ...(Array.isArray(x.pace) ? { pace: each(i => Math.max(0, Math.trunc(n(x.pace[i])))) } : {}) };
     return { ...more, id: x.id, t: n(x.t), ms: n(x.ms), u: n(x.u), names: each(i => str(x.names[i])), colors: each(i => hue((x.colors || [])[i])), lives: each(i => n((x.lives || [])[i])), ids: each(i => id((x.ids || [])[i])),
       winner: Math.max(-1, Math.min(x.names.length - 1, Math.trunc(n(x.winner)))), starter: x.starter === null ? null : n(x.starter), rounds: x.rounds ? n(x.rounds) : null, bracket: n(x.bracket) >= 0 && n(x.bracket) <= 5 ? Math.trunc(n(x.bracket)) : 0, gone: !!x.gone };
   },

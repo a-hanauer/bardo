@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 55; // a mesma do CACHE em sw.js
+const VERSION = 56; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -819,7 +819,7 @@ function playerSheet(i, all = false) {
   const paint = () => {
     const now = situation();
     box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="Voltar">${icon('back')}</button><h2>Colocar um extra</h2>`
-      : `<span class="me" style="--c:${color(i)}">${name(i)}</span><h2>${all ? 'Dano na mesa' : wide ? '' : name(i)}</h2>`}
+      : all ? `<span class="me" style="--c:${color(i)}">${name(i)}</span><h2>Dano na mesa</h2>` : `<button class="lead" data-act="cmdr"><b>${name(i)}</b><small>${seatCards(i).length ? Cartas.named(seatCards(i)) : 'Dizer o comandante'}</small></button>`}
       <button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
       <div class="body">${picking ? picker(now) : all ? mesa(now) : damage(now)}</div>`;
   };
@@ -828,6 +828,7 @@ function playerSheet(i, all = false) {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset, now = situation(), p = now.players[i];
     if (d.act === 'close') return close();
+    if (d.act === 'cmdr') return seatCommander(i);
     if (d.act === 'pick' || d.act === 'unpick') picking = d.act === 'pick';
     else if (d.amount) amount = Math.max(1, amount + +d.amount);
     else if (d.group) { group(i, d.group, amount); return close(); }
@@ -915,6 +916,7 @@ Object.assign(ICONS, {
   batalha: '<path d="M4 4l11 11M20 4L9 15M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M13 18l5-5M11 18l-5-5M16.500 16.500L20 20M7.500 16.500L4 20"/>',
   tempestade: '<path d="M7.500 15.500a4.500 4.500 0 01-.500-9 5.500 5.500 0 0110.500 1.200 4 4 0 01-.500 7.800M12.800 11l-3 5h4l-2.600 5"/>',
   selva: '<path d="M20 4c-9-1-15 3-15 10 0 1.700.500 3 1.300 4.200C15 20 21 14 20 4zM3.500 21c2-5 5.500-8.500 10.500-11"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 01-1-1.800V6a2 2 0 012-2h7.200A2 2 0 0115 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
@@ -1063,7 +1065,7 @@ function finishPage(winner, count = state.count) {
     Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
       ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
       lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket,
-      song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
+      song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...record(tale), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
     cfg.bracket = bracket; saveCfg();
     if (draft) { bring(draft); return launch(); }
     tune(); if (winner >= 0) Som.hymn(winner); else Som.open(); resultPage(count);
@@ -1071,138 +1073,11 @@ function finishPage(winner, count = state.count) {
   paint();
 }
 
-/* Vida de cada jogador ao longo da partida, uma leitura por jogada */
-function curves() {
-  const keep = viewAt, rows = [panels.map(() => state.start)];
-  cordEvents().filter(k => !state.events[k].undone).forEach(k => { viewAt = k; rows.push(situation().players.map(p => p.life)); });
-  viewAt = keep;
-  return rows;
-}
-function chart(W, H, pad = 0) { // devolve as linhas prontas para SVG e para a imagem
-  const rows = curves(), top = Math.max(state.start, ...rows.flat()), low = Math.min(0, ...rows.flat()), n = Math.max(1, rows.length - 1);
-  const x = k => pad + (W - 2 * pad) * k / n, y = v => pad + (H - 2 * pad) * (top - v) / (top - low || 1);
-  const died = panels.map((_, i) => { const list = cordEvents().filter(k => !state.events[k].undone); return totals()[i].out ? list.findIndex(k => isOut(state.events[k]) && state.events[k].p === i) + 1 : 0; });
-  return { x, y, marks: [0, state.start / 2, state.start], lines: panels.map((_, i) => { const end = died[i] || n; return { i, end, gone: !!died[i], pts: rows.slice(0, end + 1).map((r, k) => [x(k), y(r[i])]) }; }) };
-}
-function resultPage(count = state.count) {
-  const { winner, ms, rounds, song } = state.result, W = 340, H = 220, c = chart(W, H, 12), order = winner < 0 ? c.lines : [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner));
-  screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: `${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`,
-    body: `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vida de cada jogador durante a partida">
-      ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${v}</text>`).join('')}
-      ${order.map(l => `<path d="M${l.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" stroke="${color(l.i)}" stroke-width="${l.i === winner ? 6 : 4}"/>`).join('')}
-      ${c.lines.map(l => { const [x, y] = l.pts[l.pts.length - 1]; return l.gone ? `<g transform="translate(${x} ${y})"><circle r="10" fill="${color(l.i)}"/><path class="skull" transform="translate(-6.500 -6.500) scale(.54)" fill-rule="evenodd" d="${GLYPHS.skull}"/></g>` : `<circle cx="${x}" cy="${y}" r="7" fill="${color(l.i)}"/>`; }).join('')}</svg>
-      <div class="legend">${totals().map((p, i) => `<span style="--c:${color(i)}">${name(i)} <b>${String(p.life).replace('-', '−')}</b></span>`).join('')}</div>
-      <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
-      ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
-    foot: '<button class="wide" data-act="again">Voltar ao início</button>' }, b => {
-    const act = b.dataset.act;
-    if (act === 'listen') return score(() => resultPage(count));
-    if (act === 'image') return saveImage();
-    if (act === 'film') return filmPage(() => resultPage(count));
-    if (act === 'again') goHome();
-  });
-}
-/* Imagem do resultado, no formato 4:5 */
-async function saveImage() {
-  const { winner, ms, rounds, song } = state.result, W = 1080, H = song ? 1920 : 1350, tall = song ? 440 : 640, cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
-  await Promise.all(['900 90px Titulo', '800 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {});
-  const text = (t, x, y, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(t, x, y); };
-  g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
-  const title = winner < 0 ? 'Empate' : `${rawName(winner)} venceu`; let size = 104;
-  do { g.font = `900 ${size}px Titulo,serif`; size -= 4; } while (g.measureText(title).width > W - 160 && size > 40);
-  text(title, 80, 190, g.font, winner < 0 ? '#EDEFD6' : color(winner));
-  text(`${new Date(began()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${duration(ms)}${rounds ? `, ${rounds} ${rounds > 1 ? 'rodadas' : 'rodada'}` : ''}`, 80, 250, '600 36px Bricolage,sans-serif', '#B4AFC2');
-  const c = chart(W - 160, tall), ox = 80, oy = 330;
-  g.lineCap = g.lineJoin = 'round';
-  c.marks.forEach(v => { g.strokeStyle = '#35303F'; g.lineWidth = 3; g.beginPath(); g.moveTo(ox, oy + c.y(v)); g.lineTo(W - 80, oy + c.y(v)); g.stroke(); });
-  [...c.lines].sort((a, b) => (a.i === winner) - (b.i === winner)).forEach(l => {
-    g.strokeStyle = color(l.i); g.lineWidth = l.i === winner ? 16 : 10; g.beginPath(); l.pts.forEach(([x, y], k) => g[k ? 'lineTo' : 'moveTo'](ox + x, oy + y)); g.stroke();
-  });
-  c.lines.forEach(l => {
-    const [x, y] = l.pts[l.pts.length - 1]; g.fillStyle = color(l.i); g.beginPath(); g.arc(ox + x, oy + y, l.gone ? 28 : 18, 0, 7); g.fill();
-    if (l.gone) { g.save(); g.translate(ox + x - 18, oy + y - 18); g.scale(1.5, 1.5); g.fillStyle = '#14121A'; g.fill(new Path2D(GLYPHS.skull), 'evenodd'); g.restore(); }
-  });
-  const n = panels.length, cols = n > 4 ? 3 : n, cw = (W - 160 - 20 * (cols - 1)) / cols, rows = Math.ceil(n / cols), ch = rows > 1 ? 104 : 170;
-  totals().forEach((p, i) => {
-    const x = 80 + (i % cols) * (cw + 20), y = oy + tall + 50 + Math.floor(i / cols) * (ch + 16);
-    g.fillStyle = color(i); g.beginPath(); g.roundRect(x, y, cw, ch, 32); g.fill();
-    let f = 32; do { g.font = `600 ${f}px Bricolage,sans-serif`; f -= 2; } while (g.measureText(rawName(i)).width > cw - 32 && f > 16);
-    text(rawName(i), x + cw / 2, y + (rows > 1 ? 36 : 50), g.font, '#14121A', 'center');
-    text(String(p.life).replace('-', '−'), x + cw / 2, y + ch - (rows > 1 ? 16 : 28), `800 ${rows > 1 ? 58 : 96}px Numeros,serif`, '#14121A', 'center');
-  });
-  if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
-  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#EFA91E', 'right');
-  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
 const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
 const toast = (text) => `<div class="toast" role="status"><span>${text}</span><button data-act="restore">Restaurar</button></div>`;
-const when = g => `${new Date(g.t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace(' de ', ' ').replace('.', '')}, ${duration(g.ms)}${g.rounds ? `, ${g.rounds} ${g.rounds > 1 ? 'rodadas' : 'rodada'}` : ''}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}`;
-// O nome mostrado é o atual do jogador, não o que valia no dia
-const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(p ? p.name : g.names[i]); };
-const gameRow = g => `<div class="event"><span class="badge" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : glyph('monarch')}</span>
-      <div><span class="title">${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}</span><small>${when(g)}</small></div>
-      <span class="tools">${g.song ? `<button class="flip" data-song="${g.id}" aria-label="Ler a balada">${icon('scroll')}</button>` : ''}<button class="flip" data-game="${g.id}" aria-label="Apagar partida">${icon('trash')}</button></span></div>`;
-function balladPage(id, back) {
-  const g = Grupo.games[id], list = g.names.map((_, i) => seatName(g, i));
-  screen({ title: 'A balada', mark: 'scroll', tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], note: when(g), back, body: `${Balada.html(g.song, list, g.colors)}<div class="legend">${g.lives.map((v, i) => `<span style="--c:${g.colors[i]}">${list[i]} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div>` });
-}
-function historyPage(erased = null) {
-  Grupo.fresh(); const titles = epithets(Grupo);
-  const list = Grupo.list(), rank = Grupo.roster().filter(p => p.games).sort((a, b) => b.wins - a.wins || a.games - b.games);
-  const known = list.filter(g => g.starter !== null && g.winner >= 0);
-  const avg = list.length ? list.reduce((a, g) => a + g.ms, 0) / list.length : 0;
-  const spaces = [...Grupos.ids, ...(Grupos.all.local.list().length || !Grupos.ids.length || Grupo.id === 'local' ? ['local'] : [])];
-  const pickSpace = spaces.length > 1 ? `<div class="friends">${spaces.map(id => `<button class="plain" data-space="${id}" aria-pressed="${id === Grupo.id}">${esc(Grupos.all[id].title())}</button>`).join('')}</div>` : '';
-  const body = pickSpace + (!list.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' :
-    `<div class="stats"><div><b>${list.length}</b>${list.length > 1 ? 'partidas' : 'partida'}</div><div><b>${duration(avg)}</b>em média</div>
-      <div><b>${known.length ? Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%' : '–'}</b>quem começou venceu</div></div>
-    <h2>Vitórias</h2>${rank.length ? `<div class="group">${rank.map(p => `<button class="line rank" data-who="${p.id}" style="--c:${p.color}"><span>${esc(p.name)}${titles[p.id] ? `<small>${titles[p.id].title}</small>` : ''}</span><i><u style="width:${100 * p.wins / p.games}%"></u></i><b>${p.wins}/${p.games}</b>${icon('go')}</button>`).join('')}</div>` : `<p>${Grupo.sync.code ? 'Dê nome aos jogadores, em Ajustes, para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>`}
-    <h2>Partidas</h2>${list.map(gameRow).reverse().join('')}`);
-  screen({ title: 'Histórico', note: Grupo.sync.code ? `Todas as partidas de ${esc(Grupo.title())}` : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, body, foot: erased ? toast('Partida apagada') : '' }, b => {
-    if (b.dataset.space) { Grupos.use(b.dataset.space); return historyPage(); }
-    if (b.dataset.who) return playerPage(b.dataset.who, () => historyPage());
-    if (b.dataset.song) return balladPage(b.dataset.song, () => historyPage());
-    if (b.dataset.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
-    Grupo.drop(b.dataset.game); historyPage(b.dataset.game);
-  });
-}
-
 /* ---------- Jogador recorrente: o retrospecto de cada um ---------- */
 const palette = (now, attr) => `<div class="palette">${PALETTE.map((c, k) => `<button ${attr}="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === now}"></button>`).join('')}</div>`;
-function playerPage(id, back, { colors = false, msg = '' } = {}) {
-  const p = Grupo.real(id), s = Grupo.stats()[p.id] || { games: 0, wins: 0, ms: 0, best: 0, foes: {} };
-  const me = (Grupo.me() || {}).id === p.id, boss = Grupo.manages(), edits = me || boss;
-  const foes = Object.entries(s.foes).map(([k, f]) => ({ ...Grupo.people[k], ...f })).filter(f => !f.gone).sort((a, b) => b.games - a.games);
-  const mine = Grupo.list().filter(g => g.ids.some(x => x && (Grupo.real(x) || {}).id === p.id)), fame = epithets(Grupo)[p.id];
-  const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch" data-act="colors" style="--c:${p.color}" aria-label="Cor" aria-expanded="${colors}" ${edits ? '' : 'disabled'}></button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-    ${colors ? palette(p.color, 'data-paint') : ''}${msg ? `<p role="status">${msg}</p>` : ''}
-    ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
-    ${edits ? `<div class="group"><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
-    <div class="stats"><div><b>${s.games}</b>${s.games === 1 ? 'partida' : 'partidas'}</div><div><b>${s.wins}</b>${s.wins === 1 ? 'vitória' : 'vitórias'}</div><div><b>${s.games ? Math.round(100 * s.wins / s.games) + '%' : '–'}</b>de vitórias</div>
-      <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${s.games ? duration(s.ms / s.games) : '–'}</b>por partida</div><div><b>${s.games ? duration(s.ms) : '–'}</b>de jogo</div></div>
-    ${foes.length ? `<h2>Contra cada um</h2><div class="group">${foes.map(f => `<div class="line"><u class="dot" style="background:${f.color}"></u><span>${esc(f.name)}<small>${f.games} ${f.games > 1 ? 'partidas juntos' : 'partida juntos'}</small></span><em>venceu ${f.beat}, perdeu ${f.lost}</em></div>`).join('')}</div>` : ''}
-    ${mine.length ? `<h2>Partidas</h2>${mine.map(gameRow).reverse().join('').replace(/<button class="flip" data-game.*?<\/button>/gs, '')}` : ''}`,
-    foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {
-    const act = b.dataset.act;
-    if (b.dataset.paint) { Grupo.edit(p.id, { color: PALETTE[+b.dataset.paint] }); return playerPage(p.id, back); }
-    if (act === 'colors') return playerPage(p.id, back, { colors: !colors });
-    if (act === 'tune') return themePage(p.id, () => playerPage(p.id, back));
-    if (b.dataset.song) return balladPage(b.dataset.song, () => playerPage(p.id, back));
-    if (act === 'swap') return whoPage(() => settings());
-    if (act === 'merge') return mergePage([p.id], p.id, () => playerPage(p.id, back));
-    Grupo.edit(p.id, { gone: true }); back();
-  });
-  const input = $('input', el);
-  input.onchange = () => {
-    const to = input.value.trim(), other = to && Grupo.find(to); if (!to || to === p.name) { input.value = p.name; return; }
-    if (other && other.id !== p.id) return boss ? mergePage([p.id, other.id], other.id, () => playerPage(p.id, back)) : playerPage(p.id, back, { msg: `Já existe ${esc(other.name)} no grupo. Se é a mesma pessoa, peça ao criador para unir os dois.` });
-    renameSeats(p.name, to); Grupo.edit(p.id, { name: to }); playerPage(p.id, back);
-  };
-  input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
-}
 function renameSeats(from, to) { if (Grupo.id !== matchSpace()) return; cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(from)) q.name = to; }); saveCfg(); update(); }
 
 /* ---------- Quem é você: ao entrar num grupo ou abrir o perfil pela primeira vez ---------- */
@@ -1312,10 +1187,11 @@ function groupPage(msg = '') {
       <div class="code">${g.pretty(code)}</div><p class="turnLine">${msg || now}</p>
       ${me ? '' : `<div class="group">${linkRow('data-act="who"', 'Dizer quem sou eu')}</div>`}
       <h2>Jogadores</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p.color)).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div>
-      ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', 'Unir jogadores repetidos')}</div>` : !g.hasOwner() ? `<div class="group">${linkRow('data-act="own"', 'Fui eu que criei o grupo')}</div>` : ''}
+      ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', 'Unir jogadores repetidos')}</div>` : boss ? '' : `<div class="group">${g.hasOwner() ? linkRow('data-act="claim"', 'Tenho o código do dono') : !list.some(p => p.owner) || me && me.owner ? linkRow('data-act="own"', 'Fui eu que criei o grupo') : ''}</div>`.replace('<div class="group"></div>', '')}
+      ${boss && g.sync.key ? `<h2>Código do dono</h2><div class="group">${linkRow('data-act="mykey"', g.pretty(g.sync.key), 'Copiar', '', 'copy')}</div><p>Só para você. Guarde este código: ele devolve o controle do grupo se você trocar de celular.</p>` : ''}
       ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Toque de novo para trazer"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
       <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${linkRow('data-act="leave" data-sure="Toque de novo para sair"', 'Sair do grupo')}</div>
-      <p>Quem tem o código entra no grupo e vê os jogadores e as partidas.</p>`,
+      <p>Quem tem o código do grupo entra, vê tudo e salva partidas novas. Só o dono edita e apaga.</p>`,
     foot: `<button class="wide" data-act="share">${navigator.share ? 'Enviar código' : 'Copiar código'}</button>` }, async b => {
     const act = b.dataset.act, home = () => { Grupos.use(g.id); groupPage(); };
     if (b.dataset.who) return playerPage(b.dataset.who, home);
@@ -1323,7 +1199,9 @@ function groupPage(msg = '') {
     if (act === 'new') return addPage(home);
     if (act === 'merge') return mergePage([], null, home);
     if (act === 'bring') { g.bring(Grupos.all.local); return groupPage('Partidas trazidas para o grupo.'); }
-    if (act === 'own') { g.sync.made = true; if (me) g.setMe(me.id); g.store(); return groupPage(); }
+    if (act === 'claim') return claimPage(home);
+    if (act === 'mykey') { try { await navigator.clipboard.writeText(g.pretty(g.sync.key)); groupPage('Código do dono copiado.'); } catch (e) { /* segue na tela */ } return; }
+    if (act === 'own') { g.sync.made = true; if (me) g.setMe(me.id); g.store(); g.run(); return groupPage(); }
     if (act === 'share') {
       const text = g.pretty(code);
       try { if (navigator.share) await navigator.share({ text: `Código do grupo ${g.title()} no Bardo: ${text}` }); else { await navigator.clipboard.writeText(text); groupPage('Código copiado.'); } } catch (e) { /* a pessoa desistiu */ }
@@ -1348,6 +1226,7 @@ Space.onChange = (news, g) => {
   if (g !== Grupo) return;
   if (at === 'Grupo') groupPage();
   else if (news && at === 'Histórico') historyPage();
+  else if (news && at === 'Partida' && Grupo.games[seen.id]) matchPage(seen.id, seen.back);
   else if (news && at === 'Bardo') homePage();
   else if (news && at === 'Jogadores' && editing === null) settings('nomes');
 };
@@ -1433,7 +1312,7 @@ function moreRows() {
 }
 function goTo(to) {
   if (to === 'ajuda') return Ajuda.open();
-  if (to === 'historico') return historyPage();
+  if (to === 'historico') { Object.assign(hist, { tab: 'placar', span: '', who: '' }); return historyPage(); }
   if (to === 'grupos') return groupsPage();
   if (to === 'perfil') return Grupo.me() ? playerPage(Grupo.me().id, goUp) : whoPage(goUp);
   settings(to);
