@@ -22,8 +22,7 @@ const DRAWERS = {
   deck: i => `<div class="query"><h2 style="color:${color(i)}">Com qual comandante?<small>${name(i)}</small></h2><button class="ready" data-act="next">${seatCards(i).length ? 'Pronto' : 'Pular'}</button></div>${PICKER}`,
   seat: i => `<div class="query"><h2 style="color:${color(i)}">Quem senta aqui?</h2><button class="ready" data-act="shut">Pronto</button></div>
     ${cfg.players[i].name.trim() ? `<div class="group"><button class="line" data-act="deck">${icon('cards').replace('"ic"', '"ic lead"')}<span>${seatCards(i).length ? esc(Cartas.named(seatCards(i))) : 'Dizer o comandante'}</span>${icon('go')}</button></div>` : ''}
-    ${Grupo.roster().length ? `<div class="friends">${Grupo.roster().map(p => { const at = seatOf(p); return `<button data-friend="${p.id}" style="--c:${at >= 0 ? color(at) : p.color}" class="${at >= 0 && at !== i ? 'taken' : ''}" aria-pressed="${at === i}">${flag(p)}${esc(p.name)}</button>`; }).join('')}</div>` : ''}
-    <div class="person"><input maxlength="${NAME}" value="${Grupo.find(cfg.players[i].name) ? '' : esc(cfg.players[i].name)}" placeholder="${Grupo.roster().length ? 'Outro nome' : 'Nome'}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    <div class="friends">${Grupo.roster().map(p => { const at = seatOf(p); return `<button data-friend="${p.id}" style="--c:${at >= 0 ? color(at) : p.color}" class="${at >= 0 && at !== i ? 'taken' : ''}" aria-pressed="${at === i}">${flag(p)}${esc(p.name)}</button>`; }).join('')}<button class="fresh" data-act="new">${icon('plus')}Adicionar</button></div>
     <div class="dots" role="group" aria-label="Cor">${PALETTE.map((c, k) => `<button data-hue="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>`
 };
 // Escolher alguém para um lugar. Se a pessoa já está em outro, os dois trocam. Tocar em quem já está ali libera o lugar
@@ -63,6 +62,7 @@ function homePage() {
     if (act === 'shut') drawer = null;
     if (act === 'draw') cfg.draw = !cfg.draw;
     if (act === 'shape') { cfg.layout[state.count] = (LAYOUTS[state.count].indexOf(currentLayout()) + 1) % LAYOUTS[state.count].length; build(); }
+    if (act === 'new') return newcomer(el, drawer);
     if (act === 'deck') deckStep = true;
     if (act === 'next') { Cartas.stop(); nextSeat(); }
     if (d.seat) { drawer = drawer === +d.seat ? null : +d.seat; deckStep = false; Cartas.stop(); }
@@ -93,17 +93,29 @@ function homePage() {
     b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   });
   if (!seat) return;
-  const input = $('.drawer input', el), i = drawer;
-  input.onfocus = () => keys(el);
   if (deckStep) {
-    const p = Grupo.find(cfg.players[i].name); el.classList.add('decking');
+    const i = drawer, p = Grupo.find(cfg.players[i].name); el.classList.add('decking'); $('.drawer input', el).onfocus = () => keys(el);
     pick = deckPicker($('.drawer', el), { now: seatCards(i), decks: () => p ? Decks.ready(p.id) : [], taken: () => { nextSeat(); homePage(); }, changed: list => {
       state.cmds = { ...state.cmds, [i]: [...list] }; save(); $('.ready', el).textContent = list.length ? 'Pronto' : 'Pular';
     } });
-    return;
   }
-  input.oninput = () => { if (state.cmds && Grupo.find(cfg.players[i].name)) { delete state.cmds[i]; save(); } cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b u', el).textContent = tableName(i); };
-  input.onkeydown = e => { if (e.key === 'Enter') { if (input.value.trim() && !seatCards(i).length) deckStep = true; else drawer = null; input.blur(); homePage(); } };
+}
+// Alguém que ainda não está na lista: o nome vem num diálogo, a pessoa entra na lista e já senta. Nome que já existe só senta
+function newcomer(el, i) {
+  const vv = window.visualViewport, veil = document.createElement('div'); veil.className = 'veil';
+  veil.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="newName"><h2 id="newName">Novo jogador</h2><div class="person"><input maxlength="${NAME}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div><p role="status"></p>
+    <div class="twins"><button class="wide dark" data-say="no">Cancelar</button><button class="wide" data-say="ok">Adicionar</button></div></div>`;
+  el.append(veil); const input = $('input', veil), above = () => { veil.style.setProperty('--keys', (vv ? Math.max(0, innerHeight - vv.height) / unit : 0) + 'px'); scrollTo(0, 0); };
+  const shut = () => { if (vv) vv.removeEventListener('resize', above); veil.remove(); };
+  const ok = () => {
+    const name = input.value.trim(); if (!name || /^jogador \d$/i.test(name)) { $('p', veil).textContent = 'Escreva o nome.'; return input.focus(); }
+    let p = Grupo.find(name); if (!p) { const id = Grupo.byName(name, color(i)); p = Grupo.people[id]; if (p.name === name) Grupo.edit(id, newArms()); } // quem saiu da lista volta com o estandarte que tinha
+    input.blur(); shut(); if (seatOf(p) !== i) seatPerson(i, p.id); build(); drawer = i; deckStep = !seatCards(i).length; saveCfg(); update(); homePage();
+  };
+  veil.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if (e.target === veil || b && b.dataset.say === 'no') shut(); else if (b) ok(); };
+  veil.onkeydown = e => { if (e.key === 'Enter' && e.target === input) ok(); if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+  if (vv) vv.addEventListener('resize', above);
+  input.focus({ preventScroll: true });
 }
 // A mesa desliza de onde estava para onde vai ficar
 function glide(el, from) {

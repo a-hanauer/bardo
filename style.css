@@ -637,7 +637,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .stage{flex:1 1 0;min-height:226px;position:relative;container-type:size}
 .board{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;translate:-50% -50%;rotate:var(--back,0deg);display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .quarter .board{width:100cqh;height:100cqw}
-.seat{container-type:size;min-width:0;min-height:0;border-radius:22px;background:var(--c);color:var(--ink);display:grid;place-items:center;overflow:hidden;position:relative}
+.seat{container-type:size;min-width:0;min-height:0;border-radius:22px;background:var(--c);color:var(--ink);display:grid;grid-template:100%/100%;place-items:center;overflow:hidden;position:relative}
 .seat span{width:calc(100cqw - 20px);display:flex;flex-direction:column;align-items:center;gap:6px;line-height:1}
 .seat.turned span{width:calc(100cqh - 20px)}
 .seat b u{min-width:0;overflow:hidden;text-overflow:ellipsis;text-decoration:none}
@@ -660,7 +660,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .drawer{flex:none;position:relative;margin:0 -28px -12px;background:var(--card);border-radius:32px 32px 0 0;padding:18px 36px calc(12px + max(20px,var(--sab)));display:flex;flex-direction:column;gap:14px}
 .query{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-right:-8px}
 .ready{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--paper);color:var(--ink);font-size:var(--t2);font-weight:800}
-.drawer .friends{max-height:160px;overflow-y:auto;scrollbar-width:none}
+.drawer .friends{max-height:226px;overflow-y:auto;scrollbar-width:none}
 .seats{flex:none;display:flex;align-items:center;gap:14px;padding-left:4px}
 .seats span{font-size:var(--t2);font-weight:600;line-height:1;color:var(--muted)}
 .seats .seg{flex:1;min-width:0}
@@ -707,6 +707,20 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .drawer .order h2{font:600 var(--t2)/1.15 Bricolage,system-ui,sans-serif;color:var(--muted)}
 .drawer .order button{height:36px;background:var(--raise)}
 .drawer .found .order+.group{margin-top:-4px}
+/* Diálogo por cima da página, no meio do que sobra acima do teclado */
+.veil{position:absolute;inset:-12px;z-index:5;padding:12px 24px calc(12px + var(--keys,0px));background:rgba(8,7,11,.72);display:grid;place-items:center}
+.dialog{width:100%;max-width:380px;padding:24px 20px 20px;border-radius:32px;background:var(--card);display:flex;flex-direction:column;gap:16px}
+.dialog h2{padding-left:4px;font:900 var(--t4)/1.15 Titulo,serif;color:var(--paper)}
+.dialog .person input{background:#2D2839}
+.dialog p{font-size:var(--t2);color:var(--muted);padding-left:4px}
+.dialog p:empty{display:none}
+.dialog .wide.dark{background:#2D2839}
+@media (prefers-reduced-motion:no-preference){.dialog{animation:ask-in .18s cubic-bezier(.2,.9,.3,1)}}
+@keyframes ask-in{from{transform:scale(.94);opacity:0}}
+.dialog .twins{grid-auto-flow:column;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.side .dialog{padding:14px;gap:10px;border-radius:26px}
+.side .dialog h2{display:none}
+.drawer .friends .fresh{background:none}
 /* O comandante na tela inicial */
 /* O ícone ao lado do nome diz que a pessoa já tem comandante */
 .seat b .ic{flex:none;width:1.2em;height:1.2em}

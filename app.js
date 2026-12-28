@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 77; // a mesma do CACHE em sw.js
+const VERSION = 78; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1256,7 +1256,7 @@ function groupPage(msg = '') {
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
 Space.onChange = (news, g) => {
-  const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.danger', layer); // não interrompe quem digita ou confirma
+  const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.danger,.veil', layer); // não interrompe quem digita ou confirma
   if (typing) return;
   if (at === 'Grupos' && news) return groupsPage();
   if (g !== Grupo) return;
