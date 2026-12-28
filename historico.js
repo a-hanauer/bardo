@@ -200,11 +200,11 @@ let seen = {}; // a partida aberta, para redesenhar quando chega novidade do gru
 function matchPage(id, back) {
   seen = { id, back }; const g = Grupo.games[id], m = savedMatch(g), at = Grupo.places(g), who = m.names.map(esc), order = g.names.map((_, i) => i).sort((a, b) => at ? at[a] - at[b] : (b === g.winner) - (a === g.winner) || g.lives[b] - g.lives[a]);
   const fell = i => { const o = (g.outs || []).find(x => x[0] === i), by = o && o[2] >= 0 && o[2] !== i ? who[o[2]] : ''; return !o ? (g.falls || []).includes(i) ? 'caiu' : '' : o[1] === 'p' ? 'caiu por veneno' : o[1] === 'c' ? `caiu para o comandante${by ? ' de ' + by : ''}` : by ? 'caiu para ' + by : 'caiu sem vida'; };
-  const how = i => { const c = esc(Cartas.named((g.cmds || [])[i])), f = i === g.winner ? '' : fell(i); return [c, f].filter(Boolean).join(', '); };
+  const how = i => [...((g.cmds || [])[i] || []).map(t => esc(Cartas.named([t]))), i === g.winner ? '' : fell(i)].filter(Boolean).map(t => `<small>${t}</small>`).join('');
   const left = Grupo.manages() ? 0 : Grupo.left(id), can = Grupo.edits(id);
   screen({ title: 'Partida', note: `${when(g)}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}`, tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], back,
     body: `${winnerCard(g, who)}${chartOf(m)}
-      <div class="group">${order.map(i => { const text = how(i); return `<div class="line"><u class="crest num" style="--c:${g.colors[i]}">${at ? at[i] + 'º' : i === g.winner ? glyph('monarch') : ''}</u><span>${who[i]}${text ? `<small>${text}</small>` : ''}</span><b class="finale">${minus(g.lives[i])}</b></div>`; }).join('')}</div>
+      <div class="group">${order.map(i => { return `<div class="line"><u class="crest num" style="--c:${g.colors[i]}">${at ? at[i] + 'º' : i === g.winner ? glyph('monarch') : ''}</u><span>${who[i]}${how(i)}</span><b class="finale">${minus(g.lives[i])}</b></div>`; }).join('')}</div>
       <div class="pairBtns">${g.song ? `<button class="sweep" data-act="song">${icon('scroll')}Ler a balada</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button></div>
       ${left ? `<p>Você salvou esta partida e pode corrigi-la por mais ${Math.ceil(left / 60000)} min.</p>` : ''}`,
     foot: can ? '<div class="twins"><button class="wide dark" data-act="edit">Editar</button><button class="wide dark" data-act="drop" data-sure="Apagar mesmo?">Apagar</button></div>' : '' }, b => {
@@ -260,13 +260,13 @@ function seatCommander(i) {
 const MANA = { W: '#EDEFD6', U: '#4F99F9', B: '#8D7FA8', R: '#FA5F3B', G: '#5CC879' };
 function commanderPage({ who, tint, now, past }, done) {
   let list = [...now], shown = [];
-  const line = (c, attr, end) => `<button class="line" ${attr}><span>${esc(c.p || c.n)}${c.p ? `<small>${esc(c.n)}</small>` : ''}</span><em>${[...(c.c || '')].map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>${icon(end)}</button>`;
+  const line = (c, attr, end, hint) => `<button class="line" ${attr}><span>${esc(c.n)}${hint && c.p && c.p !== c.n ? `<small>${esc(c.p)}</small>` : ''}</span><em>${[...(c.c || '')].map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>${icon(end)}</button>`;
   const el = screen({ title: 'Comandante', note: who, upright: true, tint, back: () => { Cartas.stop(); done(list); }, body: '<div class="chosen"></div><div class="person"><input maxlength="40" placeholder="Nome, em português ou inglês" aria-label="Nome do comandante" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><div class="found"></div>',
     foot: '<button class="wide" data-act="ok">Pronto</button>' }, b => {
     const d = b.dataset;
     if (d.act === 'ok') { Cartas.stop(); return done(list); }
     if (d.off) list.splice(+d.off, 1);
-    else { const c = d.past ? Cartas.read(past[+d.past]) : d.free ? { n: input.value.trim().replace(/\|/g, ' ') } : shown[+d.card], text = Cartas.pack(c); if (!d.free) Cartas.keep([c]); if (!list.some(x => x.split('|')[0] === c.n)) list = [...list, text].slice(-2); input.value = ''; input.blur(); }
+    else { const c = d.past ? Cartas.read(past[+d.past]) : d.free ? Cartas.typed(input.value) : shown[+d.card], text = Cartas.pack(c); if (!d.free) Cartas.keep([c]); if (!list.some(x => x.split('|')[0] === c.n)) list = [...list, text].slice(-2); input.value = ''; input.blur(); }
     paint(); find();
   }), input = $('input', el);
   const paint = () => {
@@ -278,7 +278,7 @@ function commanderPage({ who, tint, now, past }, done) {
     if (!text) { Cartas.stop(); const old = past.map((t, k) => [t, k]).filter(([t]) => !list.some(x => x.split('|')[0] === t.split('|')[0])).slice(0, 8); box.innerHTML = !list.length && old.length ? `<h2>Já usados por ${who}</h2><div class="group">${old.map(([t, k]) => line(Cartas.read(t), `data-past="${k}"`, 'plus')).join('')}</div>` : ''; return; }
     Cartas.search(text, (cards, how) => {
       if (!box.isConnected) return; shown = cards; const over = how === 'done' || how === 'offline', free = over && text.length > 2 && !cards.length;
-      box.innerHTML = `${cards.length ? `<div class="group">${cards.map((c, k) => line(c, `data-card="${k}"`, 'plus')).join('')}</div>` : ''}${free ? `<div class="group"><button class="line" data-free="1"><span>Usar “${esc(text)}”<small>${how === 'offline' ? 'Sem internet para procurar a carta' : 'Nenhum comandante com esse nome'}</small></span>${icon('plus')}</button></div>` : how === 'busy' && !cards.length ? '<p>Procurando…</p>' : ''}`;
+      box.innerHTML = `${cards.length ? `<div class="group">${cards.map((c, k) => line(c, `data-card="${k}"`, 'plus', true)).join('')}</div>` : ''}${free ? `<div class="group"><button class="line" data-free="1"><span>Usar “${esc(text)}”<small>${how === 'offline' ? 'Sem internet para procurar a carta' : 'Nenhum comandante com esse nome'}</small></span>${icon('plus')}</button></div>` : how === 'busy' && !cards.length ? '<p>Procurando…</p>' : ''}`;
     });
   };
   input.oninput = find; input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };

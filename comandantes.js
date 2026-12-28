@@ -36,6 +36,7 @@ const Cartas = (() => {
     show(fail && !Object.keys(found).length ? 'offline' : 'done');
   }
   const pack = c => c.p ? c.n + '|' + c.p : c.n, read = t => { const [n, p] = String(t).split('|'); return { n, p: p || (known[n] || {}).p, c: (known[n] || {}).c }; };
-  const short = c => (c.p || c.n).split(',')[0]; // "Krenko, Chefe da Turba" vira "Krenko"
-  return { search, keep, pack, read, short, stop: () => { turn++; }, named: list => (list || []).map(t => short(read(t))).join(' e ') };
+  // Na tela vai sempre o nome inteiro, em inglês: há várias versões do mesmo personagem. O português só ajuda a achar a carta
+  const typed = t => { const n = t.trim().replace(/\|/g, ' '), hit = Object.keys(known).find(k => flat(k) === flat(n) || flat(known[k].p || '') === flat(n)); return hit ? card(hit) : { n }; };
+  return { search, keep, pack, read, typed, stop: () => { turn++; }, named: list => (list || []).map(t => read(t).n).join(' + ') };
 })();
