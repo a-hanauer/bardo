@@ -15,10 +15,10 @@ function stage() {
     <button class="shape" data-act="shape" style="top:${lyreSpot(l)}%" aria-label="Trocar o formato da mesa. Agora: ${l.name}">${icon('shape')}</button></div></div>`;
 }
 const DRAWERS = {
-  space: () => `<h2>De qual grupo é a partida?</h2><div class="group" role="radiogroup">${[...Grupos.ids, 'local'].map(id => `<button class="line" role="radio" aria-checked="${id === matchSpace()}" data-space="${id}"><span>${esc(Grupos.all[id].title())}${id === 'local' ? '<small>O resultado fica só neste aparelho</small>' : ''}</span>${id === matchSpace() ? icon('check') : ''}</button>`).join('')}</div>`,
-  life: () => `<h2>Vida inicial</h2><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
+  space: () => `<div class="query"><h2>De qual grupo?</h2><button class="ready" data-act="shut">Pronto</button></div><div class="group" role="radiogroup">${[...Grupos.ids, 'local'].map(id => `<button class="line" role="radio" aria-checked="${id === matchSpace()}" data-space="${id}"><span>${esc(Grupos.all[id].title())}${id === 'local' ? '<small>O resultado fica só neste aparelho</small>' : ''}</span>${id === matchSpace() ? icon('check') : ''}</button>`).join('')}</div>`,
+  life: () => `<div class="query"><h2>Vida inicial</h2><button class="ready" data-act="shut">Pronto</button></div><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
     <div class="seg joined" style="--n:3">${[20, 30, 40].map(n => `<button data-lives="${n}" aria-pressed="${n === cfg.life}">${n}</button>`).join('')}</div>`,
-  seat: i => `<h2 style="color:${color(i)}">Quem senta aqui?</h2>
+  seat: i => `<div class="query"><h2 style="color:${color(i)}">Quem senta aqui?</h2><button class="ready" data-act="shut">Pronto</button></div>
     ${Grupo.roster().length ? `<div class="friends">${Grupo.roster().map(p => { const at = seatOf(p); return `<button data-friend="${p.id}" style="--c:${at >= 0 ? color(at) : p.color}" class="${at >= 0 && at !== i ? 'taken' : ''}" aria-pressed="${at === i}">${esc(p.name)}</button>`; }).join('')}</div>` : ''}
     <div class="person"><input maxlength="12" value="${Grupo.find(cfg.players[i].name) ? '' : esc(cfg.players[i].name)}" placeholder="${Grupo.roster().length ? 'Outro nome' : 'Nome'}" aria-label="Nome do jogador ${i + 1}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     <div class="dots" role="group" aria-label="Cor">${PALETTE.map((c, k) => `<button data-hue="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === color(i)}"></button>`).join('')}</div>`
@@ -35,7 +35,8 @@ function hueFor(i, c) { const other = cfg.players.find((q, k) => k !== i && q.co
 function homePage() {
   Grupos.use(matchSpace()); Grupo.fresh();
   if (typeof drawer === 'number' && drawer >= state.count) drawer = null;
-  const fresh = homePage.drawn !== drawer, off = cfg.turnMode === 'off'; homePage.drawn = drawer;
+  const fresh = homePage.drawn !== drawer, rise = fresh && !$('.drawer', layer), off = cfg.turnMode === 'off'; homePage.drawn = drawer;
+  const was = $('.home .stage', layer), from = fresh && was && !$('.home.side', layer) ? was.getBoundingClientRect() : null;
   const el = screen({ title: 'Bardo', mark: 'dice', upright: true, body: `${paused ? slimPaused() : ''}
       ${Grupos.ids.length ? `<button class="crew" data-act="space" aria-label="Grupo da partida: ${esc(Grupo.title())}"><span>${esc(Grupo.title())}</span>${icon('down')}</button>` : ''}
       <div class="seg joined" style="--n:5" role="group" aria-label="Quantos jogadores">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
@@ -45,13 +46,13 @@ function homePage() {
     const d = b.dataset, act = d.act;
     if (act === 'resume') return resume();
     if (act === 'start') return paused ? askPaused() : launch();
-    if (d.to) return goTo(d.to);
+    if (d.to) { drawer = null; return goTo(d.to); }
     if (d.count) { drawer = null; return +d.count === state.count ? homePage() : startGame(+d.count, homePage); }
     if (act === 'space' || act === 'life') drawer = act;
     if (act === 'shut') drawer = null;
     if (act === 'draw') cfg.draw = !cfg.draw;
     if (act === 'shape') { cfg.layout[state.count] = (LAYOUTS[state.count].indexOf(currentLayout()) + 1) % LAYOUTS[state.count].length; build(); }
-    if (d.seat) drawer = +d.seat;
+    if (d.seat) drawer = drawer === +d.seat ? null : +d.seat;
     if (d.space) { chooseSpace(d.space); drawer = null; }
     if (d.lives) setLife(+d.lives);
     if (d.life) { if (held) return; setLife(cfg.life + +d.life); return; }
@@ -67,10 +68,12 @@ function homePage() {
   // Vida: toque muda de 1 em 1; segurar anda de 5 em 5
   let timer = 0, held = false;
   const setLife = v => { cfg.life = state.start = Math.max(1, Math.min(999, v)); saveCfg(); save(); update(); const o = $('.amount output', el); if (o) o.textContent = cfg.life; el.querySelectorAll('.seat i,.rules b').forEach(x => { x.textContent = cfg.life; }); el.querySelectorAll('[data-lives]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.lives === cfg.life)); };
-  if (drawer === null) return;
-
+  // Com a gaveta aberta sobram a mesa inteira e a escolha: a mesa vai para o mesmo lugar, seja qual for o assento
+  if (drawer === null) return glide(el, from);
   const seat = typeof drawer === 'number';
-  el.insertAdjacentHTML('beforeend', `<button class="scrim${fresh ? ' rise' : ''}" data-act="shut" aria-label="Fechar"></button><section class="drawer${fresh ? ' rise' : ''}" aria-label="Escolha">${seat ? DRAWERS.seat(drawer) : DRAWERS[drawer]()}</section>`);
+  el.classList.add('choosing');
+  el.insertAdjacentHTML('beforeend', `<section class="drawer${rise ? ' rise' : ''}" aria-label="Escolha">${seat ? DRAWERS.seat(drawer) : DRAWERS[drawer]()}</section>`);
+  glide(el, from);
   const stop = () => { clearInterval(timer); if (held) setTimeout(() => { held = false; }, 80); };
   el.querySelectorAll('[data-life]').forEach(b => {
     const dir = +b.dataset.life;
@@ -78,11 +81,26 @@ function homePage() {
     b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   });
   if (!seat) return;
-  // O lugar tocado nunca fica embaixo da gaveta: a mesa sobe o que for preciso
-  const place = () => { const flow = $('.flow', el), at = $('.seat.on', el).getBoundingClientRect(), box = $('.drawer', el); flow.style.translate = el.classList.contains('side') ? '' : `0 ${Math.min(0, (el.getBoundingClientRect().bottom - (box.offsetHeight - 12) * unit - 14 * unit - at.bottom) / unit)}px`; };
-  place();
   const input = $('.drawer input', el), i = drawer;
+  input.onfocus = () => keys(el);
   input.oninput = () => { cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b', el).textContent = cfg.players[i].name.trim() || `Jogador ${i + 1}`; };
   input.onkeydown = e => { if (e.key === 'Enter') { drawer = null; input.blur(); homePage(); } };
+}
+// A mesa desliza de onde estava para onde vai ficar
+function glide(el, from) {
+  const at = $('.stage', el), to = at.getBoundingClientRect();
+  if (!from || el.classList.contains('side') || !to.height || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  at.animate([{ transformOrigin: '50% 0', transform: `translateY(${(from.top - to.top) / unit}px) scaleY(${from.height / to.height})` }, { transformOrigin: '50% 0', transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+}
+// Com o teclado aberto ficam só a mesa e o nome, na parte da tela que sobrou
+function keys(el) {
+  const vv = window.visualViewport; if (!vv) return;
+  const fitKeys = () => {
+    if (!el.isConnected) return vv.removeEventListener('resize', fitKeys);
+    const lost = innerHeight - vv.height, on = lost > 120 && !el.classList.contains('side');
+    el.classList.toggle('typing', on); el.style.setProperty('--keys', (on ? lost / unit : 0) + 'px');
+    if (on) scrollTo(0, 0);
+  };
+  vv.addEventListener('resize', fitKeys); fitKeys();
 }
 const slimPaused = () => `<div class="paused slim"><span><b>Partida em aberto</b><small>${whenLeft(lastTime(paused.state))}</small></span><span class="hues">${paused.lives.map((v, i) => `<u style="background:${paused.players[i].color}">${String(v).replace('-', '−')}</u>`).join('')}</span></div>`;

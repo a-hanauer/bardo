@@ -48,7 +48,8 @@ function judgeFate() {
     if (fate !== mine) return;
     const top = Math.max(...mine.in.map(i => mine.rolls[i])), best = mine.in.filter(i => mine.rolls[i] === top);
     if (best.length === 1) return crown(best[0]);
-    mine.in = best; mine.over = false;
+    mine.in = best; mine.over = false; mine.tied = true;
+    panels.forEach((p, i) => $('.fate', p).classList.toggle('spent', !best.includes(i))); // quem já saiu não deixa um número maior na mesa
     best.forEach(i => { mine.rolls[i] = null; mine.landed.delete(i); restDie(i); });
     Som.turn(); fateText();
   }, 900);
@@ -60,7 +61,7 @@ function crown(w) {
   fate.in = [w]; fateText();
   const p = panels[w], b = $('.fate', p);
   p.classList.add('chosen');
-  b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>COMEÇA</b><small><s>com </s><i>${fate.rolls[w]}</i> no dado</small></div>`;
+  b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>COMEÇA</b><small><s>com </s><i>${fate.rolls[w]}</i> no ${fate.tied ? 'desempate' : 'dado'}</small></div>`;
   fitBanner(p);
   Som.dark = false; Som.open();
   const next = setTimeout(() => lights(w), 2000), at = Date.now();
