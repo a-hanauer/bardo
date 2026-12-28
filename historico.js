@@ -54,7 +54,7 @@ function readLog(g) {
 function replay(g, show, back) {
   const events = readLog(g); if (!events) return;
   const keep = { state, players: cfg.players }, m = savedMatch(g); visiting = true;
-  state = { count: g.names.length, start: g.start || 40, starter: g.starter, began: g.t, startedAt: g.t, scale: g.scale, events, result: { winner: g.winner, at: events.length, ms: g.ms, rounds: g.rounds, song: g.song }, space: keep.state.space };
+  state = { count: g.names.length, start: g.start || 40, starter: g.starter, began: g.t, startedAt: g.t, scale: g.scale, events, cmds: g.cmds ? { ...g.cmds } : null, result: { winner: g.winner, at: events.length, ms: g.ms, rounds: g.rounds, song: g.song }, space: keep.state.space };
   cfg.players = keep.players.map((p, i) => i < m.names.length ? { name: m.names[i], color: g.colors[i] } : { ...p }); tune(); build();
   show(() => { state = keep.state; cfg.players = keep.players; visiting = false; tune(); build(); back(); });
 }

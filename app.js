@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 82; // a mesma do CACHE em sw.js
+const VERSION = 83; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -412,6 +412,9 @@ function update() {
     pulse(el, p);
   });
   Som.dark = gloomy();
+  if (Som.set() && Som.set().rec) { // a cama de tensão só existe com a partida valendo
+    const at = now.players.filter(p => !p.out).map(p => danger(p)), top = Math.max(0, ...at.map(d => d.level)); Trilha.tense(top, at.map(d => d.level).join() + now.players.map(p => p.life).join(), Som.seed, state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && !(state.result && state.result.at === state.events.length));
+  } else Trilha.stop(2);
   tick();
   drawCord();
   checkSoon();
@@ -568,16 +571,19 @@ function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som
 /* Som: cada jogador soa do lado em que senta, e cada partida tem a sua escala */
 const side = i => Math.max(-.5, Math.min(.5, (panels[i].box.left + panels[i].box.w / 2 - frame.cx) / frame.w * 1.4));
 function tune() {
-  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES); state.scale = SCALES[cfg.scale] ? cfg.scale : keys[random(keys.length)]; save(); }
+  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES).filter(k => k !== 'epico'); state.scale = SCALES[cfg.scale] ? cfg.scale : keys[random(keys.length)]; save(); }
   Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: state.scale, seed: Math.floor(began() / 1000) });
 }
 // A temática é de cada partida. Na criação ela também fica como escolha para a próxima; 'auto' sorteia
 function pickMood(k) { if (opening) cfg.scale = k; state.scale = k === 'auto' ? null : k; saveCfg(); tune(); save(); if (k === 'auto') quiet(); else sample(); }
-const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${[...(opening ? ['auto'] : []), ...Object.keys(SCALES)].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
+const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${['epico', ...(opening ? ['auto'] : []), ...Object.keys(SCALES).filter(k => k !== 'epico')].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : k === 'epico' ? '<span>Épico<small>Orquestra gravada, em teste</small></span>' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
 // Um trecho curto, com a melodia que é só daquela temática, para escolher de ouvido
 let taste = null;
 function quiet() { if (taste && Som.show === taste) taste.stop(); taste = null; }
-function sample() { quiet(); if (Som.wake()) taste = Som.perform(Musica.sign(state.scale)); }
+function sample() {
+  quiet(); if (!Som.wake()) return; const scale = state.scale, go = () => { taste = Som.perform(Som.set().rec && Gravado.ready() ? Trilha.anthem(themeOf(0), Som.seed, '') : Musica.sign(scale)); };
+  const wait = Som.set().rec && !Gravado.ready() ? Som.fetch() : null; if (wait) wait.then(() => { if (state.scale === scale && drawer === 'mood') go(); }); else go();
+}
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
   const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
@@ -915,6 +921,7 @@ Object.assign(ICONS, {
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
   auto: '<path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.800 0 3-1.300 4-3M14 10c1-1.800 2-3 3.500-3H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  epico: '<path d="M2.500 19.500L9 8l4 6.500 2.200-3.200 6.300 8.200z"/><circle cx="17" cy="5.500" r="2.200"/>',
   dorico: '<circle cx="12" cy="12" r="9"/><path d="M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z"/>',
   mixolidio: '<path d="M5 9h11v10a2 2 0 01-2 2H7a2 2 0 01-2-2zM16 11.500h2.500a2 2 0 012 2V15a2 2 0 01-2 2H16M5 9a2.800 2.800 0 012.500-4.300 3.500 3.500 0 016.200 0A2.800 2.800 0 0116 9M9 13v4M12.200 13v4"/>',
   lidio: '<path d="M10 4l1.900 5.100L17 11l-5.100 1.900L10 18l-1.900-5.100L3 11l5.100-1.900zM18.500 15.500v5M16 18h5M18.500 3v4M16.500 5h4"/>',

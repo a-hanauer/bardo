@@ -4,6 +4,7 @@
 const Timbres = (() => {
   // Salas: tempo da cauda, atraso até o eco, brilho no começo e no fim da cauda, batidas nas paredes, volume do eco
   const SETS = {
+    epico: { lead: 'lira', back: 'lira', rec: true, hall: { time: 2.8, gap: .03, open: .4, close: .05, early: 5, wet: .6 }, gain: 1, mix: { lead: 1.1, back: .9, full: .85 } }, // enquanto as gravações não chegam, toca a lira
     dorico: { lead: 'lira', back: 'lira', hall: { time: 2.2, gap: .02, open: .5, close: .06, early: 7, wet: .6 }, gain: 1, mix: { lead: 1.15, back: 0.85, full: 0.85 } }, // salão de pedra
     mixolidio: { lead: 'bandolim', back: 'alaude', blow: 'golpe', beat: { '4/4': [[0, 'pe', .75], [2, 'pandeiro', .4], [4, 'pe', .6], [6, 'pandeiro', .5], [7, 'pandeiro', .22]], '6/8': [[0, 'pe', .75], [2, 'pandeiro', .22], [3, 'pandeiro', .5], [5, 'pandeiro', .28]] }, hall: { time: .7, gap: .004, open: .6, close: .2, early: 9, wet: .4 }, gain: 1.25, mix: { lead: 1.2, back: 0.65, full: 0.8, beat: 1.1 } }, // sala cheia, de madeira
     lidio: { lead: 'caixinha', back: 'lira', hall: { time: 3.4, gap: .03, open: .85, close: .16, early: 4, wet: .75 }, gain: 0.55, mix: { back: 1.2, full: 1 } },

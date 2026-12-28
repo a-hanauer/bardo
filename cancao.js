@@ -1,6 +1,7 @@
 /* A parte musical da mesa: o tema de cada jogador, a corda que arrebenta, a lira na espera e a canção em vídeo */
 
 // A frase de cada lugar: a que a pessoa compôs no perfil, ou a do assento
+Som.colors = i => i < 0 ? '' : [...new Set(seatCards(i).flatMap(t => [...(Cartas.read(t).c || '')]))].join(''); // as cores do comandante escolhem quem canta na trilha
 const themeOf = i => { const p = Grupos.all[matchSpace()].find(rawName(i)); return p && p.tune || PHRASES[i]; };
 // Alguém por um fio: a música da mesa escurece
 const gloomy = () => totals().some(p => !p.out && danger(p).level > 0);
@@ -14,7 +15,8 @@ function songOf(limit) {
     return { k, p: e.p, from: e.type === 'cmd' ? e.from : undefined, n, dark, alive: left, kind: isOut(e) ? 'out' : e.type === 'group' && e.n >= 3 ? 'all' : Math.abs(n) >= (e.type === 'cmd' ? 5 : 7) ? 'key' : 'small' };
   });
   viewAt = keep;
-  return Musica.write({ moves, tunes: panels.map((_, i) => themeOf(i)), sides: panels.map((_, i) => side(i)), winner: champion(), scale: Som.scale, seed: Math.floor(began() / 1000), limit });
+  const make = Som.set().rec && Som.wake() && Som.rec() && Gravado.ready() ? Trilha : Musica;
+  return make.write({ moves, colors: Som.colors(champion()), tunes: panels.map((_, i) => themeOf(i)), sides: panels.map((_, i) => side(i)), winner: champion(), scale: Som.scale, seed: Math.floor(began() / 1000), limit });
 }
 
 /* ---------- A corda que arrebenta ---------- */

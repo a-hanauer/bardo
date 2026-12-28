@@ -47,3 +47,7 @@ A mesa se ajusta a celulares pequenos, dobráveis e tablets. Se a tela girar, ca
 Settings → Pages → Deploy from a branch → `main` / `(root)`.
 
 A fonte Bricolage Grotesque é distribuída sob a licença em `fonts/LICENSE.txt`.
+
+## Som gravado
+
+A temática Épico usa gravações da [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) e da [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios, em domínio público (CC0). Os arquivos em `sons/` são trechos cortados e nivelados para o app.

@@ -6,6 +6,7 @@
 const Musica = (() => {
   // Escala de sete notas e as frases de acordes (graus): aberta, fechada (volta para casa) e contraste
   const MODES = {
+    epico: { steps: [0, 2, 3, 5, 7, 8, 10], open: [0, 5, 2, 6], close: [0, 3, 6, 0], other: [5, 6, 3, 0] },
     dorico: { steps: [0, 2, 3, 5, 7, 9, 10], open: [0, 3, 0, 6], close: [0, 3, 6, 0], other: [2, 6, 3, 0] },
     mixolidio: { steps: [0, 2, 4, 5, 7, 9, 10], open: [0, 3, 0, 6], close: [0, 6, 3, 0], other: [3, 0, 3, 6] },
     lidio: { steps: [0, 2, 4, 6, 7, 9, 11], open: [0, 1, 0, 4], close: [0, 5, 4, 0], other: [5, 1, 0, 4] },
@@ -15,7 +16,7 @@ const Musica = (() => {
     tempestade: { steps: [0, 2, 3, 5, 7, 9, 10], open: [0, 6, 0, 3], close: [0, 6, 3, 0], other: [2, 6, 0, 3] },
     selva: { steps: [0, 2, 3, 5, 7, 9, 10], open: [0, 3, 0, 3], close: [0, 6, 3, 0], other: [6, 3, 6, 0] }
   };
-  const SHADOW = { dorico: 'eolio', mixolidio: 'dorico', lidio: 'eolio', frigio: 'frigio', eolio: 'frigio', batalha: 'frigio', tempestade: 'eolio', selva: 'eolio' }; // perto da morte, um modo mais escuro na mesma tônica
+  const SHADOW = { epico: 'frigio', dorico: 'eolio', mixolidio: 'dorico', lidio: 'eolio', frigio: 'frigio', eolio: 'frigio', batalha: 'frigio', tempestade: 'eolio', selva: 'eolio' }; // perto da morte, um modo mais escuro na mesma tônica
   // Colcheias por compasso, tempos fortes, desenhos da melodia do mais calmo ao mais cheio, cadência e acompanhamento [colcheia, voz]
   const METERS = {
     '4/4': { size: 8, strong: [0, 4], cells: { 3: [[0, 3, 4], [0, 4, 6], [0, 2, 4]], 4: [[0, 3, 4, 6], [0, 2, 4, 6], [0, 2, 3, 4], [0, 4, 5, 6]], 5: [[0, 2, 3, 4, 6], [0, 3, 4, 5, 6], [0, 1, 2, 4, 6], [0, 2, 4, 6, 7]], 6: [[0, 2, 3, 4, 6, 7], [0, 1, 2, 4, 5, 6], [0, 2, 3, 4, 5, 6]] }, rest: [0, 2, 4], back: [[[0, 0], [2, 1], [4, 2], [6, 1]], [[0, 0], [3, 1], [4, 2], [6, 3], [7, 1]], [[0, 0], [2, 1], [3, 2], [4, 3], [6, 2]]] },
@@ -23,7 +24,7 @@ const Musica = (() => {
     '3/4': { size: 6, strong: [0], cells: { 3: [[0, 2, 4], [0, 3, 4], [0, 4, 5]], 4: [[0, 2, 3, 4], [0, 2, 4, 5], [0, 3, 4, 5]], 5: [[0, 2, 3, 4, 5], [0, 1, 2, 4, 5]], 6: [[0, 1, 2, 3, 4, 5]] }, rest: [0, 2], back: [[[0, 0], [2, 1], [4, 2]], [[0, 0], [2, 2], [4, 1], [5, 3]], [[0, 0], [2, 1], [3, 2], [4, 3]]] }
   };
   // Cada escala tem os seus andamentos; a partida sorteia um. O número é a duração da colcheia, em segundos
-  const FEEL = { dorico: [['6/8', .2], ['4/4', .25]], mixolidio: [['4/4', .235], ['6/8', .19]], lidio: [['3/4', .235], ['6/8', .215]], frigio: [['4/4', .27], ['3/4', .27]], eolio: [['6/8', .255], ['3/4', .265]],
+  const FEEL = { epico: [['4/4', .3], ['6/8', .25]], dorico: [['6/8', .2], ['4/4', .25]], mixolidio: [['4/4', .235], ['6/8', .19]], lidio: [['3/4', .235], ['6/8', .215]], frigio: [['4/4', .27], ['3/4', .27]], eolio: [['6/8', .255], ['3/4', .265]],
     batalha: [['4/4', .185], ['6/8', .175]], tempestade: [['6/8', .235], ['3/4', .245]], selva: [['4/4', .2], ['6/8', .185]] };
   const FORMS = ['ABAC', 'AABC', 'ABBC'];
   const mod = (a, n) => ((a % n) + n) % n;
@@ -151,6 +152,7 @@ const Musica = (() => {
   // Só o hino, para o fim da partida e para ouvir o tema no perfil
   // A assinatura de cada temática, escrita à mão: [índice do andamento em FEEL, acordes, compassos de [colcheia, grau]]. 7 é a tônica
   const SIGNS = {
+    epico: [0, [0, 5, 2, 6], [[[0, 7], [3, 9], [4, 11]], [[0, 12], [4, 11]], [[0, 9], [3, 11], [4, 13]], [[0, 12], [4, 10]]]],
     dorico: [0, [0, 6, 3, 6], [[[0, 7], [2, 9], [3, 11], [5, 12]], [[0, 13], [3, 10], [5, 11]], [[0, 12], [2, 10], [3, 14], [5, 12]], [[0, 13], [1, 12], [2, 11], [3, 10], [5, 8]]]], // sobe, como quem parte
     mixolidio: [0, [0, 3, 6, 6], [[[0, 11], [1, 11], [2, 12], [3, 11], [4, 9], [6, 7]], [[0, 10], [2, 12], [4, 14], [6, 12]], [[0, 13], [1, 13], [2, 12], [3, 11], [4, 10], [6, 8]], [[0, 10], [2, 9], [4, 8], [5, 9], [6, 10], [7, 8]]]], // dança de roda
     lidio: [0, [0, 1, 0, 1], [[[0, 14], [2, 11], [4, 9]], [[0, 15], [2, 12], [4, 10]], [[0, 16], [1, 15], [2, 14], [4, 11]], [[0, 12], [2, 10], [4, 8], [5, 13]]]], // cai em gotas, do agudo
@@ -178,5 +180,5 @@ const Musica = (() => {
     const strum = (mode, c, t, v, n, side = 0, len = 1.6) => { for (let i = 0; i < n; i++) full(t + i * .022, chordAt(mode, c, i), v * (1 - i * .05), len, 0); };
     const total = hymn({ o, tune, t0: 0, put, low, bed, chordAt, strum, crown: true }); notes.sort((x, y) => x.t - y.t); return { total, notes };
   }
-  return { write, anthem, sign, MODES };
+  return { write, anthem, sign, line, MODES };
 })();
