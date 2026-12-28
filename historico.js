@@ -106,8 +106,10 @@ const when = g => `${dayName(g.t)}, ${duration(g.ms)}${rounds(g.rounds)}`;
 const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(brief(p ? p.name : g.names[i])); };
 const has = (g, id) => g.ids.some(x => x && (Grupo.real(x) || {}).id === id);
 const wonBy = g => g.winner >= 0 && g.ids[g.winner] ? (Grupo.real(g.ids[g.winner]) || {}).id : null;
+// Quem venceu leva a bandeira completa; os outros, só o pano
+const champFlag = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return p ? banner(p) : pennant(g.colors[i]); };
 const crewFlag = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return p ? flag(p) : pennant(g.colors[i]); };
-const gameRow = g => `<button class="line match" data-open="${g.id}">${g.winner < 0 ? pennant('#4A4558') : crewFlag(g, g.winner)}
+const gameRow = g => `<button class="line match" data-open="${g.id}">${g.winner < 0 ? pennant('#4A4558') : champFlag(g, g.winner)}
   <span>${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}<small>${duration(g.ms)}${rounds(g.rounds)}</small></span><em>${g.colors.map((c, i) => i === g.winner ? '' : crewFlag(g, i)).join('')}</em>${icon('go')}</button>`;
 function nights(list) {
   const by = new Map(); [...list].reverse().forEach(g => { const k = dayName(g.t); by.set(k, [...(by.get(k) || []), g]); });
@@ -124,12 +126,22 @@ function records(list) {
   if (known.length > 2) out.push([null, Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%', 'das vezes, quem começou venceu']);
   return out.length ? `<h2>Recordes</h2><div class="records">${out.map(([g, n, text, c]) => `<${g ? `button data-open="${g.id}"` : 'div'}><b ${c ? `style="color:${c}"` : ''}>${n}</b><small>${text}</small></${g ? 'button' : 'div'}>`).join('')}</div>` : '';
 }
+// O topo das Estatísticas é o estandarte de quem lidera, deitado: as duas cores e o símbolo sobre a costura. No empate, as bandeiras lado a lado
+function leaders(lead, rank, of) {
+  if (!lead.length) return '';
+  const names = lead.map(p => esc(brief(p.name))), many = n => `${n} ${n > 1 ? 'vitórias' : 'vitória'}`;
+  if (lead.length > 1) return `<div class="reign tied"><span><b>Empate na ponta</b><small>${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}</small><small>${many(lead[0].wins)} cada em ${of}</small></span><i>${lead.slice(0, 4).map(banner).join('')}</i></div>`;
+  const p = lead[0], a = arms(p), next = rank[1], gap = next ? p.wins - next.wins : 0;
+  const now = p.streak > 1 ? `${p.streak} seguidas até agora` : next ? `${many(gap)} à frente de ${esc(brief(next.name))}` : '';
+  return `<button class="reign" data-who="${p.id}" style="--b1:${a.color};--b2:${deep(a.two)}"><span><b>${names[0]} lidera</b><small>${many(p.wins)} em ${of}</small>${now ? `<small class="now-line">${now}</small>` : ''}</span>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M-8-8h32v64h-32z" fill="${deep(a.two)}" mask="url(#ins-${a.ins})"/><path d="M24-8h32v64h-32z" fill="${a.color}" mask="url(#ins-${a.ins})"/></svg></button>`;
+}
 function board(list) {
   const s = Grupo.stats(list), titles = epithets(Grupo), rank = Object.keys(s).map(id => ({ ...Grupo.people[id], ...s[id] })).filter(p => !p.gone).sort((a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name));
   if (!rank.length) return `<p>${Grupo.sync.code ? 'Dê nome aos jogadores para acompanhar as vitórias de cada um.' : 'Aqui aparecem só os jogadores cadastrados na lista.'}</p>${records(list)}`;
-  const lead = rank.filter(p => p.wins && p.wins === rank[0].wins), names = lead.map(p => esc(brief(p.name))), of = `${list.length} ${list.length > 1 ? 'partidas' : 'partida'}`;
+  const lead = rank.filter(p => p.wins && p.wins === rank[0].wins), of = `${list.length} ${list.length > 1 ? 'partidas' : 'partida'}`;
   const last = list.slice(-5);
-  return `${lead.length ? `<div class="fame" style="--a:${lead.length > 1 ? 'var(--paper)' : lead[0].color}"><b>${lead.length > 1 ? 'Empate na ponta' : names[0] + ' lidera'}</b><small>${lead.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}: ` : ''}${lead[0].wins} ${lead[0].wins > 1 ? 'vitórias' : 'vitória'}${lead.length > 1 ? ' cada' : ''} em ${of}</small></div>` : ''}
+  return `${leaders(lead, rank, of)}
     <h2 class="split">Vitórias${last.length > 2 ? `<small>últimas ${last.length}</small>` : ''}</h2><div class="group">${rank.map(p => `<button class="line match" data-who="${p.id}"><b class="tally">${p.wins}</b>${banner(p)}<span>${esc(p.name)}<small>${Math.round(100 * p.wins / p.games)}% de ${p.games}${titles[p.id] ? ', ' + titles[p.id].title : ''}</small></span>${last.length > 2 ? `<em class="pips">${last.map(g => `<u class="${has(g, p.id) ? '' : 'off'}" ${wonBy(g) === p.id ? `style="background:${p.color}"` : ''}></u>`).join('')}</em>` : ''}${icon('go')}</button>`).join('')}</div>
     ${records(list)}`;
 }
