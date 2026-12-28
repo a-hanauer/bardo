@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 66; // a mesma do CACHE em sw.js
+const VERSION = 67; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -918,7 +918,7 @@ Object.assign(ICONS, {
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
-const TINT = { all: '#FBC23A', time: '#4384F2', dice: '#FBC23A', start: '#B07AEC', gear: '#5CB77F', flag: '#E94F2E', paper: '#EDEFD6' };
+const TINT = { all: '#FEC93C', time: '#4F99F9', dice: '#FEC93C', start: '#C58EF8', gear: '#5CC879', flag: '#FA5F3B', paper: '#EDEFD6' };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 // O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
@@ -1080,50 +1080,46 @@ const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m
 
 const toast = (text) => `<div class="toast" role="status"><span>${text}</span><button data-act="restore">Restaurar</button></div>`;
 /* ---------- Jogador recorrente: o retrospecto de cada um ---------- */
-const palette = (now, attr) => `<div class="palette">${PALETTE.map((c, k) => `<button ${attr}="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === now}"></button>`).join('')}</div>`;
 function renameSeats(from, to) { if (Grupo.id !== matchSpace()) return; cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(from)) q.name = to; }); saveCfg(); update(); }
 
 /* ---------- Quem é você: ao entrar num grupo ou abrir o perfil pela primeira vez ---------- */
-function whoPage(done, { typed = '', hue = null, msg = '' } = {}) {
-  const list = Grupo.roster(), used = list.map(p => p.color);
-  const other = !typed && !hue && Grupos.mine(); // nome e cor de outro grupo já vêm preenchidos
-  if (other && !Grupo.find(other.name)) { typed = other.name; if (!used.includes(other.color)) hue = other.color; }
-  hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[0];
-  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>` : '<p>Seu nome e seu estandarte aparecem para todos do grupo.</p>'}
-    <h2>${list.length ? 'Não estou na lista' : 'Seu nome'}</h2><div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-    ${msg ? `<p role="status">${msg}</p>` : ''}${palette(hue, 'data-paint')}`,
+function whoPage(done, { typed = '', look = null, msg = '' } = {}) {
+  const list = Grupo.roster(), other = !typed && !look && Grupos.mine(); // nome e estandarte de outro grupo já vêm preenchidos
+  if (other && !Grupo.find(other.name)) { typed = other.name; look = arms(other); }
+  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div><h2>Não estou na lista</h2>` : '<p>Seu nome e seu estandarte aparecem para todos do grupo.</p>'}
+    <div class="person"><input maxlength="12" value="${esc(typed)}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}`,
     foot: '<button class="wide" data-act="ok">Pronto</button><button class="wide dark" data-act="skip">Agora não</button>' }, b => {
-    const name = $('input', el).value.trim();
-    if (b.dataset.paint) return whoPage(done, { typed: name, hue: PALETTE[+b.dataset.paint] });
+    if (pick.tap(b)) return;
+    const name = $('input', el).value.trim(), look = pick.now, again = (msg, typed = '') => { whoPage(done, { typed, look, msg }); $('.list', layer).scrollTop = 0; };
     if (b.dataset.act === 'skip') return done();
     if (b.dataset.am) { Grupo.setMe(b.dataset.am); return done(); }
-    if (!name || /^jogador \d$/i.test(name)) return whoPage(done, { hue, msg: 'Escreva o seu nome.' });
+    if (!name || /^jogador \d$/i.test(name)) return again('Escreva o seu nome.');
     const same = Grupo.find(name);
-    if (same) return whoPage(done, { typed: name, hue, msg: `${esc(same.name)} já está na lista. Se é você, toque no nome. Se não, use outro.` });
-    const id = Grupo.byName(name, hue), mine = Grupos.mine(); Grupo.edit(id, { name, color: hue, ...(mine && mine.two !== hue && Grupo.key(mine.name) === Grupo.key(name) ? { two: mine.two, ins: mine.ins } : {}) }); Grupo.setMe(id); done(); // o estandarte acompanha a pessoa
+    if (same) return again(`${esc(same.name)} já está na lista. Se é você, toque no nome. Se não, use outro.`, name);
+    const id = Grupo.byName(name, look.color); Grupo.edit(id, { name, ...look }); Grupo.setMe(id); done();
   });
+  const pick = herald(el, look || newArms());
   $('input', el).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 }
 
 /* ---------- Novo jogador: deixa a lista pronta antes de jogar ---------- */
-function addPage(back, { typed = '', hue = null, msg = '' } = {}) {
-  const list = Grupo.roster(), used = list.map(p => p.color);
-  hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[list.length % PALETTE.length];
-  const el = screen({ title: 'Novo jogador', upright: true, tint: TINT.paper, back, body: `<div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-    ${palette(hue, 'data-paint')}${msg ? `<p role="status">${msg}</p>` : ''}
+function addPage(back, { typed = '', look = null, msg = '' } = {}) {
+  const list = Grupo.roster();
+  const el = screen({ title: 'Novo jogador', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+    ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}
     ${list.length ? `<h2>Já na lista</h2><div class="friends">${list.map(p => `<button data-who="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>` : ''}`,
     foot: '<button class="wide" data-act="add">Adicionar</button>' }, b => {
-    const name = $('input', el).value.trim();
-    if (b.dataset.paint) return addPage(back, { typed: name, hue: PALETTE[+b.dataset.paint] });
+    if (pick.tap(b)) return;
     if (b.dataset.who) return playerPage(b.dataset.who, () => addPage(back));
-    add(name);
+    add($('input', el).value.trim());
   });
-  const input = $('input', el), add = name => {
-    const again = o => { addPage(back, o); $('.page input', layer).focus(); }; // segue pronto para o próximo nome
-    if (!name || /^jogador \d$/i.test(name)) return again({ hue, msg: 'Escreva o nome.' });
-    const other = Grupo.find(name); if (other) return again({ typed: name, hue, msg: `${esc(other.name)} já está na lista.` });
-    const id = Grupo.byName(name, hue), p = Grupo.people[id];
-    Grupo.edit(id, p.name === name ? { color: hue } : {}); again({ msg: `${esc(p.name)} na lista.` });
+  const pick = herald(el, look || newArms()), input = $('input', el), add = name => {
+    const look = pick.now, again = o => { addPage(back, o); $('.list', layer).scrollTop = 0; $('.page input', layer).focus(); }; // segue pronto para o próximo nome
+    if (!name || /^jogador \d$/i.test(name)) return again({ look, msg: 'Escreva o nome.' });
+    const other = Grupo.find(name); if (other) return again({ typed: name, look, msg: `${esc(other.name)} já está na lista.` });
+    const id = Grupo.byName(name, look.color), p = Grupo.people[id];
+    Grupo.edit(id, p.name === name ? look : {}); again({ msg: `${esc(p.name)} na lista.` });
   };
   input.onkeydown = e => { if (e.key === 'Enter') add(input.value.trim()); };
 }
@@ -1197,7 +1193,7 @@ function groupPage(msg = '') {
       ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Toque de novo para trazer"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
       <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${linkRow('data-act="leave" data-sure="Toque de novo para sair"', 'Sair do grupo')}</div>
       <p>Quem tem o código do grupo entra, vê tudo e salva partidas novas. Só o dono edita e apaga.</p>`,
-    foot: `<button class="wide" data-act="share">${navigator.share ? 'Enviar código' : 'Copiar código'}</button>` }, async b => {
+    foot: `<button class="wide" data-act="share">${navigator.share ? 'Enviar convite' : 'Copiar convite'}</button>` }, async b => {
     const act = b.dataset.act, home = () => { Grupos.use(g.id); groupPage(); };
     if (b.dataset.who) return playerPage(b.dataset.who, home);
     if (act === 'who') return whoPage(home);
@@ -1207,7 +1203,7 @@ function groupPage(msg = '') {
     if (act === 'claim') return claimPage(home);
     if (act === 'mykey') { try { await navigator.clipboard.writeText(g.pretty(g.sync.key)); groupPage('Código do dono copiado.'); } catch (e) { /* segue na tela */ } return; }
     if (act === 'own') { g.sync.made = true; if (me) g.setMe(me.id); g.store(); g.run(); return groupPage(); }
-    if (act === 'share') return shareCode(g, () => groupPage('Código copiado.'));
+    if (act === 'share') return shareCode(g, () => groupPage('Convite copiado.'));
     if (act === 'sync') return g.run();
     if (act === 'leave') {
       if (Object.keys(g.sync.dirty).length) { await g.run(); if (Object.keys(g.sync.dirty).length) return groupPage('Há dados que ainda não foram enviados. Conecte-se à internet antes de sair.'); }
@@ -1792,7 +1788,7 @@ function score(back) {
       return `${end && W - 4 - end[1] > 22 ? `<path class="cord loose" transform="translate(${end[1] + 12} ${y(p)})" stroke="${color(p)}" d="M${curl(Math.min(26, W - 16 - end[1]), 3.6).map(q => q.map(v => v.toFixed(1)).join(' ')).join('L')}"/>` : ''}<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
     }).join('');
     return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + ' min' : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
-      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#FBC23A">${clef}</svg>${measure}${strings}${notes}</svg>`;
+      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#FEC93C">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
   let at = 0, on = true, timer = null; const id = ++concert, song = songOf(48); let show = null, from = 0;
   const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,

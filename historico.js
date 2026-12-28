@@ -89,7 +89,7 @@ async function saveImage(m) {
     text(String(v).replace('-', '−'), x + cw / 2, y + ch - (rows > 1 ? 16 : 28), `800 ${rows > 1 ? 58 : 96}px Numeros,serif`, '#14121A', 'center');
   });
   if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
-  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#FBC23A', 'right');
+  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#FEC93C', 'right');
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -216,7 +216,7 @@ function seatCommander(i) {
   const p = Grupos.use(matchSpace()).find(rawName(i));
   commanderPage({ who: name(i), tint: color(i), now: seatCards(i), past: p ? cardsOf(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); playerSheet(i); });
 }
-const MANA = { W: '#EDEFD6', U: '#4384F2', B: '#8D7FA8', R: '#E94F2E', G: '#5CB77F' };
+const MANA = { W: '#EDEFD6', U: '#4F99F9', B: '#8D7FA8', R: '#FA5F3B', G: '#5CC879' };
 function commanderPage({ who, tint, now, past }, done) {
   let list = [...now], shown = [];
   const line = (c, attr, end) => `<button class="line" ${attr}><span>${esc(c.p || c.n)}${c.p ? `<small>${esc(c.n)}</small>` : ''}</span><em>${[...(c.c || '')].map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>${icon(end)}</button>`;

@@ -1,7 +1,7 @@
 /* Dados do Bardo, desenhados em canvas, sem bibliotecas. O resultado é sorteado antes; a animação só chega até ele. */
 const Dados = (() => {
   const INK = '#14121A', TAU = Math.PI * 2;
-  const COLOR = { 4: '#E94F2E', 6: '#4384F2', 8: '#5CB77F', 10: '#B07AEC', 12: '#70F0D3', 20: '#FBC23A', 100: '#EBABA6', 2: '#FBC23A' };
+  const COLOR = { 4: '#FA5F3B', 6: '#4F99F9', 8: '#5CC879', 10: '#C58EF8', 12: '#5FF7DC', 20: '#FEC93C', 100: '#FFA8A8', 2: '#FEC93C' };
   const CROWN = 'M1.500 5.500l5.600 4.700L12 2.500l4.900 7.700 5.600-4.700L20 19.500H4z';
   // A mesma lira do botão central. Cada traço é pintado sozinho: juntos, os cruzamentos se anulam e furam o desenho
   const LYRE = ['M32.750 34h4.500V76h-4.500z', 'M42.750 34h4.500V79h-4.500z', 'M52.750 34h4.500V79h-4.500z', 'M62.750 34h4.500V76h-4.500z',

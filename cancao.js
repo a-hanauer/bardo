@@ -130,7 +130,7 @@ function filmPage(back) {
   const paint = s => {
     const cam = xAt(Math.min(s, finale)), last = notes.filter(o => o.t <= s).pop(), end = Math.max(0, Math.min(1, (s - finale) / .6));
     g.globalAlpha = 1; g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
-    g.save(); g.translate(48, 72); g.scale(.72, .72); lyre.forEach(q => { if (q.stroke) { g.strokeStyle = '#FBC23A'; g.lineWidth = 4.5; g.stroke(q.d); } else { g.fillStyle = '#FBC23A'; g.fill(q.d); } }); g.restore();
+    g.save(); g.translate(48, 72); g.scale(.72, .72); lyre.forEach(q => { if (q.stroke) { g.strokeStyle = '#FEC93C'; g.lineWidth = 4.5; g.stroke(q.d); } else { g.fillStyle = '#FEC93C'; g.fill(q.d); } }); g.restore();
     say('Bardo', 134, 128, '900 56px Titulo,serif', '#EDEFD6');
     say(new Date(began()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }), 48, 200, '600 28px Bricolage,sans-serif', '#B4AFC2');
     // Partitura

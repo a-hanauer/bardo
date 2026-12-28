@@ -35,14 +35,16 @@ function groupTab() {
       <h2 class="split">Jogadores${shared ? `<button class="nav invite" data-act="share" aria-label="Convidar para o grupo">${icon('share')}</button>` : ''}</h2><div class="group">${list.map(row).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div><p class="copied" role="status"></p>
       ${shared ? `<div class="group">${linkRow('data-act="info"', 'Detalhes do grupo', g.isOwner() ? 'Você é o dono' : '')}</div>` : ''}${lost ? `<p>${lost}</p>` : ''}` }, b => {
     const d = b.dataset, act = d.act, home = () => { Grupos.use(g.id); groupTab(); };
-    if (act === 'share') return shareCode(g, () => { $('.copied', el).textContent = `Código copiado: ${g.pretty(g.sync.code)}`; });
+    if (act === 'share') return shareCode(g, () => { $('.copied', el).textContent = 'Convite copiado, com o link e o código'; });
     if (d.who) return playerPage(d.who, home);
     if (act === 'who') return whoPage(home);
     if (act === 'new') return addPage(home);
     if (act === 'info') return groupPage();
   });
 }
+// O convite leva o link do app e o código, num texto só: há aplicativos que descartam o texto quando o link vai separado
+const invite = g => `Entre no grupo ${g.title()} no Bardo:\n${new URL('./', location.href).href}\n\nCódigo: ${g.pretty(g.sync.code)}`;
 async function shareCode(g, copied) {
-  const text = g.pretty(g.sync.code);
-  try { if (navigator.share) await navigator.share({ text: `Código do grupo ${g.title()} no Bardo: ${text}` }); else { await navigator.clipboard.writeText(text); copied(); } } catch (e) { /* a pessoa desistiu */ }
+  const text = invite(g);
+  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); copied(); } } catch (e) { /* a pessoa desistiu */ }
 }
