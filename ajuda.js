@@ -63,7 +63,7 @@ const Ajuda = (() => {
       ['marcas', 'Coroa e iniciativa', 'Para passar a outro jogador, toque no símbolo ao lado do nome.'],
       ['turnos', 'Turnos e tempo', 'Ligue em Ajustes. A lira aponta quem está na vez. Toque nela para passar e segure para abrir o menu. Passou sem querer? Toque em VOLTAR no seu painel. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
       ['lado', 'Senta de lado?', 'Em Ajustes, escolha para qual lugar o menu fica virado.'],
-      ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. Para parar e seguir outro dia, use Continuar depois. O Histórico guarda o placar, as partidas de cada noite e o retrospecto de cada um. Quem salvou pode corrigir por 10 minutos; depois, só o dono do grupo.'],
+      ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. Para parar e seguir outro dia, use Continuar depois. Estatísticas mostra o placar e o retrospecto de cada um; Histórico, as partidas de cada noite. Quem salvou pode corrigir por 10 minutos; depois, só o dono do grupo.'],
       ['pauta', 'A partida vira canção', 'No resultado, leia a balada com o que aconteceu, ouça a partida inteira ou grave um vídeo para mandar ao grupo. Perto da morte, a música escurece. Quem vence ouve o seu tema por inteiro.']
     ]],
     ['Grupo', [

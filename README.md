@@ -18,13 +18,14 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Passar a coroa ou a iniciativa:** toque no símbolo ao lado do nome.
 - **Lira (botão central):** desfazer, dados, ajustes e encerrar. Durante a partida, o histórico fica em Ajustes.
 - **Ajustes:** o que vale para a partida atual (formato, jogadores, temática sonora) e as preferências (turnos, som, Pauta, contadores, lado do menu).
-- **Abas (só fora da partida):** Jogar, Histórico e Grupo. O perfil fica no topo de Grupo, e Ajustes, na engrenagem.
-- **Histórico:** placar por período, partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
+- **Abas (só fora da partida):** Jogar, Estatísticas, Histórico e Grupo. O nome do grupo, no topo, troca o grupo em todas elas. O perfil fica no topo de Grupo, e Ajustes, na engrenagem.
+- **Estatísticas:** placar por período, recordes e retrospecto de cada jogador.
+- **Histórico:** partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
 - **Comandante:** toque no nome, na área do jogador. A busca aceita português e inglês (dados do Scryfall) e lembra os já usados sem internet.
 - **Temáticas sonoras:** oito, em `timbres.js`, cada uma com instrumentos, percussão e sala próprios, gerados na hora, sem arquivos.
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
 
-- **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica no Histórico.
+- **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica em Estatísticas.
 - **Novo jogador:** no Grupo, cadastre amigos antes mesmo da primeira partida.
 - **Meu perfil:** em Ajustes, diga quem você é, com nome e cor. Ao entrar num grupo, o app pergunta isso.
 - **Jogadores repetidos:** o criador do grupo une os cadastros em Ajustes → Grupo.

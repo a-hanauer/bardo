@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 61; // a mesma do CACHE em sw.js
+const VERSION = 62; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -890,7 +890,7 @@ const ICONS = {
   undo: '<path d="M8 5L3 10l5 5M3 10h11a6 6 0 010 12h-3"/>', redo: '<path d="M16 5l5 5-5 5M21 10H10a6 6 0 000 12h3"/>',
   time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 1.6l9 5.2v10.4l-9 5.2-9-5.2V6.8z"/><text x="12" y="15.6" text-anchor="middle" font-size="10" font-weight="800">20</text>',
   flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: '<text x="12" y="19.5" text-anchor="middle" font-size="21" font-weight="800">1º</text>',
-  hist: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
+  stats: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', hist: '<path d="M3 3.500V8.500H8M3.600 8.500A9 9 0 113 12M12 7.200V12l3.400 2"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
 ICONS.all = ICONS.dice;
@@ -952,10 +952,10 @@ function calm(root) {
 // tab: a tela é a raiz de uma aba; sem partida, ela mostra a barra e a engrenagem no lugar do ✕
 function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright, tint, tab, key = title }, onClick) {
   const old = $('.page', layer), root = opening && tab;
-  if (root) { back = null; tabNow = tab; }
+  if (root) { back = null; tabNow = tab; if (Grupos.ids.length) { title = esc(Grupo.title()); note = ''; } } // com grupo, o cabeçalho é o mesmo em todas as abas
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
   open(`<div class="page" role="dialog" aria-label="${title}" style="--a:${tint || TINT[mark] || TINT.paper}">
-    <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
+    <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : root ? `<span class="nav from">${$('svg', menuBtn).outerHTML}</span>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
       ${root ? `<button class="nav gear" data-to="lista" aria-label="Ajustes">${icon('gear')}</button>` : opening && back ? '' : `<button class="nav exit" data-nav="exit" aria-label="${opening ? 'Fechar' : 'Voltar à mesa'}">${icon('x')}</button>`}</header>
     <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}${root ? navBar(tab) : ''}</div>`);
@@ -970,13 +970,14 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
     el.classList.toggle('quarter', Math.abs(back) % 180 === 90);
     Object.assign(el.style, { left: a.cx + 'px', top: a.cy + 'px', width: (side ? w : Math.min(w, 500)) + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${unit})` });
   };
-  el.place();
+  el.place(); if (root && Grupos.ids.length) titlePicker(el); // depois de medir a tela: o nome encolhe para caber
   el.dataset.key = key;
   $('.list', el).scrollTop = scroll;
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const nav = b.dataset.nav;
     if (b.dataset.tabTo) return openTab(b.dataset.tabTo);
+    if (b.dataset.act === 'pick') return choosing ? openTab() : groupMenu();
     if (root && b.dataset.to === 'lista') { drawer = null; quiet(); return settings(); }
     if (nav === 'exit') { editing = null; exit(); }
     else if (nav === 'back') { editing = null; back(); }
@@ -1228,8 +1229,9 @@ Space.onChange = (news, g) => {
   if (at === 'Grupos' && news) return groupsPage();
   if (g !== Grupo) return;
   if (at === 'Grupo') groupPage();
-  else if (at === 'aba-grupo' || at === 'aba-grupos') groupTab();
-  else if (news && (at === 'Histórico' || at === 'aba-historicos')) historyPage();
+  else if (at === 'aba-lista') groupMenu();
+  else if (at === 'aba-grupo') groupTab();
+  else if (news && (at === 'Histórico' || at === 'Estatísticas')) historyPage();
   else if (news && at === 'Partida' && Grupo.games[seen.id]) matchPage(seen.id, seen.back);
   else if (news && at === 'Bardo') homePage();
   else if (news && at === 'Jogadores' && editing === null) settings('nomes');
@@ -1312,11 +1314,11 @@ const switchRow = (key, label, note, ic) => `<button class="line" role="switch" 
 function moreRows() {
   const n = Grupo.list().length, me = Grupo.me();
   return (Grupo.sync.code ? goRow('perfil', 'Meu perfil', me ? esc(me.name) : 'Escolher', 'person') : '') + goRow('grupos', 'Grupos', Grupos.ids.length > 1 ? `${Grupos.ids.length} grupos` : Grupos.ids.length ? esc(Grupos.all[Grupos.ids[0]].title()) : 'Nenhum', 'people')
-    + goRow('historico', 'Histórico', n ? `${n} ${n > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist');
+    + goRow('estatisticas', 'Estatísticas', '', 'stats') + goRow('historico', 'Histórico', n ? `${n} ${n > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist');
 }
 function goTo(to) {
   if (to === 'ajuda') return Ajuda.open();
-  if (to === 'historico') { Object.assign(hist, { tab: 'placar', span: '', who: '' }); return historyPage(); }
+  if (to === 'historico' || to === 'estatisticas') { Object.assign(hist, { tab: to === 'historico' ? 'partidas' : 'placar', span: '', who: '' }); return historyPage(); }
   if (to === 'grupos') return groupsPage();
   if (to === 'perfil') return Grupo.me() ? playerPage(Grupo.me().id, goUp) : whoPage(goUp);
   settings(to);

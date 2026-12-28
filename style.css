@@ -554,11 +554,11 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .system .measure.strong{stroke:#8A83A0;stroke-width:2.5}
 
 /* Abertura */
-.home header{gap:8px;margin-bottom:10px}
-.side.home header{margin-bottom:4px}
-.home .from{width:40px;height:40px;background:none;color:var(--accent,#EFA91E)}
-.home .from svg{width:40px;height:40px}
-.home h1{font-size:32px}
+.tabbed header{gap:8px}
+.side.home header{margin-bottom:2px}
+.tabbed .from{width:40px;height:40px;background:none;color:var(--accent,#EFA91E)}
+.tabbed .from svg{width:40px;height:40px}
+.tabbed h1{font-size:30px}
 .hues{display:flex;gap:6px}
 .hues u{width:16px;height:16px;border-radius:8px}
 .paused{flex:none;background:var(--card);border-radius:24px;padding:16px 18px 18px;display:flex;flex-direction:column}
@@ -629,9 +629,6 @@ body:has(.menu) #menuBtn{visibility:hidden}
 /* Tela inicial: a mesa no centro, os ajustes em volta, a gaveta por cima */
 .home .flow{gap:12px}
 .home .list{margin:0 -4px;padding-left:4px;padding-right:4px}
-.crew{flex:none;height:48px;border-radius:24px;background:var(--card);padding:0 16px 0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;font-weight:700;color:var(--paper);text-align:left}
-.crew span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.crew .ic{flex:none;width:20px;height:20px;color:var(--muted)}
 .seg.joined{gap:0;border-radius:22px;background:var(--card)}
 .seg.joined button{height:44px;border-radius:22px;background:none;color:var(--paper)}
 .seg.joined button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
@@ -661,7 +658,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .query{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-right:-8px}
 .ready{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--paper);color:var(--ink);font-size:16px;font-weight:700}
 .drawer .friends{max-height:160px;overflow-y:auto;scrollbar-width:none}
-.choosing:not(.side) :is(.crew,.paused,.flow>.seg,.rules,.foot){display:none}
+.choosing:not(.side) :is(.paused,.flow>.seg,.rules,.foot){display:none}
 .choosing:not(.side) .list{padding-bottom:0;-webkit-mask-image:none;mask-image:none}
 .home.choosing:not(.side){gap:12px}
 .choosing:not(.side){padding-bottom:0}
@@ -685,7 +682,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home{grid-template:auto auto auto auto minmax(0,1fr) auto/minmax(0,1.15fr) minmax(0,1fr);gap:10px 16px}
 .side.home :is(.list,.flow){display:contents}
 .side.home .stage{grid-column:1;grid-row:2/-1;min-height:0;height:auto}
-.side.home :is(.crew,.seg.joined,.rules,.paused){grid-column:2}
+.side.home :is(.seg.joined,.rules,.paused){grid-column:2}
 .side.home .foot{grid-column:2;grid-row:6;width:auto}
 .side.home:has(.paused) .foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .side.home .rules button{height:72px}
@@ -735,14 +732,15 @@ body:has(.menu) #menuBtn{visibility:hidden}
 
 /* Abas, só fora da partida */
 .page.tabbed:not(.side){padding-bottom:0}
-.nave{flex:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0 -28px -12px;padding:8px 36px calc(12px + max(8px,calc(var(--sab) - 6px)));background:var(--card)}
+.nave{flex:none;display:grid;grid-template-columns:repeat(4,1fr);margin:0 -28px -12px;padding:8px 14px calc(12px + max(8px,calc(var(--sab) - 6px)));background:var(--card)}
 .nave button{height:52px;display:grid;place-content:center;justify-items:center;gap:5px;font-size:13px;line-height:1;font-weight:800;color:#8B869B}
 .nave .ic{width:25px;height:25px}
 .nave [aria-current]{color:var(--paper)}
 .nave [aria-current] .ic{color:#EFA91E}
 .choosing .nave{display:none}
 /* Deitado, a barra sobe para o cabeçalho, só com os ícones */
-.side .nave{position:absolute;top:8px;right:70px;margin:0;padding:0;border-radius:22px;grid-template-columns:repeat(3,56px)}
+.side .nave{position:absolute;top:8px;right:70px;margin:0;padding:0;border-radius:22px;grid-template-columns:repeat(4,52px)}
+.side.tabbed header div{margin-right:216px}
 .side .nave button{height:44px}
 .side .nave span{display:none}
 /* Com partida em aberto, os dois botões dividem a linha para a mesa caber inteira */
@@ -750,8 +748,9 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .home.tabbed:not(.side) .foot .wide+.wide,.home.tabbed:not(.side) .foot .wide:has(+.wide){font-size:16px;padding:0 6px;white-space:nowrap}
 .home.tabbed:has(.paused) .stage{min-height:164px}
 
-/* Aba Grupo: o nome é o seletor, e o convite é um ícone junto de Jogadores */
+/* Cabeçalho das abas: o nome do grupo é o seletor. Na aba Grupo, o convite é um ícone junto de Jogadores */
 .picker-title{max-width:100%;height:44px;display:flex;align-items:center;gap:8px;font:inherit;color:inherit;text-align:left}
+.picker-title{font-size:26px}
 .picker-title span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker-title .ic{width:22px;height:22px;color:var(--muted);transition:rotate .2s}
 .picker-title[aria-expanded="true"] .ic{rotate:180deg}

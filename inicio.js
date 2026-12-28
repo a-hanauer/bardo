@@ -1,8 +1,8 @@
 /* Tela inicial: a mesa é a tela. Cada lugar mostra quem senta ali, virado como vai ficar na partida.
    Tocar num lugar escolhe a pessoa e a cor; o botão do centro, onde depois fica a lira, troca o formato.
-   Grupo, vida, temática sonora e dado são ajustes em volta dela. */
+   Vida, temática sonora e dado são ajustes em volta dela. */
 let opening = false; // sem partida: o app está na tela inicial
-let drawer = null; // gaveta aberta: 'space', 'life', 'mood' ou o número de um lugar
+let drawer = null; // gaveta aberta: 'life', 'mood' ou o número de um lugar
 
 // Onde a lira vai ficar neste formato, em % da altura
 function lyreSpot(l) {
@@ -15,7 +15,6 @@ function stage() {
     <button class="shape" data-act="shape" style="top:${lyreSpot(l)}%" aria-label="Trocar o formato da mesa. Agora: ${l.name}">${icon('shape')}</button></div></div>`;
 }
 const DRAWERS = {
-  space: () => `<div class="query"><h2>De qual grupo?</h2><button class="ready" data-act="shut">Pronto</button></div><div class="group" role="radiogroup">${[...Grupos.ids, 'local'].map(id => `<button class="line" role="radio" aria-checked="${id === matchSpace()}" data-space="${id}"><span>${esc(Grupos.all[id].title())}${id === 'local' ? '<small>O resultado fica só neste aparelho</small>' : ''}</span>${id === matchSpace() ? icon('check') : ''}</button>`).join('')}</div>`,
   mood: () => `<div class="query"><h2>Temática sonora</h2><button class="ready" data-act="shut">Pronto</button></div>${moods(cfg.scale)}`,
   life: () => `<div class="query"><h2>Vida inicial</h2><button class="ready" data-act="shut">Pronto</button></div><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
     <div class="seg joined" style="--n:3">${[20, 30, 40].map(n => `<button data-lives="${n}" aria-pressed="${n === cfg.life}">${n}</button>`).join('')}</div>`,
@@ -38,22 +37,20 @@ function homePage() {
   if (typeof drawer === 'number' && drawer >= state.count) drawer = null;
   const fresh = homePage.drawn !== drawer, rise = fresh && !$('.drawer', layer), moodName = SCALES[cfg.scale] ? SCALES[cfg.scale].name : 'Sortear som'; homePage.drawn = drawer;
   const was = $('.home .stage', layer), from = fresh && was && !$('.home.side', layer) ? was.getBoundingClientRect() : null;
-  const el = screen({ title: 'Bardo', tab: 'jogar', mark: 'dice', upright: true, body: `${paused ? slimPaused() : ''}
-      ${Grupos.ids.length ? `<button class="crew" data-act="space" aria-label="Grupo da partida: ${esc(Grupo.title())}"><span>${esc(Grupo.title())}</span>${icon('down')}</button>` : ''}
+  const el = screen({ title: 'Bardo', key: 'Bardo', tab: 'jogar', upright: true, body: `${paused ? slimPaused() : ''}
       <div class="seg joined" style="--n:5" role="group" aria-label="Quantos jogadores">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
       ${stage()}
       <div class="rules"><button data-act="life" aria-label="Vida inicial: ${cfg.life}"><b>${cfg.life}</b>Vida</button><button data-act="mood" class="${cfg.sound ? '' : 'off'}" aria-label="Temática sonora: ${moodName}">${icon(cfg.scale)}${moodName}</button><button data-act="draw" class="${cfg.draw ? '' : 'off'}" aria-pressed="${!!cfg.draw}">${icon('dice')}${cfg.draw ? 'Rolar início' : 'Sem rolar'}</button></div>`,
-    foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Criar outra</button>' : '<button class="wide" data-act="start">Criar partida</button>' }, b => {
+    foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Começar outra</button>' : '<button class="wide" data-act="start">Começar partida</button>' }, b => {
     const d = b.dataset, act = d.act;
     if (act === 'resume') return resume();
     if (act === 'start') return paused ? askPaused() : launch();
     if (d.count) { drawer = null; return +d.count === state.count ? homePage() : startGame(+d.count, homePage); }
-    if (act === 'space' || act === 'life' || act === 'mood') drawer = act;
+    if (act === 'life' || act === 'mood') drawer = act;
     if (act === 'shut') drawer = null;
     if (act === 'draw') cfg.draw = !cfg.draw;
     if (act === 'shape') { cfg.layout[state.count] = (LAYOUTS[state.count].indexOf(currentLayout()) + 1) % LAYOUTS[state.count].length; build(); }
     if (d.seat) drawer = drawer === +d.seat ? null : +d.seat;
-    if (d.space) { chooseSpace(d.space); drawer = null; }
     if (d.mood) pickMood(d.mood);
     if (d.lives) setLife(+d.lives);
     if (d.life) { if (held) return; setLife(cfg.life + +d.life); return; }
@@ -64,7 +61,7 @@ function homePage() {
     }
     saveCfg(); update(); homePage();
   });
-  el.classList.add('home'); $('.from', el).innerHTML = $('svg', menuBtn).outerHTML;
+  el.classList.add('home');
   // Vida: toque muda de 1 em 1; segurar anda de 5 em 5
   let timer = 0, held = false;
   const setLife = v => { cfg.life = state.start = Math.max(1, Math.min(999, v)); saveCfg(); save(); update(); const o = $('.amount output', el); if (o) o.textContent = cfg.life; el.querySelectorAll('.seat i,.rules b').forEach(x => { x.textContent = cfg.life; }); el.querySelectorAll('[data-lives]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.lives === cfg.life)); };

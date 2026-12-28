@@ -1,4 +1,4 @@
-/* Histórico: Placar e Partidas, o detalhe e a correção de uma partida, o perfil do jogador e o comandante de cada um.
+/* Estatísticas (o placar) e Histórico (as partidas), o detalhe e a correção de uma partida, o perfil do jogador e o comandante de cada um.
    Só define funções; usa as telas e o estado de app.js. */
 
 /* ---------- A partida desenhada: a mesa aberta e as salvas passam pelo mesmo gráfico ---------- */
@@ -95,7 +95,7 @@ async function saveImage(m) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-/* ---------- Histórico ---------- */
+/* ---------- Estatísticas e Histórico: a mesma página, com o placar ou com as partidas ---------- */
 const hist = { tab: 'placar', span: '', who: '', erased: null }; // span: '' é tudo, '2026' um ano, '2026-12' um mês
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const night = t => new Date(t - 6 * 36e5); // partida que passa da meia-noite ainda é da mesma noite
@@ -136,27 +136,20 @@ function historyPage() {
   Grupo.fresh(); const all = Grupo.list(), months = [...new Set(all.map(g => stampOf(g.t)))].reverse(), years = [...new Set(months.map(m => m.slice(0, 4)))];
   if (!months.some(m => m.startsWith(hist.span))) hist.span = '';
   const people = Object.keys(Grupo.stats(all)).map(id => Grupo.people[id]).filter(p => !p.gone).sort((a, b) => a.name.localeCompare(b.name)); if (!people.some(p => p.id === hist.who)) hist.who = '';
-  const spaces = [...Grupos.ids, ...(Grupos.all.local.list().length || !Grupos.ids.length || Grupo.id === 'local' ? ['local'] : [])], placar = hist.tab === 'placar', many = opening && spaces.length > 1; // na aba, o título troca de grupo; durante a partida, são botões
-  if (many && choosing) {
-    const el = screen({ title: esc(Grupo.title()), key: 'aba-historicos', tab: 'historico', body: groupList(spaces) }, b => { choosing = false; if (b.dataset.open) { chooseSpace(b.dataset.open); Grupos.use(b.dataset.open); hist.span = hist.who = ''; } historyPage(); });
-    return titlePicker(el, 'trocar de grupo');
-  }
+  const spaces = [...Grupos.ids, ...(Grupos.all.local.list().length || !Grupos.ids.length || Grupo.id === 'local' ? ['local'] : [])], placar = hist.tab === 'placar'; // na aba, o cabeçalho troca de grupo; durante a partida, são botões
   const list = placar ? all.filter(g => stampOf(g.t).startsWith(hist.span)) : all.filter(g => !hist.who || has(g, hist.who));
   const spans = [['', 'Tudo'], ...(years.length > 1 ? years.map(y => [y, y]) : []), ...months.map(m => [m, MONTHS[+m.slice(5) - 1] + (years.length > 1 ? ' ' + m.slice(2, 4) : '')])];
-  const el = screen({ title: many ? esc(Grupo.title()) : 'Histórico', key: 'Histórico', tab: 'historico', note: many ? '' : Grupo.sync.code ? esc(Grupo.title()) : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, foot: hist.erased ? toast('Partida apagada') : '',
-    body: `${spaces.length > 1 && !many ? chips('space', spaces.map(id => [id, esc(Grupos.all[id].title())]), Grupo.id) : ''}
-      ${!all.length ? '<p>Nenhuma partida salva. Toque na lira e em Encerrar para guardar um resultado.</p>' : `<div class="seg joined" style="--n:2">${[['placar', 'Placar'], ['partidas', 'Partidas']].map(([k, t]) => `<button data-tab="${k}" aria-pressed="${hist.tab === k}">${t}</button>`).join('')}</div>
-      ${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color])], hist.who) : '') + nights(list)}`}` }, b => {
+  screen({ title: placar ? 'Estatísticas' : 'Histórico', key: placar ? 'Estatísticas' : 'Histórico', tab: placar ? 'estatisticas' : 'historico', note: Grupo.sync.code ? esc(Grupo.title()) : Grupos.ids.length ? 'Só neste aparelho' : '', back: goUp, foot: hist.erased ? toast('Partida apagada') : '',
+    body: `${spaces.length > 1 && !opening ? chips('space', spaces.map(id => [id, esc(Grupos.all[id].title())]), Grupo.id) : ''}
+      ${!all.length ? `<p>${placar ? 'O placar aparece depois da primeira partida salva.' : 'Nenhuma partida salva.'} Na partida, toque na lira e em Encerrar para guardar o resultado.</p>` : `${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color])], hist.who) : '') + nights(list)}`}` }, b => {
     const d = b.dataset, erased = hist.erased; hist.erased = null;
-    if (d.act === 'pick') { choosing = true; return historyPage(); }
     if (d.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
     if (d.open) return matchPage(d.open, () => historyPage());
     if (d.who) return playerPage(d.who, () => historyPage());
     if (d.space) { Grupos.use(d.space); hist.span = hist.who = ''; }
-    if (d.tab) hist.tab = d.tab; if (d.span !== undefined) hist.span = d.span; if (d.only !== undefined) hist.who = d.only;
-    historyPage(); if (d.tab || d.space) $('.list', layer).scrollTop = 0;
+    if (d.span !== undefined) hist.span = d.span; if (d.only !== undefined) hist.who = d.only;
+    historyPage(); if (d.space) $('.list', layer).scrollTop = 0;
   });
-  if (many) titlePicker(el, 'trocar de grupo');
   const on = $('.slide:last-of-type [aria-pressed="true"]', layer); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
 }
 
@@ -178,7 +171,7 @@ function matchPage(id, back) {
     if (act === 'image') return saveImage(m);
     if (!Grupo.edits(id)) return again(); // o prazo acabou com a tela aberta
     if (act === 'edit') return editPage(id, again);
-    Grupo.drop(id); hist.erased = id; historyPage();
+    Grupo.drop(id); hist.erased = id; hist.tab = 'partidas'; historyPage();
   });
 }
 function balladPage(id, back) {
