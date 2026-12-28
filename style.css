@@ -618,16 +618,25 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .trio .sweep{gap:6px;font-size:var(--t2)}
 .trio{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
 .loom{flex:none;display:block;width:100%;max-width:420px;height:auto;align-self:center;border-radius:24px;background:var(--card);touch-action:none;cursor:pointer}
-.loom .cord{stroke:#6F6884;stroke-width:1.500;opacity:.55}
-.loom .root{stroke:var(--paper);stroke-width:2;opacity:.6}
-.loom .link{fill:none;stroke:var(--a);stroke-width:3;stroke-linejoin:round;opacity:.45}
-.loom .bead{outline:none}
-.loom .bead circle{fill:var(--a);transform-box:fill-box;transform-origin:center}
-.loom .bead:focus-visible circle{stroke:#fff;stroke-width:3}
-.loom.blank .bead circle{fill:var(--card);stroke:var(--a);stroke-width:2.500;stroke-dasharray:5 5}
-.loom.blank .link{opacity:.2}
+.side .loom{width:auto;height:min(calc(58vh / var(--u)),420px);max-width:100%;justify-self:center}
+.side .flow:has(.loom){align-content:start;grid-template-rows:none;grid-auto-rows:max-content}
+.side .flow:has(.loom)>:is(p,.pairBtns){grid-column:1/-1}
+.loom .beat{fill:#fff;opacity:.035}
+.loom .head{fill:var(--a);opacity:0}
+.loom .head.on{opacity:.22}
+.loom .count{font:800 13px Bricolage,system-ui,sans-serif;fill:var(--paper);text-anchor:middle}
+.loom .count.off{fill:#7A748A;font-weight:600}
+.loom .staff{stroke:#6F6884;stroke-width:1.500}
+.loom .stem{fill:none;stroke:var(--a);stroke-width:2.500;stroke-linecap:round}
+.loom .note,.loom .dotted{fill:var(--a)}
+.loom .note.open{fill:var(--card);stroke:var(--a);stroke-width:3}
+.loom .cursor{fill:none;stroke:#fff;stroke-width:2.500}
+.loom .hint{font:600 15px Bricolage,system-ui,sans-serif;fill:var(--muted);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:8px}
+.loom:focus{outline:none}
+.loom:focus-visible{box-shadow:0 0 0 3px var(--paper)}
+.loom [data-c]{transform-box:fill-box;transform-origin:center}
 @media (prefers-reduced-motion:no-preference){.loom .live{animation:bead .35s ease-out}}
-@keyframes bead{0%{scale:1.500}100%{scale:1}}
+@keyframes bead{0%{scale:1.250}100%{scale:1}}
 .film{box-shadow:0 0 0 2px #35303F;flex:none;display:block;align-self:center;height:min(calc(58vh / var(--u)),640px);aspect-ratio:9/16;border-radius:24px;background:var(--bg)}
 .side .flow>:is(.ballad,.loom,.film,.fame){grid-column:1/-1}
 

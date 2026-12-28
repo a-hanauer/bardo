@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 90; // a mesma do CACHE em sw.js
+const VERSION = 91; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1103,7 +1103,7 @@ function profilePage(back, { msg = '' } = {}) {
   const s = Grupos.self, names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
   const el = screen({ title: 'Meu perfil', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}
-    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('arms').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
+    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('arms').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
     <p>${!s ? 'Escreva seu nome para criar o perfil.' : names.length ? `Vale em ${names.length > 1 ? `todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + ' e nos próximos grupos em que você entrar'}. As vitórias ficam separadas, em cada grupo.` : 'Vale em todos os grupos em que você entrar.'}</p>` }, b => {
     if (b.dataset.act === 'arms') return bannerPage(null, () => profilePage(back));
     if (b.dataset.act === 'decks') { const at = Grupo.id; Grupos.use('local'); decksPage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }

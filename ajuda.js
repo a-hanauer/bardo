@@ -70,7 +70,7 @@ const Ajuda = (() => {
     ['Grupo', [
       ['lista', 'Jogadores', 'Na tela inicial, toque num lugar da mesa para escolher quem senta ali e a cor. Quem é novo entra pela pílula Adicionar. Se a pessoa já estiver em outro lugar, os dois trocam. O botão do centro muda o formato da mesa.'],
       ['decks', 'Comandantes e decks', 'Depois de escolher a pessoa, diga com qual comandante ela joga. Os que já jogaram aparecem prontos, e um ícone ao lado do nome marca quem já escolheu. Na dúvida, toque em Sortear. Para adicionar, remover ou ver como cada deck vai, abra Comandantes no perfil ou na página do jogador.'],
-      ['pauta', 'Seu tema', 'No seu perfil, em Ajustes, componha as cinco notas que soam quando a sua vida muda. Antes da primeira jogada, deslize o dedo nas cordas do centro para tocar o tema de cada um.'],
+      ['pauta', 'Seu tema', 'No seu perfil, em Ajustes, componha a melodia que soa quando a sua vida muda: quatro batidas, com contratempo e até duas notas juntas. Antes da primeira jogada, deslize o dedo nas cordas do centro para tocar o tema de cada um.'],
       ['grupo', 'Mesmo grupo, vários celulares', 'Na aba Grupo, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
       ['escolha', 'De qual grupo é a partida?', 'O nome no alto da tela inicial é o grupo da partida: toque para trocar. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]

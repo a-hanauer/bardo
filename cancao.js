@@ -2,7 +2,8 @@
 
 // A frase de cada lugar: a que a pessoa compôs no perfil, ou a do assento
 const manaOf = i => [...new Set(seatCards(i).flatMap(t => [...(Cartas.read(t).c || '')]))].join('');
-const themeOf = i => { const p = Grupos.all[matchSpace()].find(rawName(i)); return p && p.tune || PHRASES[i]; };
+const withBeat = p => p.beat ? Object.assign([...p.tune], { score: p.beat }) : p.tune;
+const themeOf = i => { const p = Grupos.all[matchSpace()].find(rawName(i)); return p && p.tune ? withBeat(p) : PHRASES[i]; };
 // Alguém por um fio: a música da mesa escurece
 const gloomy = () => totals().some(p => !p.out && danger(p).level > 0);
 const champion = () => state.result && state.result.at === state.events.length ? state.result.winner : alive().length === 1 ? alive()[0] : -1;
@@ -85,43 +86,68 @@ function bindSong() { // chamada pelo app quando a mesa já existe
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cord.addEventListener(t, e => { if (strum && strum.id === e.pointerId) strum = null; }));
 }
 
-/* ---------- Compor o próprio tema: treze cordas, cinco notas ---------- */
-const miniTune = (tune, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${tune.map((d, i) => `<circle cx="${6 + i * 10}" cy="${21 - d * 1.500}" r="3" fill="${c}"/>`).join('')}</svg>`;
+/* ---------- Compor o próprio tema: uma pauta de quatro batidas, com contratempo e até duas notas juntas ---------- */
+const miniTune = (p, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${Trilha.score(withBeat(p)).map(([at, d]) => `<circle cx="${4 + at * 6.2}" cy="${21 - d * 1.500}" r="2.700" fill="${c}"/>`).join('')}</svg>`;
 const SINGER = { violino: 'o violino', trompas: 'a trompa', cellos: 'o violoncelo', oboe: 'o oboé', flauta: 'a flauta', alaude: 'o alaúde', clarineta: 'a clarineta', trompete: 'o trompete' };
 function themePage(id, back) {
-  const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 300, X = i => 38 + i * 66, Y = d => H - 18 - d * 22;
-  const hold = tune => me ? Grupos.setSelf({ tune }) : Grupo.edit(p.id, { tune }); // o tema de quem usa o aparelho é parte do perfil
+  const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 304, X = c => 40 + c * 37, Y = d => H - 36 - d * 19, NOTES = ['1', 'e', '2', 'e', '3', 'e', '4', 'e'];
+  const hold = to => me ? Grupos.setSelf(to) : Grupo.edit(p.id, to); // o tema de quem usa o aparelho é parte do perfil
   const deck = Decks.of(p.id).filter(d => d.c && d.c.some(t => Cartas.read(t).c)).sort((a, b) => b.games - a.games)[0], voice = Trilha.cast([deck ? deck.c.map(t => Cartas.read(t).c || '').join('') : ''], 1)[0].voice;
-  let tune = p.tune ? [...p.tune] : [6, 6, 6, 6, 6], own = !!p.tune, timers = [];
-  const el = screen({ title: me ? 'Meu tema' : `Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>Cinco notas que soam quando a vida de ${me ? 'você' : esc(p.name)} muda. Deslize o dedo pelas cordas.</p>
-    <svg class="loom" viewBox="0 0 ${W} ${H}" role="group" aria-label="Notas do tema">
-      ${Array.from({ length: 13 }, (_, d) => `<path class="cord${d % 6 ? '' : ' root'}" data-d="${d}" d="M10 ${Y(d)}H${W - 10}"/>`).join('')}
-      <path class="link"/>${tune.map((_, i) => `<g class="bead" tabindex="0" role="slider" aria-label="Nota ${i + 1}" aria-valuemin="1" aria-valuemax="13" data-n="${i}"><circle r="13"/></g>`).join('')}</svg>
+  let notes = p.tune ? Trilha.score(withBeat(p)).map(x => [x[0], x[1]]) : [], timers = [], cursor = null;
+  const el = screen({ title: me ? 'Meu tema' : `Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>Toque na pauta para pôr uma nota, arraste para mudar e toque nela para tirar. Cabem duas ao mesmo tempo.</p>
+    <svg class="loom" viewBox="0 0 ${W} ${H}" role="application" tabindex="0" aria-label="Pauta do tema. Setas movem, Enter põe ou tira a nota">
+      ${NOTES.map((n, c) => `${c % 2 ? '' : `<rect class="beat" x="${X(c) - 18}" y="22" width="37" height="${H - 44}" rx="8"/>`}<text class="count${c % 2 ? ' off' : ''}" x="${X(c)}" y="16">${n}</text>`).join('')}<rect class="head" x="0" y="22" width="37" height="${H - 44}" rx="8"/>
+      ${[2, 4, 6, 8, 10].map(d => `<path class="staff" d="M14 ${Y(d)}H${W - 10}"/>`).join('')}<g class="notes"></g></svg>
     ${cfg.sound ? '' : '<p role="status">A trilha sonora está desligada. Ligue em Ajustes para ouvir.</p>'}
-    <div class="pairBtns"><button class="sweep" data-act="play">${icon('play')}Ouvir</button><button class="sweep" data-act="win">${icon('flag')}Na vitória</button></div>
+    <div class="pairBtns trio"><button class="sweep" data-act="play">${icon('play')}Ouvir</button><button class="sweep" data-act="win">${icon('flag')}Vitória</button><button class="sweep" data-act="dice">${icon('dice')}Sortear</button></div>
     <p>Na orquestra, o tema marca ${me ? 'a sua vida, abre a sua vez e se despede se você cai' : 'a vida, abre a vez e se despede de quem cai'}. Na vitória, todos os instrumentos o tocam.${deck ? ` Com ${esc(Cartas.named(deck.c))}, quem costuma cantar é ${SINGER[voice]}.` : ' As cores do comandante escolhem quem canta.'}</p>`,
-    foot: `<button class="wide" data-act="done">Pronto</button>${own ? '<button class="wide dark" data-act="none" data-sure="Apagar o tema?" data-why="Volta a valer a frase sorteada pelo Bardo." data-yes="Apagar">Apagar o tema</button>' : ''}` }, b => {
+    foot: `<button class="wide" data-act="done">Pronto</button><div class="minor"><button data-act="none" data-sure="Apagar o tema?" data-why="Volta a valer a frase sorteada pelo Bardo." data-yes="Apagar">Apagar o tema</button></div>` }, b => {
     const act = b.dataset.act;
-    if (act === 'play') { Som.dark = false; const real = Som.rec(), gap = real ? 320 : 200; if (real) Cena.theme(tune, voice); tune.forEach((d, i) => { if (!real) Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * gap)); }); return; }
-    if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; const tale = Som.tale; Som.tale = () => ({ voice }); Som.hymn(0); Som.phrase = keep; Som.tale = tale; return; }
-    if (act === 'none') { hold(undefined); return themePage(id, back); }
+    if (act === 'dice') { if (!Som.wake()) { /* sem som, só escreve */ } chance(); keepIt(); draw(); return listen(); }
+    if (act === 'play') return notes.length ? listen() : undefined;
+    if (act === 'win') { if (!notes.length) return; const keep = Som.phrase, tale = Som.tale, mine = now(); still2(); Som.phrase = () => mine; Som.tale = () => ({ voice }); Som.hymn(0); Som.phrase = keep; Som.tale = tale; return; }
+    if (act === 'none') { hold({ tune: undefined, beat: undefined }); return themePage(id, back); }
     timers.forEach(clearTimeout); back();
   });
-  const loom = $('.loom', el), beads = [...loom.querySelectorAll('.bead')];
-  const ring = i => { const c = $(`[data-d="${tune[i]}"]`, loom), z = $('circle', beads[i]); [c, z].forEach(q => { q.classList.remove('hum', 'live'); void q.getBoundingClientRect(); }); c.classList.add('hum'); z.classList.add('live'); };
-  const draw = () => {
-    loom.classList.toggle('blank', !own);
-    $('.link', loom).setAttribute('d', 'M' + tune.map((d, i) => `${X(i)} ${Y(d)}`).join('L'));
-    beads.forEach((b, i) => { b.setAttribute('transform', `translate(${X(i)} ${Y(tune[i])})`); b.setAttribute('aria-valuenow', tune[i] + 1); });
+  const loom = $('.loom', el), box = $('.notes', loom), head = $('.head', loom), now = () => Object.assign(Trilha.five(notes), { score: notes.map(n => [...n]) });
+  const still2 = () => { timers.forEach(clearTimeout); timers = []; head.classList.remove('on'); };
+  const listen = () => {
+    still2(); Som.dark = false; if (Som.show) Som.show.stop(); const real = Som.wake() && Som.rec(), gap = (real ? Cena.PACE : .24) * 1000, row = Trilha.score(now()); if (real) Cena.theme(now(), voice); else row.forEach(([c, d, l]) => Som.pluck(d, c * gap / 1000, .75, 0, l * gap / 1000 + .3));
+    for (let c = 0; c < 8; c++) timers.push(setTimeout(() => { head.setAttribute('x', X(c) - 18); head.classList.add('on'); box.querySelectorAll(`[data-c="${c}"]`).forEach(q => { q.classList.remove('live'); void q.getBoundingClientRect(); q.classList.add('live'); }); }, c * gap)); timers.push(setTimeout(() => head.classList.remove('on'), 8 * gap));
   };
-  const set = (i, d) => { d = Math.max(0, Math.min(12, d)); if (tune[i] === d && own) return; tune[i] = d; own = true; Som.dark = false; Som.pluck(d, 0, .75); draw(); ring(i); };
-  const keepIt = () => { if (own && String(tune) !== String(p.tune)) { hold([...tune]); p.tune = [...tune]; } };
-  let held = null, spot = '';
-  const touch = e => { const r = loom.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, i = Math.max(0, Math.min(4, Math.round((x - 38) / 66))), d = Math.max(0, Math.min(12, Math.round((H - 18 - y) / 22))), key = i + ':' + d; if (key === spot) return; const first = !spot; spot = key; if (first && own && tune[i] === d) { Som.pluck(d, 0, .75); ring(i); } set(i, d); };
-  loom.addEventListener('pointerdown', e => { if (held !== null) return; held = e.pointerId; spot = ''; Som.wake(); try { loom.setPointerCapture(held); } catch (err) { /* ponteiro já solto */ } touch(e); });
-  loom.addEventListener('pointermove', e => { if (e.pointerId === held) touch(e); });
-  ['pointerup', 'pointercancel'].forEach(t => loom.addEventListener(t, e => { if (e.pointerId === held) { held = null; keepIt(); } }));
-  loom.addEventListener('keydown', e => { const b = e.target.closest('.bead'), up = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!b || !up) return; e.preventDefault(); Som.wake(); set(+b.dataset.n, tune[+b.dataset.n] + up); keepIt(); });
+  // Um começo ao acaso, mas cantável: passos curtos, tempo forte no início, e às vezes uma segunda voz no fim
+  const chance = () => { const pick = l => l[random(l.length)], cols = pick([[0, 2, 3, 4, 6], [0, 1, 2, 4], [0, 3, 4, 6, 7], [0, 2, 4, 5, 6], [0, 3, 6], [0, 1, 3, 4, 6], [0, 2, 3, 5, 6]]); let d = pick([2, 3, 4, 6, 7]); notes = cols.map((c, i) => { if (i) d = Math.max(0, Math.min(12, d + pick([-3, -2, -1, 1, 2, 3, 4]))); return [c, d]; }); if (random(2)) { const [c, x] = notes[notes.length - 1]; notes.push([c, x >= 4 ? x - 4 : x + 4]); } };
+  // Cada nota com a figura que o ritmo pede: cheia, vazada, com ponto ou com bandeirola; as duas de um tempo dividem a haste
+  const draw = () => {
+    const S = notes.length ? Trilha.score({ score: notes }) : []; let out = '';
+    for (let c = 0; c < 8; c++) {
+      const col = S.filter(x => x[0] === c); if (!col.length) continue; const l = col[0][2], ds = col.map(x => x[1]), hi = Math.max(...ds), lo = Math.min(...ds), up = (hi + lo) / 2 < 6, x = X(c), sx = x + (up ? 9.6 : -9.6), end = up ? Y(hi) - 46 : Y(lo) + 46, close = hi - lo === 1;
+      out += `<g data-c="${c}">${[0, 12].filter(d => ds.includes(d)).map(d => `<path class="staff" d="M${x - 17} ${Y(d)}H${x + 17}"/>`).join('')}${l < 8 ? `<path class="stem" d="M${sx} ${up ? Y(lo) : Y(hi)}V${end}"/>` : ''}${l === 1 ? `<path class="stem" d="M${sx} ${end}c1 ${up ? 9 : -9} 12 ${up ? 11 : -11} 9 ${up ? 23 : -23}"/>` : ''}${ds.map(d => { const nx = x + (close && d === (up ? hi : lo) ? (up ? 19 : -19) : 0); return `<ellipse class="note${l >= 4 ? ' open' : ''}" cx="${nx}" cy="${Y(d)}" rx="${l >= 4 ? 9.4 : 10.6}" ry="${l >= 4 ? 6.8 : 8}" transform="rotate(-20 ${nx} ${Y(d)})"/>${[3, 6, 7].includes(l) ? `<circle class="dotted" cx="${nx + 16}" cy="${Y(d) - (d % 2 ? 0 : 6)}" r="2.600"/>` : ''}`; }).join('')}</g>`;
+    }
+    if (cursor) out += `<ellipse class="cursor" cx="${X(cursor[0])}" cy="${Y(cursor[1])}" rx="14" ry="11"/>`;
+    if (!notes.length) out += `<text class="hint" x="${W / 2 + 4}" y="${Y(6) + 6}">Toque para começar</text>`;
+    box.innerHTML = out; $('.minor', el).hidden = !notes.length;
+  };
+  const sound = c => { Som.dark = false; notes.filter(n => n[0] === c).forEach(n => Som.pluck(n[1], 0, .7)); };
+  const keepIt = () => { const beat = notes.map(n => [...n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (JSON.stringify(beat) === JSON.stringify(p.beat || [])) return; const to = beat.length ? { tune: Trilha.five(beat), beat } : { tune: undefined, beat: undefined }; hold(to); Object.assign(p, to); };
+  const at = (c, d) => notes.findIndex(n => n[0] === c && n[1] === d), full = (c, but) => notes.filter((n, i) => n[0] === c && i !== but).length > 1;
+  // Põe a nota; se o tempo já tem duas, a mais próxima vai para lá
+  const put = (c, d) => { if (full(c)) { const k = notes.map((n, i) => [i, n]).filter(([, n]) => n[0] === c).sort((a, b) => Math.abs(a[1][1] - d) - Math.abs(b[1][1] - d))[0][0]; notes[k] = [c, d]; return k; } notes.push([c, d]); return notes.length - 1; };
+  let held = null, grab = -1, fresh = false, moved = false;
+  const spot = e => { const r = loom.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; return [Math.max(0, Math.min(7, Math.round((x - 40) / 37))), Math.max(0, Math.min(12, Math.round((H - 36 - y) / 19)))]; };
+  loom.addEventListener('pointerdown', e => {
+    if (held !== null) return; held = e.pointerId; still2(); Som.wake(); cursor = null; try { loom.setPointerCapture(held); } catch (err) { /* ponteiro já solto */ }
+    const [c, d] = spot(e), near = notes.map((n, i) => [i, n]).filter(([, n]) => n[0] === c && Math.abs(n[1] - d) < 2).sort((a, b) => Math.abs(a[1][1] - d) - Math.abs(b[1][1] - d))[0]; moved = false; fresh = !near;
+    grab = near ? near[0] : put(c, d); sound(c); draw();
+  });
+  loom.addEventListener('pointermove', e => { if (e.pointerId !== held || grab < 0) return; const [c, d] = spot(e), n = notes[grab]; if (n[0] === c && n[1] === d || at(c, d) >= 0 || full(c, grab)) return; if (!fresh && !moved && n[0] === c && Math.abs(n[1] - d) < 2 && !drifted(e)) return; moved = true; notes[grab] = [c, d]; sound(c); draw(); });
+  let from = null; loom.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; }, true); const drifted = e => from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 9; // um toque trêmulo não arrasta
+  ['pointerup', 'pointercancel'].forEach(t => loom.addEventListener(t, e => { if (e.pointerId !== held) return; held = null; if (t === 'pointerup' && !fresh && !moved && grab >= 0) notes.splice(grab, 1); grab = -1; keepIt(); draw(); }));
+  loom.addEventListener('keydown', e => {
+    const go = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!go && !['Enter', ' '].includes(e.key)) return; e.preventDefault(); Som.wake(); cursor = cursor || [0, 6];
+    if (go) cursor = [Math.max(0, Math.min(7, cursor[0] + go[0])), Math.max(0, Math.min(12, cursor[1] + go[1]))]; else { const k = at(...cursor); if (k >= 0) notes.splice(k, 1); else { put(...cursor); sound(cursor[0]); } keepIt(); } draw();
+  });
+  loom.addEventListener('blur', () => { if (cursor) { cursor = null; draw(); } });
   draw();
 }
 

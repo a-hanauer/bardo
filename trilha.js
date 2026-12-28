@@ -5,6 +5,11 @@ const Trilha = (() => {
   const MODES = { eolio: [0, 2, 3, 5, 7, 8, 10], dorico: [0, 2, 3, 5, 7, 9, 10], frigio: [0, 1, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10], harmonico: [0, 2, 3, 5, 7, 8, 11], mixolidio: [0, 2, 4, 5, 7, 9, 10], lidio: [0, 2, 4, 6, 7, 9, 11], maior: [0, 2, 4, 5, 7, 9, 11] };
   const mod = (a, n) => ((a % n) + n) % n, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const HEX = [0, 1, 2, 3, 4, 6], deg = d => HEX[mod(d, 6)] + 7 * Math.floor(d / 6); // o tema da pessoa tem seis notas por oitava; aqui viram graus da escala de sete
+  /* O tema de alguém: cinco notas de referência (tune) e, para quem compôs na pauta, as notas com ritmo em tune.score: [colcheia de 0 a 7, nota de 0 a 12].
+     score devolve [colcheia, nota, duração]; tops, só a melodia de cima, na ordem */
+  const score = tune => { const all = (tune.score || tune.map((d, i) => [i, d])).slice().sort((a, b) => a[0] - b[0] || b[1] - a[1]), at = [...new Set(all.map(x => x[0]))]; return all.map(([c, d]) => [c, d, (at[at.indexOf(c) + 1] || 8) - c]); };
+  const tops = tune => { const seen = new Set(); return score(tune).filter(x => !seen.has(x[0]) && seen.add(x[0])).map(x => x[1]); };
+  const five = notes => { const t = tops({ score: notes }); return [0, 1, 2, 3, 4].map(i => t[Math.round(i * (t.length - 1) / 4)]); }; // o resumo que o resto da música usa
   function rng(seed) { let s = (Math.floor(seed) ^ 0x9e3779b9) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const shift = seed => Math.floor(rng(seed)() * 7) - 3; // o tom desta partida, a até três semitons do ré
   const TONES = ['Dó', 'Dó sustenido', 'Ré', 'Mi bemol', 'Mi', 'Fá', 'Fá sustenido', 'Sol', 'Lá bemol', 'Lá', 'Si bemol', 'Si'];
@@ -105,7 +110,12 @@ const Trilha = (() => {
       if (!row.length) return; const [a, b] = RANGE[inst], mean = row.reduce((s, q) => s + q[1], 0) / row.length, up = 12 * Math.round(((a * .42 + b * .58) - mean) / 12), soft = PLUCK.includes(inst);
       row.forEach(([at, m, len], i) => { let k = m + up; while (k < a) k += 12; while (k > b) k -= 12; put(inst, k, t + at, v * (i ? .9 : 1), len + (soft ? 1.4 : .16), { att: soft ? 0 : i ? .07 : .12, ...x }); if (inst === 'alaude' && len > o.e * 2.5) for (let j = 1; j * o.e / 2 < len - .05; j++) put(inst, k, t + at + j * o.e / 2, v * (.36 + .24 * j * o.e / 2 / len), .4, { ...x, tight: 1 }); });
     };
-    const motif = (tune, mode, t, gap, count = 5) => tune.slice(0, count).map((d, i) => [t + i * gap, o.tonic + 12 + semi(mode, deg(d)), i === count - 1 ? gap * 2.4 : gap]);
+    const motif = (tune, mode, t, gap, count = 5) => {
+      if (!tune.score) return plain(tune, mode, t, gap, count);
+      let row = score(tune); const at = [...new Set(row.map(x => x[0]))]; if (at.length > count && count < 5) row = row.filter(x => x[0] <= at[count - 1]).map(x => [x[0], x[1], Math.min(x[2], 3)]);
+      const from = count < 5 ? row[0][0] : 0, u = gap * (count - 1 + 2.4) / (count < 5 ? Math.max(3, Math.max(...row.map(x => x[0] + x[2])) - from) : 8); return row.map(([c, d, l]) => [t + (c - from) * u, o.tonic + 12 + semi(mode, deg(d)), l * u]);
+    };
+    const plain = (tune, mode, t, gap, count) => tune.slice(0, count).map((d, i) => [t + i * gap, o.tonic + 12 + semi(mode, deg(d)), i === count - 1 ? gap * 2.4 : gap]);
     return { put, semi, hit, chordOf, voices, near, pad, run, sing, four, motif };
   }
 
@@ -174,6 +184,7 @@ const Trilha = (() => {
   // A melodia: o tema da pessoa, conduzido pelas notas do acorde (musica.js). No acorde de casa, o tema aparece inteiro, como ela o compôs
   function tuneOver(o, D, mode, tune, cell, c, prev, whole) {
     const row = whole ? null : Musica.line(tune, cell, c, prev, o.S.strong, null), len = (j, at) => ((at[j + 1] === undefined ? o.n : at[j + 1]) - at[j]) * o.e; if (row) return [row[row.length - 1], row.map((d, j) => [cell[j] * o.e, o.tonic + D.semi(mode, d), len(j, cell)])];
+    if (tune.score) { const S = score(tune), snap = c => Math.round(c * o.n / 8 * 2) / 2, top = S.filter((x, i) => !i || x[0] !== S[i - 1][0]); return [mod(deg(top[top.length - 1][1]), 7) + 7, S.map(([c, d, l]) => [snap(c) * o.e, o.tonic + D.semi(mode, 7 + deg(d)), (snap(c + l) - snap(c)) * o.e])]; } // com o ritmo que a pessoa escreveu
     const at = { 8: [0, 2, 3, 4, 6], 6: [0, 1, 2, 3, 4], 7: [0, 1, 2, 4, 5], 10: [0, 2, 3, 6, 8] }[o.n], line = tune.map(d => 7 + deg(d)); return [mod(line[4], 7) + 7, line.map((d, j) => [at[j] * o.e, o.tonic + D.semi(mode, d), len(j, at)])];
   }
   // Quem canta o quê, conforme a orquestra enche
@@ -298,5 +309,5 @@ const Trilha = (() => {
   function stop(s = 1) { if (!bed) return; const b = bed; bed = null; clearInterval(b.timer); clearTimeout(b.back); clearTimeout(b.wait); b.bus.fade(0, s); setTimeout(() => b.bus.end(), s * 1000 + 2500); }
   // As seis notas da escala que está soando, para o toque de cada um cair dentro dela
   const steps = () => bed && !bed.hushed && bed.mode ? HEX.map(d => MODES[bed.mode][d]) : null;
-  return { STYLES, write, anthem, read, cast, shift, tense, hush, duck, stop, setup, desk, deg, steps, RANGE, get bed() { return bed && !bed.asleep && !bed.hushed ? bed : null; } };
+  return { STYLES, score, tops, five, write, anthem, read, cast, shift, tense, hush, duck, stop, setup, desk, deg, steps, RANGE, get bed() { return bed && !bed.asleep && !bed.hushed ? bed : null; } };
 })();
