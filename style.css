@@ -650,11 +650,13 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .seat.on{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 8px var(--bg)}
 .shape{position:absolute;left:50%;translate:-50% -50%;width:58px;height:58px;border-radius:29px;background:#fff;color:var(--ink);border:4px solid var(--bg);display:grid;place-items:center}
 .shape .ic{width:26px;height:26px}
-.rules{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rules{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rules button{height:80px;border-radius:20px;background:var(--card);display:grid;grid-template-rows:32px auto;place-content:center;justify-items:center;align-items:center;gap:6px;font-size:var(--t1);font-weight:800;line-height:1;color:#CFCAD9;white-space:nowrap}
 .rules b{font-family:Numeros,Titulo,serif;font-weight:900;font-size:var(--t5);line-height:1;color:var(--paper)}
 .rules .ic{width:28px;height:28px;color:#FEC93C}
 .rules .off,.rules .off .ic{color:#7A748A}
+.rules span{position:relative;display:grid;place-items:center}
+.rules .off span::after{content:'';position:absolute;width:36px;height:2.500px;border-radius:2px;background:currentColor;box-shadow:0 0 0 2.500px var(--card);transform:rotate(-45deg)}
 .paused.slim{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 20px}
 .paused.slim b{display:block;font-family:Titulo,serif;font-weight:900;font-size:var(--t3);line-height:1.25;color:var(--paper);white-space:nowrap}
 .paused.slim small{display:block;font-size:var(--t1);color:var(--muted)}

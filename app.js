@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 88; // a mesma do CACHE em sw.js
+const VERSION = 89; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -906,6 +906,7 @@ Object.assign(ICONS, {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', staff: '<path d="M6 3v18M12 3v18M18 3v18"/><g class="solid"><circle cx="6" cy="15" r="3"/><circle cx="12" cy="8" r="3"/><circle cx="18" cy="13" r="3"/></g>',
   finger: '<path d="M9 12V5a2 2 0 014 0v6l4.500 1a2 2 0 011.600 2.300L18 21H9.500L5 15.500a1.800 1.800 0 012.700-2.400z"/>',
   share: '<path d="M12 15V3M7.500 7L12 2.800 16.500 7M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', play: '<path d="M7 4.500l12 7.500-12 7.500z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+  arms: '<path d="M6 3h12v18l-6-4.500L6 21z"/><path d="M12 3v13.500"/>', crown: '<path d="M4 18.500h16M4.500 15L3 6.500l5 3.500 4-6 4 6 5-3.500L19.500 15z"/>',
   sound: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500zM16.500 9a4.500 4.500 0 010 6M19 6a9 9 0 010 12"/>',
   zeros: '<circle cx="4.500" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.500" cy="12" r="2"/>', turn: '<path d="M20 12a8 8 0 11-2.500-5.800M20 3v4.500h-4.500"/>',
   note: '<path d="M9 18V5.500l10-2V16"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
@@ -1102,7 +1103,7 @@ function profilePage(back, { msg = '' } = {}) {
   const s = Grupos.self, names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
   const el = screen({ title: 'Meu perfil', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}
-    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
+    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('arms').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s.tune, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
     <p>${!s ? 'Escreva seu nome para criar o perfil.' : names.length ? `Vale em ${names.length > 1 ? `todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + ' e nos próximos grupos em que você entrar'}. As vitórias ficam separadas, em cada grupo.` : 'Vale em todos os grupos em que você entrar.'}</p>` }, b => {
     if (b.dataset.act === 'arms') return bannerPage(null, () => profilePage(back));
     if (b.dataset.act === 'decks') { const at = Grupo.id; Grupos.use('local'); decksPage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
@@ -1373,6 +1374,7 @@ function settings(where = 'lista') {
     else if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; layout(); update(); }
     else if (d.set === 'sound') setSound(+d.v);
     else if (d.set) {
+      if (d.set === 'turnMode' && d.v !== 'off') cfg.turnLast = d.v;
       cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       update();
     }
