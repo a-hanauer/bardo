@@ -38,7 +38,7 @@ function chartOf(m) {
   if (m.rows.length < 2) return '';
   const W = 340, H = 220, c = plot(m, W, H, 12), order = [...c.lines].sort((a, b) => (a.i === m.winner) - (b.i === m.winner));
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vida de cada jogador durante a partida">
-      ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${v}</text>`).join('')}
+      ${c.marks.map(v => `<path class="grid" d="M12 ${c.y(v)}H${W - 12}"/><text x="${W - 12}" y="${c.y(v) + (v ? 14 : -5)}" text-anchor="end">${String(v).replace('.', ',')}</text>`).join('')}
       ${order.map(l => `<path d="M${l.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" stroke="${m.colors[l.i]}" stroke-width="${l.i === m.winner ? 6 : 4}"/>`).join('')}
       ${c.lines.map(l => { const [x, y] = l.pts[l.pts.length - 1]; return l.gone ? `<g transform="translate(${x} ${y})"><circle r="10" fill="${m.colors[l.i]}"/><path class="skull" transform="translate(-6.500 -6.500) scale(.54)" fill-rule="evenodd" d="${GLYPHS.skull}"/></g>` : `<circle cx="${x}" cy="${y}" r="7" fill="${m.colors[l.i]}"/>`; }).join('')}</svg>`;
 }
@@ -126,15 +126,17 @@ function records(list) {
   if (known.length > 2) out.push([null, Math.round(100 * known.filter(g => g.winner === g.starter).length / known.length) + '%', 'das vezes, quem começou venceu']);
   return out.length ? `<h2>Recordes</h2><div class="records">${out.map(([g, n, text, c]) => `<${g ? `button data-open="${g.id}"` : 'div'}><b ${c ? `style="color:${c}"` : ''}>${n}</b><small>${text}</small></${g ? 'button' : 'div'}>`).join('')}</div>` : '';
 }
-// O topo das Estatísticas é o estandarte de quem lidera, deitado: as duas cores e o símbolo sobre a costura. No empate, as bandeiras lado a lado
+// O estandarte deitado, em cartão: as duas cores e o símbolo sobre a costura
+const reign = (tag, attr, a, title, line, strong) => `<${tag} class="reign" ${attr} style="--b1:${a.color};--b2:${deep(a.two)}"><span><b>${title}</b>${line ? `<small>${line}</small>` : ''}${strong ? `<small class="now-line">${strong}</small>` : ''}</span>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M-8-8h32v64h-32z" fill="${deep(a.two)}" mask="url(#ins-${a.ins})"/><path d="M24-8h32v64h-32z" fill="${a.color}" mask="url(#ins-${a.ins})"/></svg></${tag}>`;
+// O topo das Estatísticas: quem lidera. No empate, as bandeiras lado a lado
 function leaders(lead, rank, of) {
   if (!lead.length) return '';
   const names = lead.map(p => esc(brief(p.name))), many = n => `${n} ${n > 1 ? 'vitórias' : 'vitória'}`;
   if (lead.length > 1) return `<div class="reign tied"><span><b>Empate na ponta</b><small>${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}</small><small>${many(lead[0].wins)} cada em ${of}</small></span><i>${lead.slice(0, 4).map(banner).join('')}</i></div>`;
   const p = lead[0], a = arms(p), next = rank[1], gap = next ? p.wins - next.wins : 0;
   const now = p.streak > 1 ? `${p.streak} seguidas até agora` : next ? `${many(gap)} à frente de ${esc(brief(next.name))}` : '';
-  return `<button class="reign" data-who="${p.id}" style="--b1:${a.color};--b2:${deep(a.two)}"><span><b>${names[0]} lidera</b><small>${many(p.wins)} em ${of}</small>${now ? `<small class="now-line">${now}</small>` : ''}</span>
-    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M-8-8h32v64h-32z" fill="${deep(a.two)}" mask="url(#ins-${a.ins})"/><path d="M24-8h32v64h-32z" fill="${a.color}" mask="url(#ins-${a.ins})"/></svg></button>`;
+  return reign('button', `data-who="${p.id}"`, a, `${names[0]} lidera`, `${many(p.wins)} em ${of}`, now);
 }
 function board(list) {
   const s = Grupo.stats(list), titles = epithets(Grupo), rank = Object.keys(s).map(id => ({ ...Grupo.people[id], ...s[id] })).filter(p => !p.gone).sort((a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name));
@@ -167,6 +169,13 @@ function historyPage() {
 }
 
 /* ---------- Uma partida ---------- */
+// O cartão de quem venceu. A cor viva é a que a pessoa usou na mesa, a mesma do gráfico: se jogou com a reserva, as duas trocam de lado
+function winnerCard(g, who) {
+  const i = g.winner, p = i >= 0 && g.ids[i] && Grupo.real(g.ids[i]), low = i >= 0 && g.low >= 1 && g.low <= 10 ? `caiu até ${g.low} de vida` : '', cmd = i >= 0 && esc(Cartas.named((g.cmds || [])[i]));
+  if (!p) return `<div class="fame"><b>${i < 0 ? 'Empate' : who[i] + ' venceu'}</b>${low ? `<small>${low}</small>` : ''}</div>`;
+  const a = arms(p), c = g.colors[i];
+  return reign('div', '', { ins: a.ins, color: c, two: c === a.color ? a.two : a.color }, `${seatName(g, i)} venceu`, cmd ? `com ${cmd}` : '', low);
+}
 let seen = {}; // a partida aberta, para redesenhar quando chega novidade do grupo
 function matchPage(id, back) {
   seen = { id, back }; const g = Grupo.games[id], m = savedMatch(g), at = Grupo.places(g), who = m.names.map(esc), order = g.names.map((_, i) => i).sort((a, b) => at ? at[a] - at[b] : (b === g.winner) - (a === g.winner) || g.lives[b] - g.lives[a]);
@@ -174,7 +183,7 @@ function matchPage(id, back) {
   const how = i => { const c = esc(Cartas.named((g.cmds || [])[i])), f = i === g.winner ? '' : fell(i); return [c, f].filter(Boolean).join(', '); };
   const left = Grupo.manages() ? 0 : Grupo.left(id), can = Grupo.edits(id);
   screen({ title: 'Partida', note: `${when(g)}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}`, tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], back,
-    body: `<div class="fame"><b>${g.winner < 0 ? 'Empate' : who[g.winner] + ' venceu'}</b>${g.winner >= 0 && g.low >= 1 && g.low <= 10 ? `<small>chegou a ficar com ${g.low} de vida</small>` : ''}</div>${chartOf(m)}
+    body: `${winnerCard(g, who)}${chartOf(m)}
       <div class="group">${order.map(i => { const text = how(i); return `<div class="line"><u class="crest num" style="--c:${g.colors[i]}">${at ? at[i] + 'º' : i === g.winner ? glyph('monarch') : ''}</u><span>${who[i]}${text ? `<small>${text}</small>` : ''}</span><b class="finale">${minus(g.lives[i])}</b></div>`; }).join('')}</div>
       <div class="pairBtns">${g.song ? `<button class="sweep" data-act="song">${icon('scroll')}Ler a balada</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button></div>
       ${left ? `<p>Você salvou esta partida e pode corrigi-la por mais ${Math.ceil(left / 60000)} min.</p>` : ''}`,
