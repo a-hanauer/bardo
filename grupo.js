@@ -16,6 +16,8 @@ const Space = {
       if (!g.id) { old = true; g = { ...g, id: 'g' + g.t, u: g.t, ids: this.seats(g.names, g.colors, g.t) }; this.mark('games', g.id); } // versões antigas não ligavam a partida aos jogadores
       this.games[g.id] = g;
     });
+    // Quais partidas o banco já tem: as novas vão assinadas por quem salvou, as outras não
+    if (!this.sync.up) this.sync.up = Object.fromEntries(Object.keys(this.games).filter(id => !this.sync.dirty['games/' + id]).map(id => [id, 1]));
     this.status = this.sync.code ? 'wait' : 'off';
     if (old) this.store();
     return this;
@@ -55,15 +57,27 @@ const Space = {
   isOwner() { return !!this.sync.made; },
   hasOwner() { return !!this.sync.made || !!(this.games.info || {}).key; },
   async lock(code) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.id + ':' + code.toUpperCase().replace(/[^A-Z0-9]/g, ''))); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); },
+  newKey() { return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => this.letters[b % 32]).join(''); },
   // O grupo guarda só a marca do código, nunca o código
   async guard() {
     if (!this.sync.made || !(this.games.info || {}).title || this.games.info.key) return;
-    this.sync.key = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => this.letters[b % 32]).join('');
+    this.sync.key = this.newKey();
     this.touch('games', { ...this.games.info, key: await this.lock(this.sync.key) });
   },
+  // Tranca o grupo no banco e apresenta o código do dono, uma vez por aparelho. Daí em diante o próprio banco recusa edição de quem não é dono
+  async seal(base, auth) {
+    const uid = this.uid(auth); if (!this.sync.made || !this.sync.key || !uid || this.sync.sealed === uid) return;
+    const put = (path, fields, more) => this.call(this.url('', ':commit'), { writes: [{ update: { name: this.root + path, fields }, ...more }] }, auth);
+    if (!this.sync.locked) {
+      try { await put(base, { key: { stringValue: await this.lock(this.sync.key) } }, { updateMask: { fieldPaths: ['key'] }, currentDocument: { exists: true } }); } catch (e) { if (e.status !== 403) throw e; } // já estava trancado
+      this.sync.locked = true; this.store();
+    }
+    try { await put(`${base}/owners/${uid}`, { k: { stringValue: this.sync.key } }); this.sync.sealed = uid; this.store(); } catch (e) { if (e.status !== 403) throw e; this.error = e; }
+  },
+  uid(token) { try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id || null; } catch (e) { return null; } },
   async claim(code) {
     if ((this.games.info || {}).key !== await this.lock(code)) return false;
-    this.sync.made = true; this.sync.key = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.store(); if (this.sync.me) this.setMe(this.sync.me); return true;
+    this.sync.made = true; this.sync.key = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.store(); if (this.sync.me) this.setMe(this.sync.me); this.soon(); return true;
   },
   manages() { return !this.sync.code || this.isOwner(); }, // sem grupo, o aparelho é de quem usa
   // Duas pessoas na mesma partida não podem ser a mesma
@@ -151,30 +165,41 @@ const Space = {
     try {
       const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0, refused = false;
       for (const kind of ['players', 'games']) news += await this.pull(kind, base, auth);
-      this.unify(); await this.guard();
+      this.unify(); await this.guard(); await this.seal(base, auth);
       const todo = Object.keys(this.sync.dirty);
       for (let i = 0; i < todo.length; i += 100) {
         const part = todo.slice(i, i + 100), sent = {};
         const writes = part.map(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x) return null; sent[k] = x.u;
-          return { update: { name: `${this.root}${base}/${kind}/${id}`, fields: { d: { stringValue: JSON.stringify(x) }, u: { integerValue: String(x.u) } } }, updateTransforms: this.stamp }; }).filter(Boolean);
+          const w = { update: { name: `${this.root}${base}/${kind}/${id}`, fields: { d: { stringValue: JSON.stringify(x) }, u: { integerValue: String(x.u) } } }, updateMask: { fieldPaths: ['d', 'u'] }, updateTransforms: this.stamp };
+          return kind === 'games' && x.names && !this.sync.up[id] ? this.sign(w, this.uid(auth)) : w; }).filter(Boolean);
         const send = list => this.call(this.url('', ':commit'), { writes: list }, auth);
         const no = e => e.status === 400 || e.status === 403;
         // Se o banco recusar o lote, vai um por um: um registro ruim não segura os outros. Partida grande demais vai sem o gráfico, e em último caso só com o resultado
         const one = async w => {
           const d = JSON.parse(w.update.fields.d.stringValue), less = [{}, { curve: undefined }, { curve: undefined, outs: undefined, cmds: undefined, pace: undefined, song: undefined }].slice(0, d.names ? 3 : 1);
-          for (let k = 0; k < less.length; k++) try { return await send([{ ...w, update: { ...w.update, fields: { ...w.update.fields, d: { stringValue: JSON.stringify({ ...d, ...less[k] }) } } } }]); } catch (e) { if (!no(e) || k === less.length - 1) throw e; }
+          const forms = less.flatMap(cut => [w, ...(w.update.fields.by ? [this.unsign(w)] : [])].map(v => ({ ...v, update: { ...v.update, fields: { ...v.update.fields, d: { stringValue: JSON.stringify({ ...d, ...cut }) } } } })));
+          for (let k = 0; k < forms.length; k++) try { return await send([forms[k]]); } catch (e) { if (!no(e) || k === forms.length - 1) throw e; }
         };
         if (writes.length) try { await send(writes); } catch (e) {
           if (!no(e)) throw e;
-          for (const w of writes) try { await one(w); } catch (z) { if (!no(z)) throw z; this.error = z; refused = true; delete sent[w.update.name.split('/').slice(-2).join('/')]; }
+          for (const w of writes) try { await one(w); } catch (z) { if (!no(z)) throw z; if (await this.restore(w, auth)) { news++; continue; } this.error = z; refused = true; delete sent[w.update.name.split('/').slice(-2).join('/')]; }
         }
-        part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x || sent[k] && x.u === sent[k]) delete this.sync.dirty[k]; });
+        part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (kind === 'games' && sent[k]) this.sync.up[id] = 1; if (!x || sent[k] && x.u === sent[k]) delete this.sync.dirty[k]; });
       }
       this.sync.at = Date.now(); this.status = refused ? 'error' : 'ok'; this.store();
       if (news) this.onChange(true, this);
     } catch (e) { this.status = navigator.onLine === false || !e.status ? 'offline' : 'error'; this.error = e; }
     this.busy = false; this.onChange(false, this);
     if (this.again) { this.again = false; this.soon(); }
+  },
+  sign(w, uid) { if (!uid) return w; const { updateMask, ...all } = w; return { ...all, update: { ...w.update, fields: { ...w.update.fields, by: { stringValue: uid } } }, updateTransforms: [...this.stamp, { fieldPath: 'c', setToServerValue: 'REQUEST_TIME' }] }; },
+  unsign(w) { const { by, ...fields } = w.update.fields; return { update: { ...w.update, fields }, updateMask: { fieldPaths: ['d', 'u'] }, updateTransforms: this.stamp }; },
+  // O banco recusou a mudança de quem não é dono (o prazo passou, por exemplo): volta a valer o que está no grupo
+  async restore(w, auth) {
+    const [kind, id] = w.update.name.split('/').slice(-2); if (kind !== 'games' || this.isOwner()) return false;
+    let x; try { x = this.clean(kind, (await this.call(this.url(w.update.name.slice(this.root.length)), null, auth)).fields.d.stringValue); } catch (e) { if (e.status === 404 || e.status === 403) return false; throw e; }
+    if (!x) return false;
+    this.games[id] = x; this.sync.up[id] = 1; delete this.sync.dirty[kind + '/' + id]; return true;
   },
   async pull(kind, base, auth) {
     let news = 0;
@@ -185,6 +210,7 @@ const Space = {
       const docs = rows.filter(r => r.document);
       docs.forEach(({ document: { name: path, fields } }) => {
         this.sync.since[kind] = [fields.s.timestampValue, path];
+        if (kind === 'games') this.sync.up[path.split('/').pop()] = 1;
         const x = this.clean(kind, fields.d.stringValue), box = kind === 'players' ? this.people : this.games;
         if (x && (!box[x.id] || x.u > box[x.id].u)) { box[x.id] = x; delete this.sync.dirty[kind + '/' + x.id]; news++; }
       });
@@ -245,9 +271,9 @@ const Grupos = {
   mine() { for (const id of this.ids) { const p = this.all[id].me(); if (p) return p; } return null; }, // como a pessoa se chama nos outros grupos
   enter(code, made) { const g = this.open(code, { sync: { code, made } }); this.ids.push(code); this.store(); g.store(); return this.use(code); },
   async create(title) {
-    const S = Space, code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => S.letters[b % 32]).join('');
-    await S.call(S.url('', ':commit'), { writes: [{ update: { name: `${S.root}/groups/${code}`, fields: {} }, updateTransforms: S.stamp, currentDocument: { exists: false } }] }, await S.token());
-    const g = this.enter(code, true); g.rename(title); await g.run(); return g;
+    const S = Space, key = S.newKey(), code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => S.letters[b % 32]).join(''), mark = await S.lock.call({ id: code }, key); // o grupo já nasce trancado
+    await S.call(S.url('', ':commit'), { writes: [{ update: { name: `${S.root}/groups/${code}`, fields: { key: { stringValue: mark } } }, updateTransforms: S.stamp, currentDocument: { exists: false } }] }, await S.token());
+    const g = this.enter(code, true); Object.assign(g.sync, { key, locked: true }); g.touch('games', { id: 'info', title: title.trim().slice(0, 20), key: mark }); await g.run(); return g;
   },
   async join(text) {
     const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
