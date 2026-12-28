@@ -16,11 +16,11 @@ Som.seat = i => side(i);
 function storyline() {
   const keep = viewAt, list = cordEvents().filter(k => !state.events[k].undone).map(k => {
     const e = state.events[k], n = e.type === 'life' ? e.n : -(e.n || 0); viewAt = k; const dark = gloomy(), all = totals(), left = alive().length; viewAt = keep;
-    return { k, p: e.p, from: e.type === 'cmd' ? e.from : undefined, n, at: e.t, dark, alive: left, lives: all.map(p => p.out ? null : p.life), kind: isOut(e) ? 'out' : e.type === 'group' && e.n >= 3 ? 'all' : Math.abs(n) >= (e.type === 'cmd' ? 5 : 7) ? 'key' : 'small' };
+    return { k, p: e.p, from: e.type === 'cmd' ? e.from : undefined, n, at: e.t, dark, alive: left, poison: Math.max(0, ...all.map(p => p.poison || 0)), lives: all.map(p => p.out ? null : p.life), kind: isOut(e) ? 'out' : e.type === 'group' && e.n >= 3 ? 'all' : Math.abs(n) >= (e.type === 'cmd' ? 5 : 7) ? 'key' : 'small' };
   });
   viewAt = keep; return list;
 }
-Som.tale = p => { const t = state.live || state.result ? Trilha.read(storyline(), p, Som.seed, state.start) : {}; return { style: t.style, end: t.end, voice: Som.table().who[p].voice }; };
+Som.tale = p => { const t = state.live || state.result ? Trilha.read(storyline(), p, Som.seed, state.start, seats().map(manaOf)) : {}; return { style: t.style, end: t.end, voice: Som.table().who[p].voice }; };
 // A partida como música: as jogadas da Pauta viram compassos (trilha.js; sem as gravações, musica.js)
 function songOf(limit) {
   const make = Som.set().rec && Som.wake() && Som.rec() && Gravado.ready() ? Trilha : Musica;
@@ -32,13 +32,15 @@ function pressure(now, left) {
   const S = state.start, lost = now.players.reduce((a, p) => a + (p.out ? S : Math.max(0, S - p.life)), 0) / (S * Math.max(1, state.count - 1)), low = 1 - Math.min(...left.map(i => now.players[i].life), S) / S;
   return Math.max(0, Math.min(1, .7 * lost + .5 * low));
 }
+// Quem está na frente, sem empate
+const ahead = (now, left) => { const top = Math.max(...left.map(i => now.players[i].life)), who = left.filter(i => now.players[i].life === top); return who.length === 1 ? who[0] : -1; };
 Som.ready = () => { if (state.live && !opening) mood(situation()); };
 function mood(now) {
   if (!Som.set() || !Som.set().rec) return Trilha.stop(2);
   const risk = now.players.map(p => danger(p)), level = Math.max(0, ...risk.map((d, i) => now.players[i].out ? 0 : d.level)), left = alive(), T = Som.table(), done = state.events.filter(e => !e.undone);
   let weak = -1; left.forEach(i => { if (risk[i].level === level && level && (weak < 0 || now.players[i].life < now.players[weak].life)) weak = i; });
-  Trilha.tense({ on: !!(state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && left.length > 1 && !(state.waiting && !state.events.length) && !(state.result && state.result.at === state.events.length)), level, duel: state.count > 2 && left.length === 2, rise: pressure(now, left), weak, pair: left, out: state.count - left.length,
-    key: now.players.map(p => p.life + '/' + p.poison + '/' + p.cmd.flat().join()).join('|'), count: done.length, seed: Som.seed, style: () => Trilha.read(storyline(), -1, Som.seed, state.start).style, who: T.who, tunes: T.tunes, sides: seats().map(side) });
+  Trilha.tense({ on: !!(state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && left.length > 1 && !(state.waiting && !state.events.length) && !(state.result && state.result.at === state.events.length)), level, duel: state.count > 2 && left.length === 2, rise: pressure(now, left), lead: ahead(now, left), hurt: now.players.some(p => p.life < state.start), weak, pair: left, out: state.count - left.length,
+    key: now.players.map(p => p.life + '/' + p.poison + '/' + p.cmd.flat().join()).join('|'), count: done.length, seed: Som.seed, style: () => Trilha.read(storyline(), -1, Som.seed, state.start, seats().map(manaOf)).style, who: T.who, tunes: T.tunes, sides: seats().map(side) });
 }
 
 /* ---------- A corda que arrebenta ---------- */
@@ -85,7 +87,7 @@ function bindSong() { // chamada pelo app quando a mesa já existe
 
 /* ---------- Compor o próprio tema: treze cordas, cinco notas ---------- */
 const miniTune = (tune, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${tune.map((d, i) => `<circle cx="${6 + i * 10}" cy="${21 - d * 1.500}" r="3" fill="${c}"/>`).join('')}</svg>`;
-const SINGER = { violino: 'o violino', trompas: 'a trompa', cellos: 'o violoncelo', oboe: 'o oboé', flauta: 'a flauta', alaude: 'o alaúde' };
+const SINGER = { violino: 'o violino', trompas: 'a trompa', cellos: 'o violoncelo', oboe: 'o oboé', flauta: 'a flauta', alaude: 'o alaúde', clarineta: 'a clarineta', trompete: 'o trompete' };
 function themePage(id, back) {
   const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 300, X = i => 38 + i * 66, Y = d => H - 18 - d * 22;
   const hold = tune => me ? Grupos.setSelf({ tune }) : Grupo.edit(p.id, { tune }); // o tema de quem usa o aparelho é parte do perfil

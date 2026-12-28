@@ -23,7 +23,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Estatísticas:** placar por período, recordes e retrospecto de cada jogador.
 - **Histórico:** partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
 - **Comandante:** toque no nome, na área do jogador. A busca aceita português e inglês (dados do Scryfall) e lembra os já usados sem internet.
-- **Orquestra:** o som padrão. `trilha.js` lê a partida como história e escolhe uma de cinco linguagens (Saga, Órbita, Fissão, Submundo, Seda), o tom, a forma e o fim; `cena.js` cuida das reações ao vivo; `gravados.js` toca as gravações.
+- **Orquestra:** o som padrão. `trilha.js` lê a partida como história e escolhe uma de dez linguagens (Saga, Órbita, Fissão, Submundo, Seda, Marcha, Peste, Roda, Vigília, Caçada), o tom, a forma e o fim; `cena.js` cuida das reações ao vivo; `gravados.js` toca as gravações.
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
 
 - **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica em Estatísticas.
