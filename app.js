@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 48; // a mesma do CACHE em sw.js
+const VERSION = 49; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -898,6 +898,7 @@ Object.assign(ICONS, {
   note: '<path d="M9 18V5.500l10-2V16"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
   scroll: '<path d="M7 4h11a2 2 0 012 2v2h-4M7 4a2 2 0 00-2 2v11M16 8V6M16 8v10a2 2 0 01-2 2H5a2 2 0 01-2-2v-1h9v1a2 2 0 002 2M8 9h4.500M8 13h4.500"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
@@ -1354,7 +1355,6 @@ function toggleSeat(id) {
   saveCfg(); update();
 }
 
-/* ---------- Abertura: a mesa, quem joga e as regras, antes de começar. Todo fim de partida volta para cá ---------- */
 const spaceChips = () => !Grupos.ids.length ? '' : `<div class="friends" role="group" aria-label="Grupo da partida">${[...Grupos.ids, 'local'].map(id => `<button class="plain" data-space="${id}" aria-pressed="${id === matchSpace()}">${esc(Grupos.all[id].title())}</button>`).join('')}</div>`;
 function chooseSpace(id) {
   if (id === matchSpace()) return;
@@ -1364,46 +1364,6 @@ function chooseSpace(id) {
 }
 const tableList = () => `<div class="tables">${LAYOUTS[state.count].map((l, k) => `<button data-layout="${k}" aria-pressed="${l === currentLayout()}">
       <span class="mini" style="grid-template-rows:${l.rows}">${l.seats.map((s, i) => `<span style="${seatStyle(s)};--c:${color(i)}"><b style="transform:rotate(${s[4]}deg)">${state.start}</b></span>`).join('')}</span>${l.name}</button>`).join('')}</div>`;
-let opening = false; // tela de abertura: ainda não há partida
-function homePage() {
-  Grupos.use(matchSpace()); Grupo.fresh();
-  const who = Grupos.ids.length || Grupo.roster().length;
-  const el = screen({ title: 'Bardo', mark: 'dice', upright: true, body: `${paused ? pausedCard('Partida em aberto') : ''}<h2>Mesa</h2><div class="seg" style="--n:5" role="group" aria-label="Quantos jogadores">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div>
-      ${tableList()}
-      <h2>Quem joga</h2>${spaceChips()}
-      ${who && (Grupo.sync.code || Grupo.roster().length) ? seatChips() : Grupos.ids.length ? '<p>Jogadores avulsos. O resultado fica só neste aparelho.</p>' : ''}
-      <div class="group">${linkRow('data-act="seats"', 'Nomes e cores', `<span class="hues">${cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('')}</span>`)}</div>
-      <h2>Vida inicial</h2><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
-      <div class="group">${goRow('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock')}${switchRow('draw', 'Rolar para começar', 'Um d20 por jogador, o maior começa', 'start')}</div>
-`,
-    foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Criar outra</button>' : '<button class="wide" data-act="start">Criar partida</button>' }, b => {
-    const d = b.dataset;
-    if (d.act === 'resume') return resume();
-    if (d.act === 'start') return paused ? askPaused() : launch();
-    if (d.act === 'seats') return settings('nomes');
-    if (d.to) return goTo(d.to);
-    if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; saveCfg(); }
-    if (d.act === 'new') return addPage(() => { Grupos.use(matchSpace()); homePage(); });
-    if (d.space) chooseSpace(d.space);
-    if (d.count && +d.count !== state.count) return startGame(+d.count, homePage);
-    if (d.layout) { cfg.layout[state.count] = +d.layout; build(); saveCfg(); }
-    if (d.life) { if (held) return; setLife(cfg.life + +d.life); }
-    if (d.friend) toggleSeat(d.friend);
-    homePage();
-  });
-  // Toque muda de 1 em 1; segurar anda de 5 em 5
-  let timer = 0, held = false;
-  const setLife = v => { cfg.life = state.start = Math.max(1, Math.min(999, v)); saveCfg(); save(); update(); $('.amount output', el).textContent = cfg.life; };
-  const stop = () => { clearInterval(timer); if (held) setTimeout(homePage, 0); };
-  el.querySelectorAll('[data-life]').forEach(b => {
-    const dir = +b.dataset.life;
-    b.onpointerdown = () => { held = false; clearInterval(timer); timer = setTimeout(() => { held = true; const step = () => setLife(dir > 0 ? Math.floor(cfg.life / 5) * 5 + 5 : Math.ceil(cfg.life / 5) * 5 - 5); step(); timer = setInterval(step, 160); }, 420); };
-    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
-  });
-  el.classList.add('setup');
-  el.classList.add('home'); $('.from', el).innerHTML = $('svg', menuBtn).outerHTML;
-  $('.exit', el).outerHTML = `<button class="nav gear" data-to="lista" aria-label="Ajustes">${icon('gear')}</button>`; // na abertura não há mesa para onde voltar
-}
 /* ---------- Partida em aberto ----------
    Uma partida abandonada nunca some: fica guardada, com os nomes, as cores e o formato dela, até a pessoa decidir */
 const PAUSED_KEY = 'bardo.paused', IDLE = 3 * 36e5; // depois de 3 horas parada, a abertura pergunta antes de seguir
@@ -1438,7 +1398,7 @@ function begin() {
   if (state.events.length && !done) keepPaused(snapshot());
   goHome();
 }
-function goHome() { opening = true; dropFate(); startGame(state.count, homePage); }
+function goHome() { opening = true; drawer = null; dropFate(); startGame(state.count, homePage); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') begin(); }); // o app pode ter ficado aberto de um dia para o outro
 
 /* ---------- Ajustes ---------- */
@@ -1494,7 +1454,7 @@ function settings(where = 'lista') {
   };
   const [title, body] = pages[where](), root = where === 'lista';
   const area = { mesa: 'dice', nomes: 'dice', turnos: 'dice', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? homePage : null : ['nomes', 'turnos'].includes(where) && opening ? homePage : () => settings() }, b => {
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? homePage : null : where === 'turnos' && opening ? homePage : () => settings() }, b => {
     const d = b.dataset;
     if (d.to) return goTo(d.to);
     if (d.act === 'new') return addPage(() => settings('nomes'));

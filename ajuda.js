@@ -61,16 +61,16 @@ const Ajuda = (() => {
       ['segundo', 'Dois comandantes', 'Ao atacar com o segundo, toque em + 2º comandante. Vale até o fim da partida.'],
       ['fora', 'Eliminação', 'O app pergunta quando a vida zera, com 21 de dano do mesmo comandante ou com 10 de veneno. Quem sai encolhe e os outros ganham espaço.'],
       ['marcas', 'Coroa e iniciativa', 'Para passar a outro jogador, toque no símbolo ao lado do nome.'],
-      ['turnos', 'Turnos e tempo', 'Ligue na tela de abertura ou em Ajustes. A lira aponta quem está na vez. Toque nela para passar e segure para abrir o menu. Passou sem querer? Toque em VOLTAR no seu painel. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
+      ['turnos', 'Turnos e tempo', 'Ligue na tela inicial ou em Ajustes. A lira aponta quem está na vez. Toque nela para passar e segure para abrir o menu. Passou sem querer? Toque em VOLTAR no seu painel. Cada turno vira um compasso na Pauta, com traço mais forte quando a rodada vira.'],
       ['lado', 'Senta de lado?', 'Em Ajustes, escolha para qual lugar o menu fica virado.'],
       ['fim', 'Fim da partida', 'Toque na lira e em Encerrar, e escolha quem venceu. Para parar e seguir outro dia, use Continuar depois. O Histórico guarda as vitórias, o tempo e o retrospecto de cada um.'],
       ['pauta', 'A partida vira canção', 'No resultado, leia a balada com o que aconteceu, ouça a partida inteira ou grave um vídeo para mandar ao grupo. Perto da morte, a música escurece. Quem vence ouve o seu tema por inteiro.']
     ]],
     ['Grupo', [
-      ['lista', 'Jogadores', 'Na tela de abertura, toque num nome para sentar a pessoa e de novo para liberar o lugar. Dá para cadastrar amigos antes de jogar.'],
+      ['lista', 'Jogadores', 'Na tela inicial, toque num lugar da mesa para escolher quem senta ali e a cor. Se a pessoa já estiver em outro lugar, os dois trocam. O botão do centro muda o formato da mesa.'],
       ['pauta', 'Seu tema', 'No perfil, componha as cinco notas que soam quando a sua vida muda. Antes da primeira jogada, deslize o dedo nas cordas do centro para tocar o tema de cada um.'],
       ['grupo', 'Mesmo grupo, vários celulares', 'Em Ajustes, Grupos, crie um e envie o código. A partida acontece num celular só, e jogadores e resultados aparecem em todos. Dá para estar em vários grupos.'],
-      ['escolha', 'De qual grupo é a partida?', 'Na tela de abertura, escolha o grupo e quem joga. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
+      ['escolha', 'De qual grupo é a partida?', 'O nome no alto da tela inicial é o grupo da partida: toque para trocar. Em Sem grupo, os jogadores são avulsos e o resultado fica só neste celular.']
     ]]
   ];
   let at = 0;

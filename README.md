@@ -20,8 +20,8 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Ajustes:** o que vale para a partida atual (formato, jogadores, turnos) e as preferências (som, Pauta, contadores, lado do menu).
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
 
-- **Jogadores recorrentes:** na abertura, toque em quem já jogou para sentar a pessoa. O retrospecto de cada um fica no Histórico.
-- **Novo jogador:** na abertura ou no Grupo, cadastre amigos antes mesmo da primeira partida.
+- **Jogadores recorrentes:** na tela inicial, toque num lugar da mesa e escolha quem senta ali. O retrospecto de cada um fica no Histórico.
+- **Novo jogador:** no Grupo, cadastre amigos antes mesmo da primeira partida.
 - **Meu perfil:** em Ajustes, diga quem você é, com nome e cor. Ao entrar num grupo, o app pergunta isso.
 - **Jogadores repetidos:** o criador do grupo une os cadastros em Ajustes → Grupo.
 - **Grupos:** cada turma pode ter o seu. Ao começar uma partida, escolha o grupo ou jogue sem grupo, com jogadores avulsos.
