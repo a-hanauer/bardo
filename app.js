@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 81; // a mesma do CACHE em sw.js
+const VERSION = 82; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -153,6 +153,7 @@ function add(ev, merge = true) {
   let k = -1;
   if (merge) for (let j = list.length - 1; j >= 0 && k < 0; j--) {
     const e = list[j];
+    if (!e.undone && (e.type === 'turn' || e.type === 'out')) break; // a vez passou ou alguém caiu: é outro momento da partida
     if (e.type === ev.type && e.p === ev.p && e.from === ev.from && (e.k || 0) === (ev.k || 0)) {
       if (e.undone || e.sealed || now - e.t >= MERGE_MS) break;
       k = j;
@@ -478,6 +479,7 @@ function passTurn(auto = false) {
     const next = order[(base + pos + d) % n];
     if (out[next] && d < n) continue;
     if (!auto) Som.turn();
+    deltas.forEach(d => { if (d) { clearTimeout(d.timer); d.n = 0; } }); // a etiqueta com a soma também recomeça
     return add({ type: 'turn', p: next, from: t.p, round: t.round + (pos + d >= n ? 1 : 0), n: 0, ...(auto ? { auto } : {}) }, false);
   }
 }
