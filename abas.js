@@ -14,7 +14,6 @@ function openTab(k = tabNow) {
 let choosing = false;
 function titlePicker(el) {
   const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${esc(Grupo.title())}: trocar de grupo"><span>${h.innerHTML}</span>${icon('down')}</button>`;
-  const name = $('h1 span', el); for (let f = 26; name.scrollWidth > name.clientWidth && f > 20; f--) name.style.fontSize = f - 1 + 'px'; // nome comprido encolhe antes de ser cortado
 }
 function groupMenu() {
   choosing = true; drawer = null; quiet(); Grupos.use(matchSpace());

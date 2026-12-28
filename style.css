@@ -556,8 +556,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 /* Abertura */
 .tabbed header{gap:8px}
 .side.home header{margin-bottom:2px}
-.tabbed .from{width:40px;height:40px;background:none;color:var(--accent,#EFA91E)}
-.tabbed .from svg{width:40px;height:40px}
+.tabbed .from{width:34px;height:40px;background:none;color:var(--accent,#EFA91E)}
+.tabbed .from svg{width:36px;height:36px}
 .tabbed h1{font-size:30px}
 .hues{display:flex;gap:6px}
 .hues u{width:16px;height:16px;border-radius:8px}
@@ -749,33 +749,51 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .home.tabbed:has(.paused) .stage{min-height:164px}
 
 /* Cabeçalho das abas: o nome do grupo é o seletor. Na aba Grupo, o convite é um ícone junto de Jogadores */
-.picker-title{max-width:100%;height:44px;display:flex;align-items:center;gap:8px;font:inherit;color:inherit;text-align:left}
-.picker-title{font-size:26px}
+.picker-title{max-width:100%;height:44px;display:flex;align-items:center;gap:6px;font:inherit;color:inherit;text-align:left}
+.picker-title{font-size:21px;letter-spacing:0}
 .picker-title span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.picker-title .ic{width:22px;height:22px;color:var(--muted);transition:rotate .2s}
+.picker-title .ic{flex:none;width:18px;height:18px;color:var(--muted);transition:rotate .2s}
 .picker-title[aria-expanded="true"] .ic{rotate:180deg}
 .flow>h2.split:has(.invite){align-items:center}
 .invite{color:var(--paper)}
 .invite .ic{width:22px;height:22px}
 .copied{text-align:center}.copied:empty{display:none}
 
-/* Estandarte */
-.banner{flex:none;width:26px;height:29.500px;display:block;overflow:visible}
-.banner .left{fill:var(--b1)}.banner .right{fill:var(--b2)}.banner rect{fill:#8A83A0}.banner .sign{fill:var(--ink)}
-.line:has(.banner){min-height:56px;padding:8px 16px;gap:12px}
+/* Estandarte: o completo na aba Grupo, no perfil e nas Estatísticas; no resto, só o pano */
+.banner{flex:none;width:32px;height:38.400px;display:block}
+.pennant{flex:none;width:14px;height:17.500px;display:block}
+:is(.banner,.pennant) .left{fill:var(--b1)}:is(.banner,.pennant) .right{fill:var(--b2)}
+.banner .hem{display:none}.pole .hem{display:inline;fill:none;stroke-width:1.500;stroke-linecap:butt;stroke-linejoin:round}.banner .one{stroke:var(--b2)}.banner .two{stroke:var(--b1)}
+.banner .sign{fill:var(--ink)}
+.line:has(.banner){min-height:60px;padding:10px 16px;gap:14px}
+.line:has(>.pennant){min-height:60px;padding:10px 16px;gap:14px}
+.line>.pennant{width:20px;height:25px}
+.line em:has(.pennant){gap:5px}
+.line em .pennant{width:11px;height:13.750px}
 .tally{flex:none;min-width:18px;text-align:center;font:800 22px/1 Numeros,serif;color:var(--paper)}
-.friends button:has(.banner)::before{display:none}
-.friends button:has(.banner){padding-left:14px}
-/* Escolhido, o botão já é da cor da pessoa: o pano fica escuro e o instrumento, na cor */
-.friends button[aria-pressed="true"] .banner :is(.left,.right,rect){fill:var(--ink)}
-.friends button[aria-pressed="true"] .banner .sign{fill:var(--c)}
+/* Pílulas com a bandeira ficam mais compactas */
+.friends button:has(.pennant){min-height:42px;padding:0 14px 0 12px;gap:8px;border-radius:21px}
+.friends button:has(.pennant)::before{display:none}
+.friends button[aria-pressed="true"] .pennant :is(.left,.right){fill:var(--ink)}
 .swatch.held{background:var(--card);display:grid;place-items:center}
-.hoist{flex:none;display:grid;place-items:center;padding:4px 0}
-.hoist .banner{width:96px;height:109px}
-.palette button:disabled{opacity:.22}
-.band button{height:56px;background:var(--card);color:var(--paper);display:grid;place-items:center}
+/* A tela do estandarte */
+.hoist{flex:none;display:grid;grid-template-columns:auto 1fr auto;padding:20px 16px 16px;border-radius:28px;background:var(--card)}
+.pole{display:grid;grid-template-rows:1fr auto;place-items:center;gap:8px;min-width:0}
+.pole .banner{width:134px;height:160.800px}
+.pole b{font-size:15px;line-height:16px;text-align:center}
+.side-hues{display:grid;justify-items:center;gap:12px}
+.side-hues div{display:grid;grid-template-columns:repeat(2,32px);gap:12px}
+.side-hues button{height:32px;border-radius:50%;background:var(--c);position:relative}
+.side-hues button::before{content:"";position:absolute;inset:-6px}
+.side-hues button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--card),0 0 0 6px #fff}
+.side-hues button:disabled{opacity:.2}
+.side-hues small{font-size:13px;line-height:16px;font-weight:800;color:var(--muted)}
+.palette.band{padding:0}
+.band button{height:60px;background:var(--card);color:var(--paper);display:grid;place-items:center}
 .band button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:none}
-.instrument{width:32px;height:32px;overflow:visible;display:block}
-.hoist~h2{margin-top:2px;margin-bottom:-4px}
-.hoist~.palette{padding:0}
-.swatch.held .banner{width:32px;height:36px}
+.instrument{width:34px;height:34px;overflow:visible;display:block}
+/* Deitado: o estandarte de um lado, os instrumentos do outro */
+.side .flow:has(.hoist){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start;gap:12px 16px}
+.side .hoist{grid-row:1/3;padding:16px 16px 12px}
+.side .flow:has(.hoist)>p{grid-column:2}
+.side .band button{height:52px}

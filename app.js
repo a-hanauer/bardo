@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 63; // a mesma do CACHE em sw.js
+const VERSION = 64; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -970,7 +970,7 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
     el.classList.toggle('quarter', Math.abs(back) % 180 === 90);
     Object.assign(el.style, { left: a.cx + 'px', top: a.cy + 'px', width: (side ? w : Math.min(w, 500)) + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${unit})` });
   };
-  el.place(); if (root && Grupos.ids.length) titlePicker(el); // depois de medir a tela: o nome encolhe para caber
+  el.place(); if (root && Grupos.ids.length) titlePicker(el);
   el.dataset.key = key;
   $('.list', el).scrollTop = scroll;
   el.onclick = e => {
@@ -1092,7 +1092,7 @@ function whoPage(done, { typed = '', hue = null, msg = '' } = {}) {
   const other = !typed && !hue && Grupos.mine(); // nome e cor de outro grupo já vêm preenchidos
   if (other && !Grupo.find(other.name)) { typed = other.name; if (!used.includes(other.color)) hue = other.color; }
   hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[0];
-  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${banner(p)}${esc(p.name)}</button>`).join('')}</div>` : '<p>Seu nome e seu estandarte aparecem para todos do grupo.</p>'}
+  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>` : '<p>Seu nome e seu estandarte aparecem para todos do grupo.</p>'}
     <h2>${list.length ? 'Não estou na lista' : 'Seu nome'}</h2><div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}${palette(hue, 'data-paint')}`,
     foot: '<button class="wide" data-act="ok">Pronto</button><button class="wide dark" data-act="skip">Agora não</button>' }, b => {
@@ -1114,7 +1114,7 @@ function addPage(back, { typed = '', hue = null, msg = '' } = {}) {
   hue = hue || PALETTE.find(c => !used.includes(c)) || PALETTE[list.length % PALETTE.length];
   const el = screen({ title: 'Novo jogador', upright: true, tint: TINT.paper, back, body: `<div class="person"><span class="swatch" style="--c:${hue}"></span><input maxlength="12" value="${esc(typed)}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${palette(hue, 'data-paint')}${msg ? `<p role="status">${msg}</p>` : ''}
-    ${list.length ? `<h2>Já na lista</h2><div class="friends">${list.map(p => `<button data-who="${p.id}" style="--c:${p.color}">${banner(p)}${esc(p.name)}</button>`).join('')}</div>` : ''}`,
+    ${list.length ? `<h2>Já na lista</h2><div class="friends">${list.map(p => `<button data-who="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>` : ''}`,
     foot: '<button class="wide" data-act="add">Adicionar</button>' }, b => {
     const name = $('input', el).value.trim();
     if (b.dataset.paint) return addPage(back, { typed: name, hue: PALETTE[+b.dataset.paint] });
@@ -1136,7 +1136,7 @@ function mergePage(pick, keep, back, undo = null) {
   const list = Grupo.roster(), names = pick.map(id => esc(Grupo.people[id].name)), clash = pick.length > 1 && Grupo.clash(pick);
   if (!pick.includes(keep)) keep = pick[0];
   screen({ title: 'Unir jogadores', upright: true, tint: TINT.paper, back, body: `<p>Toque nos nomes que são da mesma pessoa. As partidas e vitórias são somadas.</p>
-    <div class="friends">${list.map(p => `<button data-pick="${p.id}" style="--c:${p.color}" aria-pressed="${pick.includes(p.id)}">${banner(p)}${esc(p.name)}</button>`).join('')}</div>
+    <div class="friends">${list.map(p => `<button data-pick="${p.id}" style="--c:${p.color}" aria-pressed="${pick.includes(p.id)}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>
     ${clash ? `<p role="status">${names.slice(0, -1).join(', ')} e ${names[names.length - 1]} já jogaram a mesma partida, então não podem ser a mesma pessoa.</p>` : pick.length > 1 ? `<h2>Qual nome fica?</h2><div class="group" role="radiogroup">${pick.map((id, k) => `<button class="line" role="radio" aria-checked="${id === keep}" data-keep="${id}"><u class="dot" style="background:${Grupo.people[id].color}"></u><span>${names[k]}</span>${id === keep ? icon('check') : ''}</button>`).join('')}</div>` : ''}`,
     foot: undo ? toast('Jogadores unidos') : `<button class="wide" data-act="merge" ${pick.length < 2 || clash ? 'disabled' : ''}>${pick.length < 2 ? 'Escolha dois ou mais' : `Unir ${pick.length} jogadores`}</button>` }, b => {
     const d = b.dataset;
@@ -1242,7 +1242,7 @@ const seatOf = p => cfg.players.findIndex((q, i) => i < state.count && Grupo.key
 const freeSeat = () => cfg.players.findIndex((q, i) => i < state.count && !q.name.trim());
 function seatChips() {
   const list = Grupo.roster(), free = freeSeat();
-  return `<div class="friends">${list.map(p => `<button data-friend="${p.id}" style="--c:${seatOf(p) >= 0 ? color(seatOf(p)) : p.color}" aria-pressed="${seatOf(p) >= 0}" ${seatOf(p) < 0 && free < 0 ? 'disabled' : ''}>${banner(p)}${esc(p.name)}</button>`).join('')}<button class="fresh" data-act="new">${icon('plus')}Novo jogador</button></div>
+  return `<div class="friends">${list.map(p => `<button data-friend="${p.id}" style="--c:${seatOf(p) >= 0 ? color(seatOf(p)) : p.color}" aria-pressed="${seatOf(p) >= 0}" ${seatOf(p) < 0 && free < 0 ? 'disabled' : ''}>${flag(p)}${esc(p.name)}</button>`).join('')}<button class="fresh" data-act="new">${icon('plus')}Novo jogador</button></div>
       ${list.length ? `<p>${free < 0 ? 'Mesa completa. Toque em alguém para liberar o lugar.' : 'Toque para sentar no próximo lugar livre.'}</p>` : ''}`;
 }
 function toggleSeat(id) {

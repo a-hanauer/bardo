@@ -19,7 +19,7 @@ const INSTRUMENTS = (() => {
   triangulo: ['Triângulo', `<path ${B} d="M30 41H7L22.500 13 34 33.500"/><path ${L} d="M22.500 11V3.500M43.500 9L31.500 21"/>`]
   };
 })();
-document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="cloth"><path d="M5 3H39V47.500a1.500 1.500 0 01-2.200 1.300L22 41.500 7.200 48.800A1.500 1.500 0 015 47.500z"/></clipPath>${Object.entries(INSTRUMENTS).map(([k, [, d]]) => `<mask id="ins-${k}" maskUnits="userSpaceOnUse" x="-8" y="-8" width="64" height="64">${d}</mask>`).join('')}</svg>`);
+document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="cloth"><path d="M5 0h30a4 4 0 014 4v41.400a1.600 1.600 0 01-2.400 1.400L20 38 3.400 46.800A1.600 1.600 0 011 45.400V4a4 4 0 014-4z"/></clipPath><clipPath id="half-l"><path d="M0 0h20v48H0z"/></clipPath><clipPath id="half-r"><path d="M20 0h20v48H20z"/></clipPath><clipPath id="pennant"><path d="M2 0h10a2 2 0 012 2v14.400a.8.8 0 01-1.200.7L7 14l-5.800 3.100A.8.8 0 010 16.400V2a2 2 0 012-2z"/></clipPath>${Object.entries(INSTRUMENTS).map(([k, [, d]]) => `<mask id="ins-${k}" maskUnits="userSpaceOnUse" x="-8" y="-8" width="64" height="64">${d}</mask>`).join('')}</svg>`);
 
 // Quem ainda não escolheu recebe segunda cor e instrumento a partir do próprio id: saem iguais em todos os celulares
 function arms(p) {
@@ -27,17 +27,21 @@ function arms(p) {
   return { color: p.color, two: p.two && p.two !== p.color ? p.two : rest[h % rest.length], ins: INSTRUMENTS[p.ins] ? p.ins : Object.keys(INSTRUMENTS)[(h >>> 5) % 10] };
 }
 const instrument = k => `<svg class="instrument" viewBox="0 0 48 48" aria-hidden="true"><path d="M-8-8h64v64h-64z" fill="currentColor" mask="url(#ins-${k})"/></svg>`;
-const banner = p => { const a = arms(p); return `<svg class="banner" style="--b1:${a.color};--b2:${a.two}" viewBox="0 0 44 50" aria-hidden="true"><g clip-path="url(#cloth)"><path class="left" d="M0 0h22v50H0z"/><path class="right" d="M22 0h22v50H22z"/></g><rect x="1.500" y="1" width="41" height="4" rx="2"/><g transform="translate(12 13.500) scale(.4167)"><path class="sign" d="M-8-8h64v64h-64z" mask="url(#ins-${a.ins})"/></g></svg>`; };
+// A completa, com debrum na cor trocada: o lado de uma cor leva o fio da outra
+const banner = p => { const a = arms(p); return `<svg class="banner" style="--b1:${a.color};--b2:${a.two}" viewBox="0 0 40 48" aria-hidden="true"><g clip-path="url(#cloth)"><path class="left" d="M0 0h20v48H0z"/><path class="right" d="M20 0h20v48H20z"/></g><path class="hem one" d="M6 3.600H34A1.400 1.400 0 0135.400 5V41.600L20 33.600 4.600 41.600V5A1.400 1.400 0 016 3.600z" clip-path="url(#half-l)"/><path class="hem two" d="M6 3.600H34A1.400 1.400 0 0135.400 5V41.600L20 33.600 4.600 41.600V5A1.400 1.400 0 016 3.600z" clip-path="url(#half-r)"/><g transform="translate(9 7) scale(.4583)"><path class="sign" d="M-8-8h64v64h-64z" mask="url(#ins-${a.ins})"/></g></svg>`; };
+// A simples, para lugares pequenos: só o pano
+const pennant = (c, d = c) => `<svg class="pennant" style="--b1:${c};--b2:${d}" viewBox="0 0 14 17.500" aria-hidden="true"><g clip-path="url(#pennant)"><path class="left" d="M0 0h7v18H0z"/><path class="right" d="M7 0h7v18H7z"/></g></svg>`;
+const flag = p => { const a = arms(p); return pennant(a.color, a.two); };
 
 /* ---------- Escolher o estandarte ---------- */
 function bannerPage(id, back) {
   const p = Grupo.real(id), a = arms(p), me = (Grupo.me() || {}).id === p.id;
   const twin = Grupo.roster().find(q => { const b = arms(q); return q.id !== p.id && b.color === a.color && b.two === a.two && b.ins === a.ins; });
-  const colors = (now, attr, off) => `<div class="palette">${PALETTE.map((c, k) => `<button ${attr}="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === now}" ${c === off ? 'disabled' : ''}></button>`).join('')}</div>`;
-  screen({ title: me ? 'Meu estandarte' : `Estandarte de ${esc(p.name)}`, key: 'Estandarte', tint: p.color, upright: true, back, body: `<div class="hoist">${banner(p)}</div>${twin ? `<p role="status">Igual ao de ${esc(twin.name)}: troque uma cor ou o instrumento.</p>` : ''}
-    <h2>Cor principal</h2>${colors(a.color, 'data-one')}<h2>Segunda cor</h2>${colors(a.two, 'data-two', a.color)}
-    <h2>Instrumento</h2><div class="palette band">${Object.entries(INSTRUMENTS).map(([k, [n]]) => `<button data-ins="${k}" aria-label="${n}" aria-pressed="${k === a.ins}">${instrument(k)}</button>`).join('')}</div>
-    <p>Na partida vale a cor principal. Se alguém da mesa já estiver com ela, entra a segunda.</p>` }, b => {
+  // Cada coluna de cores fica do lado da metade que ela pinta
+  const side = (now, attr, name, off) => `<div class="side-hues"><div role="group" aria-label="${name}">${PALETTE.map((c, k) => `<button ${attr}="${k}" style="--c:${c}" aria-label="${COLOR_NAMES[k]}" aria-pressed="${c === now}" ${c === off ? 'disabled' : ''}></button>`).join('')}</div><small>${name}</small></div>`;
+  screen({ title: me ? 'Meu estandarte' : `Estandarte de ${esc(p.name)}`, key: 'Estandarte', upright: true, back, body: `<div class="hoist">${side(a.color, 'data-one', 'Principal')}<div class="pole">${banner(p)}<b role="status">${twin ? `Igual ao de ${esc(twin.name)}` : INSTRUMENTS[a.ins][0]}</b></div>${side(a.two, 'data-two', 'Reserva', a.color)}</div>
+    <div class="palette band" role="group" aria-label="Instrumento">${Object.entries(INSTRUMENTS).map(([k, [n]]) => `<button data-ins="${k}" aria-label="${n}" aria-pressed="${k === a.ins}">${instrument(k)}</button>`).join('')}</div>
+    <p>Na partida vale a cor principal. Se alguém da mesa já estiver com ela, entra a reserva.</p>` }, b => {
     const d = b.dataset, to = { ...a };
     if (d.one) { to.color = PALETTE[+d.one]; if (to.color === a.two) to.two = a.color; }
     if (d.two) to.two = PALETTE[+d.two];

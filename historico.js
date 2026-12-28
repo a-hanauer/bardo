@@ -106,13 +106,14 @@ const when = g => `${dayName(g.t)}, ${duration(g.ms)}${rounds(g.rounds)}`;
 const seatName = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return esc(p ? p.name : g.names[i]); };
 const has = (g, id) => g.ids.some(x => x && (Grupo.real(x) || {}).id === id);
 const wonBy = g => g.winner >= 0 && g.ids[g.winner] ? (Grupo.real(g.ids[g.winner]) || {}).id : null;
-const gameRow = g => `<button class="line match" data-open="${g.id}"><u class="crest" style="--c:${g.winner < 0 ? '#A9B4C8' : g.colors[g.winner]}">${g.winner < 0 ? '=' : glyph('monarch')}</u>
-  <span>${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}<small>${duration(g.ms)}${rounds(g.rounds)}</small></span><em>${g.colors.map((c, i) => i === g.winner ? '' : `<u style="background:${c}"></u>`).join('')}</em>${icon('go')}</button>`;
+const crewFlag = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return p ? flag(p) : pennant(g.colors[i]); };
+const gameRow = g => `<button class="line match" data-open="${g.id}">${g.winner < 0 ? pennant('#4A4558') : crewFlag(g, g.winner)}
+  <span>${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}<small>${duration(g.ms)}${rounds(g.rounds)}</small></span><em>${g.colors.map((c, i) => i === g.winner ? '' : crewFlag(g, i)).join('')}</em>${icon('go')}</button>`;
 function nights(list) {
   const by = new Map(); [...list].reverse().forEach(g => { const k = dayName(g.t); by.set(k, [...(by.get(k) || []), g]); });
   return [...by].map(([day, games]) => `<h2 class="split">${day}<small>${games.length > 1 ? `${games.length} partidas, ` : ''}${duration(games.reduce((a, g) => a + g.ms, 0))}</small></h2><div class="group">${games.map(gameRow).join('')}</div>`).join('');
 }
-const chips = (attr, list, now) => `<div class="friends slide">${list.map(([id, label, c, p]) => `<button class="${c ? '' : 'plain'}" ${c ? `style="--c:${c}"` : ''} data-${attr}="${id}" aria-pressed="${id === now}">${p ? banner(p) : ''}${label}</button>`).join('')}</div>`;
+const chips = (attr, list, now) => `<div class="friends slide">${list.map(([id, label, c, p]) => `<button class="${c ? '' : 'plain'}" ${c ? `style="--c:${c}"` : ''} data-${attr}="${id}" aria-pressed="${id === now}">${p ? flag(p) : ''}${label}</button>`).join('')}</div>`;
 
 function records(list) {
   const top = (from, f) => from.reduce((a, g) => !a || f(g) > f(a) ? g : a, null), out = [];
