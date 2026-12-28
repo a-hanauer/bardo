@@ -1,9 +1,6 @@
 'use strict';
 
 // Iluminura: pigmentos de manuscrito. As seis primeiras se distinguem também por quem é daltônico
-const PALETTE = ['#EFA91E', '#5990FE', '#2E9E8E', '#E2603C', '#EDEFD6', '#D2A2D2', '#BBDD64', '#A2A774', '#FFAA9A', '#8D94C0'];
-const COLOR_NAMES = ['Ocre', 'Azul', 'Verdete', 'Vermelhão', 'Pergaminho', 'Malva', 'Limão', 'Oliva', 'Salmão', 'Ardósia'];
-const OLD_PALETTE = ['#FFC23D', '#B7A6FF', '#35D6B5', '#FF6B6B', '#6FB6FF', '#FF9ED2', '#B8E04A', '#FF9345', '#F1EDF9', '#A9B4C8'];
 const KEY = 'bardo.v1', CFG_KEY = 'bardo.cfg', MERGE_MS = 2500;
 /* Desenhos cheios, em grade de 24 x 24: usados na mesa e na área do jogador */
 const GLYPHS = {
@@ -74,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 64; // a mesma do CACHE em sw.js
+const VERSION = 65; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -85,7 +82,7 @@ const stored = read(CFG_KEY) || {};
 const cfg = { ...DEFAULTS, ...stored, layout: { ...DEFAULTS.layout, ...stored.layout } };
 if (!Array.isArray(cfg.players) || cfg.players.length !== 6) cfg.players = DEFAULTS.players;
 // Quem já tinha cores salvas passa para as equivalentes da paleta nova
-cfg.players.forEach(p => { const k = OLD_PALETTE.indexOf(p.color); if (k >= 0) p.color = PALETTE[k]; });
+cfg.players.forEach(p => { p.color = tone(p.color); });
 function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* segue sem salvar */ } }
 
 function fresh(count) { return { count, start: cfg.life, starter: null, startedAt: Date.now(), events: [] }; }
@@ -142,7 +139,7 @@ const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const rawName = i => cfg.players[i].name.trim() || 'Jogador ' + (i + 1);
 const name = i => esc(rawName(i));
 const color = i => cfg.players[i].color;
-const pale = c => c === '#EDEFD6'; // sobre o pergaminho, os destaques brancos viram tinta
+const pale = c => c === PALETTE[4]; // sobre o pergaminho, os destaques brancos viram tinta
 const currentLayout = () => LAYOUTS[state.count][cfg.layout[state.count]] || LAYOUTS[state.count][0];
 
 // Toques seguidos no mesmo contador viram um acontecimento só,
@@ -921,7 +918,7 @@ Object.assign(ICONS, {
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
-const TINT = { all: '#EFA91E', time: '#5990FE', dice: '#EFA91E', start: '#D2A2D2', gear: '#2E9E8E', flag: '#E2603C', paper: '#EDEFD6' };
+const TINT = { all: '#FBC23A', time: '#4384F2', dice: '#FBC23A', start: '#B07AEC', gear: '#5CB77F', flag: '#E94F2E', paper: '#EDEFD6' };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 // O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
@@ -1266,7 +1263,7 @@ const tableList = () => `<div class="tables">${LAYOUTS[state.count].map((l, k) =
 /* ---------- Partida em aberto ----------
    Uma partida abandonada nunca some: fica guardada, com os nomes, as cores e o formato dela, até a pessoa decidir */
 const PAUSED_KEY = 'bardo.paused', IDLE = 3 * 36e5; // depois de 3 horas parada, a abertura pergunta antes de seguir
-let paused = read(PAUSED_KEY), draft = null; // draft: a partida nova que espera a antiga ser salva
+let paused = read(PAUSED_KEY), draft = null; if (paused && paused.players) paused.players.forEach(p => { p.color = tone(p.color); }); // draft: a partida nova que espera a antiga ser salva
 const lastTime = s => s.events.length ? s.events[s.events.length - 1].t : s.startedAt;
 const snapshot = () => ({ state, players: cfg.players.map(p => ({ ...p })), layout: { ...cfg.layout }, turnMode: cfg.turnMode, lives: totals().map(p => p.life), ms: lastTime(state) - began() });
 function keepPaused(p) { paused = p; try { if (p) localStorage.setItem(PAUSED_KEY, JSON.stringify(p)); else localStorage.removeItem(PAUSED_KEY); } catch (e) { /* segue em memória */ } }
@@ -1795,7 +1792,7 @@ function score(back) {
       return `${end && W - 4 - end[1] > 22 ? `<path class="cord loose" transform="translate(${end[1] + 12} ${y(p)})" stroke="${color(p)}" d="M${curl(Math.min(26, W - 16 - end[1]), 3.6).map(q => q.map(v => v.toFixed(1)).join(' ')).join('L')}"/>` : ''}<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
     }).join('');
     return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + ' min' : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
-      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#EFA91E">${clef}</svg>${measure}${strings}${notes}</svg>`;
+      <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#FBC23A">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
   let at = 0, on = true, timer = null; const id = ++concert, song = songOf(48); let show = null, from = 0;
   const el = screen({ title: 'Partitura', mark: 'time', note: `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,

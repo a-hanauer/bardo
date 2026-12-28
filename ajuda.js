@@ -1,7 +1,7 @@
 /* Como usar: cartões ilustrados. As figuras são desenhadas em SVG com as peças do próprio app (cores, símbolos, lira),
    e o ponto branco é o dedo: pulsa onde se toca e percorre o caminho quando se arrasta. */
 const Ajuda = (() => {
-  const O = '#EFA91E', B = '#5990FE', G = '#2E9E8E', R = '#E2603C', PAPER = '#EDEFD6', INK = '#14121A', CARD = '#35303F', MUTED = '#A9A3B7';
+  const O = PALETTE[0], B = PALETTE[1], G = PALETTE[2], R = PALETTE[3], PAPER = '#EDEFD6', INK = '#14121A', CARD = '#35303F', MUTED = '#A9A3B7';
   const box = (x, y, w, h, c, r = 20) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
   const num = (x, y, t, s, c = INK) => `<text class="n" x="${x}" y="${y + s * .35}" font-size="${s}" fill="${c}">${t}</text>`;
   const txt = (x, y, t, s = 12, c = INK, a = 'middle') => `<text x="${x}" y="${y + s * .36}" font-size="${s}" fill="${c}" text-anchor="${a}">${t}</text>`;

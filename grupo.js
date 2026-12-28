@@ -10,10 +10,12 @@ const Space = {
 
   load(data) {
     this.people = data.people || {};
+    Object.values(this.people).forEach(p => { p.color = tone(p.color); if (p.two) p.two = tone(p.two); });
     this.sync = { code: null, since: {}, dirty: {}, ...data.sync };
     this.games = {}; let old = false;
     (data.games || []).forEach(g => {
       if (!g.id) { old = true; g = { ...g, id: 'g' + g.t, u: g.t, ids: this.seats(g.names, g.colors, g.t) }; this.mark('games', g.id); } // versões antigas não ligavam a partida aos jogadores
+      if (g.colors) g.colors = g.colors.map(tone);
       this.games[g.id] = g;
     });
     // Quais partidas o banco já tem: as novas vão assinadas por quem salvou, as outras não
@@ -220,9 +222,9 @@ const Space = {
   // Dado que vem de fora é conferido campo a campo antes de entrar no app
   clean(kind, text) {
     let x; try { x = JSON.parse(text); } catch (e) { return null; }
-    const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '#8D94C0', str = v => String(v || '').slice(0, 12);
+    const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? tone(v) : PALETTE[9], str = v => String(v || '').slice(0, 12);
     if (!x || !id(x.id)) return null;
-    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(x.two) ? { two: x.two } : {}), ...(typeof x.ins === 'string' && Object.hasOwn(INSTRUMENTS, x.ins) ? { ins: x.ins } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
+    if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(typeof x.ins === 'string' && Object.hasOwn(SYMBOLS, x.ins) ? { ins: x.ins } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}) };
     if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u), ...(/^[0-9a-f]{32}$/.test(x.key) ? { key: x.key } : {}) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));

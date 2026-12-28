@@ -89,7 +89,7 @@ async function saveImage(m) {
     text(String(v).replace('-', '−'), x + cw / 2, y + ch - (rows > 1 ? 16 : 28), `800 ${rows > 1 ? 58 : 96}px Numeros,serif`, '#14121A', 'center');
   });
   if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
-  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#EFA91E', 'right');
+  text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#FBC23A', 'right');
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -216,7 +216,7 @@ function seatCommander(i) {
   const p = Grupos.use(matchSpace()).find(rawName(i));
   commanderPage({ who: name(i), tint: color(i), now: seatCards(i), past: p ? cardsOf(p.id) : [] }, list => { state.cmds = { ...state.cmds, [i]: list }; save(); playerSheet(i); });
 }
-const MANA = { W: '#EDEFD6', U: '#5990FE', B: '#8D7FA8', R: '#E2603C', G: '#2E9E8E' };
+const MANA = { W: '#EDEFD6', U: '#4384F2', B: '#8D7FA8', R: '#E94F2E', G: '#5CB77F' };
 function commanderPage({ who, tint, now, past }, done) {
   let list = [...now], shown = [];
   const line = (c, attr, end) => `<button class="line" ${attr}><span>${esc(c.p || c.n)}${c.p ? `<small>${esc(c.n)}</small>` : ''}</span><em>${[...(c.c || '')].map(k => `<u style="background:${MANA[k]}"></u>`).join('')}</em>${icon(end)}</button>`;
@@ -257,7 +257,7 @@ function playerPage(id, back, { msg = '' } = {}) {
   const el = screen({ title: me ? 'Meu perfil' : 'Jogador', tint: p.color, upright: true, back, body: `<div class="person"><button class="swatch held" data-act="arms" aria-label="Mudar o estandarte" ${edits ? '' : 'disabled'}>${banner(p)}</button><input maxlength="12" value="${esc(p.name)}" aria-label="Nome" ${edits ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}
     ${fame ? `<div class="fame"><b>${fame.title}</b><small>${fame.why}</small></div>` : ''}
-    ${edits ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em>${INSTRUMENTS[arms(p).ins][0]}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
+    ${edits ? `<div class="group"><button class="line" data-act="arms">${icon('flag').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em>${SYMBOLS[arms(p).ins][0]}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${p.tune ? miniTune(p.tune, p.color) : '<em>Compor</em>'}${icon('go')}</button></div>` : ''}
     ${s.games ? `<div class="stats"><div><b>${s.wins}/${s.games}</b>vitórias</div><div><b>${Math.round(100 * s.wins / s.games)}%</b>de vitórias</div><div><b>${s.placed ? (s.sum / s.placed).toFixed(1).replace('.', ',') + 'º' : '–'}</b>posição média</div>
       <div><b>${s.best}</b>${s.best === 1 ? 'vitória seguida' : 'vitórias seguidas'}</div><div><b>${duration(s.ms / s.games)}</b>por partida</div><div><b>${duration(s.ms)}</b>de jogo</div></div>` : '<p>Ainda sem partidas salvas.</p>'}
     ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
