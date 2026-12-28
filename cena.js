@@ -44,5 +44,7 @@ const Cena = (() => {
   function turn(p, side) { const T = table(), own = Som.phrase(p); touch(T.who[p], own[0], 0, .42, side, .6); touch(T.who[p], own[1], .13, .46, side, 1.6); }
   // A mesa se apresenta: cada lugar toca a sua primeira nota, e as cordas abrem embaixo
   function open(seats) { const T = table(), K = Som.key(); [['baixo', -12], ['cellos', 0], ['violas', 7], ['violinos', 24]].forEach(([q, s]) => P(q, K + s, 0, .5, { len: 2.6, att: .5, swell: .55, rel: 1.6 })); hit('pulso', 0, .7); seats.forEach(([p, s], i) => touch(T.who[p], Som.phrase(p)[0], .25 + i * .17, .55, s, 2)); }
-  return { life, attack, all, fall, turn, open, quiet, heat };
+  // O tema de alguém, cantado pela voz dele, para ouvir no perfil
+  function theme(own, voice) { const [a, b] = Trilha.RANGE[voice], row = own.map(pitch), mean = row.reduce((x, y) => x + y, 0) / 5, up = 12 * Math.round(((a + b) / 2 - mean) / 12), soft = voice === 'alaude'; quiet(.2); veil = Gravado.bus(); row.forEach((m, i) => { let k = m + up; while (k > b) k -= 12; while (k < a) k += 12; P(voice, k, i * .32, .62, { len: i === 4 ? 1.8 : .38, att: soft ? 0 : .06, rel: 1 }, veil); P('harpa', m, i * .32, .4, { len: 2 }, veil); }); P('cellos', Som.key(), 0, .3, { len: 3, att: .6, rel: 1.4 }, veil); }
+  return { theme, life, attack, all, fall, turn, open, quiet, heat };
 })();

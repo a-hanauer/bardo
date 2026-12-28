@@ -92,13 +92,14 @@ function resultPage(count = state.count) {
       ${Grupos.use(matchSpace()).games[id] ? placing(Grupo.games[id]) : ''}
       <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
       ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
-    foot: `<button class="wide" data-act="more">Revanche</button><div class="twins"><button class="wide dark" data-act="again">Início</button>${can ? '<button class="wide dark" data-act="fix">Corrigir</button>' : ''}</div>` }, b => {
+    foot: `<button class="wide" data-act="more">Revanche</button><button class="wide dark" data-act="again">Salvar e voltar ao início</button>${can ? '<div class="minor"><button data-act="fix">Corrigir</button><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela sai do histórico e das estatísticas." data-yes="Descartar">Descartar</button></div>' : ''}` }, b => {
     const act = b.dataset.act;
     if (act === 'listen') return score(() => resultPage(count));
     if (act === 'image') return saveImage(m);
     if (act === 'film') return filmPage(() => resultPage(count));
     if (act === 'fix') { Grupos.use(matchSpace()); return editPage(id, () => resultPage(count)); }
     if (act === 'more') return panels.some((_, i) => seatCards(i).length) ? dialog(el, { title: 'Manter os decks?', yes: 'Manter', no: 'Trocar', otherwise: () => rematch(false) }, (_, shut) => { shut(); rematch(true); }) : rematch(true);
+    if (act === 'drop') { Grupos.use(matchSpace()); Grupo.drop(id); return goHome(); }
     if (act === 'again') goHome();
   });
 }

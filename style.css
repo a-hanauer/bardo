@@ -570,6 +570,9 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .amount button{height:100%;font-size:32px;font-weight:800;touch-action:none}
 .amount button:active{background:rgb(255 255 255/.08)}
 .amount output{min-width:104px;text-align:center;font-family:Numeros,Titulo,serif;font-weight:900;font-size:46px;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
+.minor{display:flex;justify-content:center;gap:8px;margin:-4px 0 -6px}
+.minor button{min-height:44px;padding:0 18px;border-radius:22px;font-size:var(--t2);font-weight:700;color:var(--muted)}
+.side .minor{flex-wrap:wrap;gap:0}
 .twins{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px}
 .twins .wide{min-width:0;padding:0 8px}
 .side .twins{grid-auto-flow:row}
@@ -762,15 +765,6 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .dialog h2{overflow-wrap:anywhere;text-wrap:balance}
 
 /* Temática sonora: na criação da partida e em Ajustes */
-.moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.moods button{height:88px;border-radius:20px;background:var(--raise,var(--card));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:var(--t2);font-weight:800;line-height:1;color:var(--paper)}
-.moods .ic{width:28px;height:28px;color:#FEC93C}
-.moods [data-mood="epico"]{grid-column:1/-1;height:72px;flex-direction:row;gap:16px;text-align:left}
-.moods small{display:block;margin-top:5px;font-size:var(--t1);font-weight:600;color:var(--muted)}
-.moods [aria-checked="true"] small{color:inherit}
-.moods button[aria-checked="true"]{background:var(--paper);color:var(--ink)}
-.moods button[aria-checked="true"] .ic{color:var(--ink)}
-.side .flow>.moods{grid-column:1/-1}
 
 /* Histórico */
 .flow>h2.split{display:flex;align-items:baseline;justify-content:space-between;gap:12px}

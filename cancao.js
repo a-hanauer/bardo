@@ -79,21 +79,23 @@ function bindSong() { // chamada pelo app quando a mesa já existe
 
 /* ---------- Compor o próprio tema: treze cordas, cinco notas ---------- */
 const miniTune = (tune, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${tune.map((d, i) => `<circle cx="${6 + i * 10}" cy="${21 - d * 1.500}" r="3" fill="${c}"/>`).join('')}</svg>`;
+const SINGER = { violino: 'o violino', trompas: 'a trompa', cellos: 'o violoncelo', oboe: 'o oboé', flauta: 'a flauta', alaude: 'o alaúde' };
 function themePage(id, back) {
   const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 300, X = i => 38 + i * 66, Y = d => H - 18 - d * 22;
   const hold = tune => me ? Grupos.setSelf({ tune }) : Grupo.edit(p.id, { tune }); // o tema de quem usa o aparelho é parte do perfil
+  const deck = Decks.of(p.id).filter(d => d.c && d.c.some(t => Cartas.read(t).c)).sort((a, b) => b.games - a.games)[0], voice = Trilha.cast([deck ? deck.c.map(t => Cartas.read(t).c || '').join('') : ''], 1)[0].voice;
   let tune = p.tune ? [...p.tune] : [6, 6, 6, 6, 6], own = !!p.tune, timers = [];
   const el = screen({ title: me ? 'Meu tema' : `Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>Cinco notas que soam quando a vida de ${me ? 'você' : esc(p.name)} muda. Deslize o dedo pelas cordas.</p>
     <svg class="loom" viewBox="0 0 ${W} ${H}" role="group" aria-label="Notas do tema">
       ${Array.from({ length: 13 }, (_, d) => `<path class="cord${d % 6 ? '' : ' root'}" data-d="${d}" d="M10 ${Y(d)}H${W - 10}"/>`).join('')}
       <path class="link"/>${tune.map((_, i) => `<g class="bead" tabindex="0" role="slider" aria-label="Nota ${i + 1}" aria-valuemin="1" aria-valuemax="13" data-n="${i}"><circle r="13"/></g>`).join('')}</svg>
-    ${cfg.sound ? '' : '<p role="status">O som está desligado. Ligue em Ajustes, Som, para ouvir.</p>'}
+    ${cfg.sound ? '' : '<p role="status">A trilha sonora está desligada. Ligue em Ajustes para ouvir.</p>'}
     <div class="pairBtns"><button class="sweep" data-act="play">${icon('play')}Ouvir</button><button class="sweep" data-act="win">${icon('flag')}Na vitória</button></div>
-    <p>A escala muda a cada partida, e o tema muda junto. Quem vence ouve o seu por inteiro.</p>`,
+    <p>Na orquestra, o tema marca ${me ? 'a sua vida, abre a sua vez e se despede se você cai' : 'a vida, abre a vez e se despede de quem cai'}. Na vitória, todos os instrumentos o tocam.${deck ? ` Com ${esc(Cartas.named(deck.c))}, quem costuma cantar é ${SINGER[voice]}.` : ' As cores do comandante escolhem quem canta.'}</p>`,
     foot: `<button class="wide" data-act="done">Pronto</button>${own ? '<button class="wide dark" data-act="none" data-sure="Apagar o tema?" data-why="Volta a valer a frase sorteada pelo Bardo." data-yes="Apagar">Apagar o tema</button>' : ''}` }, b => {
     const act = b.dataset.act;
-    if (act === 'play') { Som.dark = false; tune.forEach((d, i) => { Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * 200)); }); return; }
-    if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; const tale = Som.tale; Som.tale = null; Som.hymn(0); Som.phrase = keep; Som.tale = tale; return; }
+    if (act === 'play') { Som.dark = false; const real = Som.rec(), gap = real ? 320 : 200; if (real) Cena.theme(tune, voice); tune.forEach((d, i) => { if (!real) Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * gap)); }); return; }
+    if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; const tale = Som.tale; Som.tale = () => ({ voice }); Som.hymn(0); Som.phrase = keep; Som.tale = tale; return; }
     if (act === 'none') { hold(undefined); return themePage(id, back); }
     timers.forEach(clearTimeout); back();
   });

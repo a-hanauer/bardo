@@ -71,9 +71,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 85; // a mesma do CACHE em sw.js
+const VERSION = 86; // a mesma do CACHE em sw.js
 const DEFAULTS = {
-  life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
+  life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
   players: [0, 1, 2, 3, 4, 5].map(i => ({ name: '', color: PALETTE[i] }))
 };
@@ -569,20 +569,12 @@ function changeLife(i, n) { showDelta(i, n); add({ type: 'life', p: i, n }); Som
 /* Som: cada jogador soa do lado em que senta, e cada partida tem a sua escala */
 const side = i => Math.max(-.5, Math.min(.5, (panels[i].box.left + panels[i].box.w / 2 - frame.cx) / frame.w * 1.4));
 function tune() {
-  if (!cfg.orchestra) { cfg.orchestra = 1; cfg.scale = 'epico'; if (!state.live) state.scale = null; saveCfg(); } // a orquestra virou o som do Bardo
-  if (!SCALES[state.scale]) { const keys = Object.keys(SCALES).filter(k => k !== 'epico'); state.scale = SCALES[cfg.scale] ? cfg.scale : cfg.scale === 'auto' ? keys[random(keys.length)] : 'epico'; save(); }
+  state.scale = 'epico'; // uma só; o nome fica nas partidas guardadas
   Object.assign(Som, { level: cfg.sound, loud: cfg.loud, scale: state.scale, seed: Math.floor(began() / 1000) });
 }
-// A temática é de cada partida. Na criação ela também fica como escolha para a próxima; 'auto' sorteia
-function pickMood(k) { if (opening) cfg.scale = k; state.scale = k === 'auto' ? null : k; saveCfg(); tune(); save(); if (k === 'auto') quiet(); else sample(); }
-const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${['epico', ...(opening ? ['auto'] : []), ...Object.keys(SCALES).filter(k => k !== 'epico')].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : k === 'epico' ? '<span>Orquestra<small>Muda com a partida</small></span>' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
-// Um trecho curto, com a melodia que é só daquela temática, para escolher de ouvido
-let taste = null;
-function quiet() { if (taste && Som.show === taste) taste.stop(); taste = null; }
-function sample() {
-  quiet(); if (!Som.wake()) return; const scale = state.scale, go = () => { taste = Som.perform(Som.set().rec && Gravado.ready() ? Trilha.anthem({ tune: themeOf(0), seed: Som.seed }) : Musica.sign(scale)); };
-  const wait = Som.set().rec && !Gravado.ready() ? Som.fetch() : null; if (wait) wait.then(() => { if (state.scale === scale && drawer === 'mood') go(); }); else go();
-}
+// A trilha liga e desliga com um toque, e volta no volume que a pessoa usava
+function setSound(v) { if (cfg.sound) cfg.volume = cfg.sound; cfg.sound = v; saveCfg(); tune(); if (Som.out) Som.out.gain.value = v ? [0, .45, 1][v] : 0; if (!v) { if (Som.show) Som.show.stop(); Trilha.stop(.1); Cena.quiet(.1); return; } greet(); }
+function greet() { if (!Som.wake()) return; if (Som.rec()) Cena.open(clockwise().map(i => [i, side(i)])); else Som.open(); }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
   const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
@@ -919,16 +911,6 @@ Object.assign(ICONS, {
   scroll: '<path d="M7 4h11a2 2 0 012 2v2h-4M7 4a2 2 0 00-2 2v11M16 8V6M16 8v10a2 2 0 01-2 2H5a2 2 0 01-2-2v-1h9v1a2 2 0 002 2M8 9h4.500M8 13h4.500"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
-  auto: '<path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.800 0 3-1.300 4-3M14 10c1-1.800 2-3 3.500-3H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
-  epico: '<path d="M2.500 19.500L9 8l4 6.500 2.200-3.200 6.300 8.200z"/><circle cx="17" cy="5.500" r="2.200"/>',
-  dorico: '<circle cx="12" cy="12" r="9"/><path d="M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z"/>',
-  mixolidio: '<path d="M5 9h11v10a2 2 0 01-2 2H7a2 2 0 01-2-2zM16 11.500h2.500a2 2 0 012 2V15a2 2 0 01-2 2H16M5 9a2.800 2.800 0 012.500-4.300 3.500 3.500 0 016.200 0A2.800 2.800 0 0116 9M9 13v4M12.200 13v4"/>',
-  lidio: '<path d="M10 4l1.900 5.100L17 11l-5.100 1.900L10 18l-1.900-5.100L3 11l5.100-1.900zM18.500 15.500v5M16 18h5M18.500 3v4M16.500 5h4"/>',
-  frigio: '<path d="M20 14.500A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/>',
-  eolio: '<path d="M12 3c3.500 4.500 6 7.500 6 11a6 6 0 01-12 0c0-3.500 2.500-6.500 6-11zM9.500 14.500a2.500 2.500 0 002.500 2.500"/>',
-  batalha: '<path d="M4 4l11 11M20 4L9 15M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M13 18l5-5M11 18l-5-5M16.500 16.500L20 20M7.500 16.500L4 20"/>',
-  tempestade: '<path d="M7.500 15.500a4.500 4.500 0 01-.500-9 5.500 5.500 0 0110.500 1.200 4 4 0 01-.500 7.800M12.800 11l-3 5h4l-2.600 5"/>',
-  selva: '<path d="M20 4c-9-1-15 3-15 10 0 1.700.500 3 1.300 4.200C15 20 21 14 20 4zM3.500 21c2-5 5.500-8.500 10.500-11"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 01-1-1.800V6a2 2 0 012-2h7.200A2 2 0 0115 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
@@ -974,7 +956,7 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
     const nav = b.dataset.nav;
     if (b.dataset.tabTo) return openTab(b.dataset.tabTo);
     if (b.dataset.act === 'pick') return choosing ? openTab() : groupMenu();
-    if (root && b.dataset.to === 'lista') { drawer = null; quiet(); return settings(); }
+    if (root && b.dataset.to === 'lista') { drawer = null; return settings(); }
     if (nav === 'exit') exit();
     else if (nav === 'back') back();
     else confirmed(b, el, () => onClick(b));
@@ -1055,8 +1037,8 @@ function finishPage(winner, count = state.count) {
     <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1" aria-pressed="${winner === -1}">Empate</button></div>
     <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
     <div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${bracket === n}">${n}</button>`).join('')}</div>`,
-    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : draft ? 'Salvar e começar a nova' : 'Salvar e ver resultado'}</button>
-    <div class="twins">${draft ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<button class="wide dark" data-act="drop" data-sure="Descartar a partida?" data-why="Ela não entra no histórico.">Descartar</button></div>` }, b => {
+    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : draft ? 'Salvar e começar a nova' : 'Ver o resultado'}</button>
+    ${draft || alive().length < 2 ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<div class="minor"><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela não entra no histórico nem nas estatísticas." data-yes="Descartar">Descartar partida</button></div>` }, b => {
     if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
     if (b.dataset.act === 'listen') return score(() => paint());
@@ -1287,7 +1269,7 @@ function resume() {
 }
 const whenLeft = t => { const day = d => new Date(d).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return `${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : ''}<small>${whenLeft(lastTime(paused.state))}, ${duration(paused.ms)} de jogo</small><div class="legend">${paused.lives.map((v, i) => `<span style="--c:${paused.players[i].color}">${esc(brief(paused.players[i].name.trim()) || 'Jogador ' + (i + 1))} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div></div>`;
-function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); if (cfg.sound && Som.wake() && Som.rec()) Cena.open(clockwise().map(i => [i, side(i)])); }
+function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); if (cfg.sound) { tune(); greet(); } }
 function askPaused() {
   screen({ title: 'Partida em aberto', upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>Antes de começar outra, salve o resultado desta ou descarte.</p>`,
     foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Descartar a partida em aberto?" data-why="Ela não entra no histórico, e a nova começa em seguida.">Descartar</button>` }, b => {
@@ -1306,7 +1288,7 @@ function begin() {
 }
 // Outra partida com a mesma mesa. Trocando os decks, a tela inicial pergunta o de cada um
 function rematch(same) {
-  const cmds = state.cmds; quiet(); dropFate();
+  const cmds = state.cmds; dropFate();
   startGame(state.count, () => {
     if (same) { if (cmds) state.cmds = cmds; return launch(); }
     opening = true; tabNow = 'jogar'; drawer = 0; deckStep = cfg.players[0].name.trim() !== ''; round = deckStep; homePage();
@@ -1349,36 +1331,35 @@ function settings(where = 'lista') {
   const pages = {
     menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
     lista: () => ['Ajustes', `<div class="group"><button class="line match" data-to="perfil">${Grupos.self ? `${banner({ id: '', ...Grupos.self })}<span>${esc(Grupos.self.name)}<small>Meu perfil, em todos os grupos</small></span>` : `${icon('person').replace('"ic"', '"ic lead"')}<span>Criar meu perfil<small>Nome, estandarte e tema</small></span>`}${icon('go')}</button></div>` + [
-      ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people') + go('clima', 'Temática sonora', SCALES[state.scale].name, state.scale)]]),
+      ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people')]]),
       ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
       ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Som', ['Desligado', 'Baixo', 'Normal'][cfg.sound], 'sound') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
+      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
     mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
     nomes: () => ['Jogadores', `${Grupos.ids.length ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<div class="group">${panels.map((_, i) => { const p = Grupo.find(cfg.players[i].name);
       return `<button class="line match" data-place="${i}">${p ? banner({ ...p, color: color(i), two: color(i) === arms(p).color ? arms(p).two : arms(p).color, ins: arms(p).ins }) : `<u class="dot" style="background:${color(i)}"></u>`}<span>${name(i)}<small>${seatCards(i).length ? esc(Cartas.named(seatCards(i))) : 'Sem comandante'}</small></span>${icon('go')}</button>`; }).join('')}</div>`],
     turnos: () => ['Turnos e tempo', choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>Minutos por turno</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
-    som: () => ['Som', `<h2>Volume</h2>${choose('sound', [[0, 'Desligado', ''], [1, 'Baixo', ''], [2, 'Normal', '']])}
+    som: () => ['Trilha sonora', `<p>A orquestra responde a cada jogada e compõe uma música única no fim da partida.</p><h2>Volume</h2>${choose('sound', [[0, 'Desligada', ''], [1, 'Baixa', ''], [2, 'Normal', '']])}
       ${navigator.audioSession ? `<div class="group">${toggle('loud', 'Tocar no modo silencioso', 'Pausa a música de outros apps')}</div>` : '<p>No iPhone, a chave de silencioso também corta este som.</p>'}`],
-    clima: () => ['Temática sonora', moods(state.scale)],
     segurar: () => ['Segurar + ou −', choose('hold', HOLD)],
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const area = { mesa: 'dice', nomes: 'dice', clima: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
-  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? () => openTab() : null : () => { quiet(); settings(); }, exit: () => { quiet(); toTable(); } }, b => {
+  const area = { mesa: 'dice', nomes: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
+  const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? () => openTab() : null : () => { settings(); }, exit: () => { toTable(); } }, b => {
     const d = b.dataset;
     if (d.to) return goTo(d.to);
     if (d.place) return placePage(+d.place);
     if (d.space) { chooseSpace(d.space); return settings('nomes'); }
     if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }
-    else if (d.mood) pickMood(d.mood);
     else if (d.toggle) { cfg[d.toggle] = !cfg[d.toggle]; layout(); update(); }
+    else if (d.set === 'sound') setSound(+d.v);
     else if (d.set) {
       cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       update();
     }
-    if (where === 'som') { tune(); Som.wake(); Som.scales(); }
+    if (where === 'som' && d.toggle) greet();
     saveCfg(); settings(where);
   });
 }
@@ -1798,7 +1779,7 @@ function score(back) {
       <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#FEC93C">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
   let at = 0, on = true, timer = null; const id = ++concert, song = songOf(48); let show = null, from = 0;
-  const el = screen({ title: 'Partitura', mark: 'time', note: song.recorded ? `${song.style} em ${song.tone}: ${song.why}` : `${SCALES[Som.scale].name}, ${SCALES[Som.scale].note.toLowerCase()}`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
+  const el = screen({ title: 'Partitura', mark: 'time', note: song.recorded ? `${song.style} em ${song.tone}: ${song.why}` : 'Na lira, enquanto a orquestra não chega', back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
     foot: `<div class="now" aria-live="off"><span class="badge"></span><div><b></b><small></small></div><button class="round play" data-act="play"></button></div>` }, () => { on = !on; if (on && at >= list.length) { at = 0; el.querySelectorAll('.played').forEach(q => q.classList.remove('played')); } tell(); if (on) play(); else rest(); });
   const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); };
   // O relógio é o do áudio: cada nota da partitura acende na hora em que a jogada soa

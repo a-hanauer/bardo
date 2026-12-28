@@ -1,22 +1,14 @@
-/* Som do Bardo: instrumentos gerados na hora (timbres.js), sem arquivos. Cada partida tem a sua escala (modo medieval)
+/* Som do Bardo: a orquestra gravada (gravados.js, trilha.js, cena.js). Enquanto ela não chega, toca a lira de timbres.js. Cada partida tem o seu tom
    e cada jogador, a sua frase dentro dela: dá para saber de ouvido de quem é a vida que mudou. */
 const SCALES = {
-  epico: { name: 'Orquestra', note: 'Segue a partida', root: 146.83, steps: [0, 2, 3, 5, 7, 10] }, // toca com gravados.js, trilha.js e cena.js
-  dorico: { name: 'Aventura', note: 'Modo dórico', root: 220, steps: [0, 3, 5, 7, 9, 10] },
-  mixolidio: { name: 'Taverna', note: 'Modo mixolídio', root: 196, steps: [0, 2, 4, 7, 9, 10] },
-  lidio: { name: 'Encanto', note: 'Modo lídio', root: 174.61, steps: [0, 2, 4, 7, 9, 11] },
-  frigio: { name: 'Trevas', note: 'Modo frígio', root: 164.81, steps: [0, 1, 3, 5, 7, 10] },
-  eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] },
-  batalha: { name: 'Batalha', note: 'Modo eólio', root: 164.81, steps: [0, 2, 3, 7, 8, 10] },
-  tempestade: { name: 'Tempestade', note: 'Modo dórico', root: 146.83, steps: [0, 2, 3, 5, 7, 10] },
-  selva: { name: 'Selva', note: 'Modo dórico', root: 196, steps: [0, 3, 5, 7, 9, 10] }
+  epico: { name: 'Orquestra', note: 'Segue a partida', root: 146.83, steps: [0, 2, 3, 5, 7, 10] } // toca com gravados.js, trilha.js e cena.js
 };
 // Perto da morte a escala escurece: a mesma tônica e a mesma quinta, com os outros graus mais baixos
-const SHADES = { epico: [0, 1, 3, 5, 7, 8], dorico: [0, 3, 5, 7, 8, 10], mixolidio: [0, 2, 3, 7, 8, 10], lidio: [0, 2, 3, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8], eolio: [0, 3, 5, 7, 8, 11], batalha: [0, 1, 3, 7, 8, 10], tempestade: [0, 2, 3, 5, 7, 8], selva: [0, 3, 5, 6, 7, 10] };
+const SHADES = { epico: [0, 1, 3, 5, 7, 8] };
 const PHRASES = [[0, 2, 3, 6, 4], [8, 7, 9, 6, 7], [4, 6, 3, 5, 2], [12, 10, 11, 9, 10], [14, 12, 13, 10, 11], [6, 4, 5, 2, 0]]; // graus da escala da partida
 const SNAP = .42; // a corda arrebenta junto com a segunda batida do acorde
 const Som = {
-  ctx: null, out: null, strings: {}, rooms: {}, room: null, wet: null, place: null, voices: 0, level: 1, loud: false, dark: false, scale: 'dorico', seed: 1, show: null,
+  ctx: null, out: null, strings: {}, rooms: {}, room: null, wet: null, place: null, voices: 0, level: 1, loud: false, dark: false, scale: 'epico', seed: 1, show: null,
   phrase: p => PHRASES[p], // o app troca pela frase que o jogador compôs
 
   /* O navegador só libera áudio dentro de um toque: isto roda a cada toque, até dar certo */
@@ -83,15 +75,10 @@ const Som = {
     const key = name + Math.round(f * 10);
     return this.strings[key] || (this.strings[key] = Timbres.buffer(this.ctx, name, f));
   },
-  skin(name) { return this.strings[name] || (this.strings[name] = Timbres.hit(this.ctx, name)); },
   // Tambores, sinos e vento
   beat(name, when = 0, vol = .7, side = 0, to = this.out) {
     if (!this.level || !this.ctx || !name) return;
     if (this.rec()) return Gravado.play({ inst: 'percussao', m: 'tambor2', v: vol * .7, pan: side }, when);
-    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .005 + when;
-    s.buffer = this.skin(name); g.gain.value = vol * this.set().gain * (this.set().mix.beat || 1); s.connect(g); let end = g;
-    if (side && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = side; g.connect(p); end = p; }
-    end.connect(to); s.start(t);
   },
   // len: depois disso o dedo abafa a corda. Sem abafar, uma nota embola na outra
   pluck(d, when = 0, vol = .7, side = 0, len = 0, part = 'lead') { if (this.level && this.ctx) this.sound(this.freq(Math.max(0, Math.min(19, Math.round(d)))), when, vol, side, len, this.out, part); },
@@ -170,7 +157,7 @@ const Som = {
   perform(song, from = 0, lead = .12) {
     if (this.show) this.show.stop();
     const c = this.ctx; if (!this.level || !c) return null;
-    this.dress(); if (!song.recorded) song.notes.forEach(n => { if (n.beat) this.skin(n.beat); else if (!n.snap) this.string(this.pitch(n.s), this.who(n.part)); }); // as cordas ficam prontas antes de começar
+    this.dress(); if (!song.recorded) song.notes.forEach(n => { if (!n.snap) this.string(this.pitch(n.s), this.who(n.part)); }); // as cordas ficam prontas antes de começar
     const real = song.recorded, bus = real ? Gravado.bus() : c.createGain(); let base = null; if (!real) bus.connect(this.out); // o relógio só vale depois do preparo: durante ele, currentTime fica parado
     let i = song.notes.findIndex(n => n.t >= from - .001), timer = null; if (i < 0) i = song.notes.length;
     const at = () => base === null ? from - lead : c.currentTime - base, feed = () => {

@@ -2,7 +2,7 @@
    Tocar num lugar escolhe a pessoa e a cor; o botão do centro, onde depois fica a lira, troca o formato.
    Vida, temática sonora e dado são ajustes em volta dela. */
 let opening = false; // sem partida: o app está na tela inicial
-let drawer = null; // gaveta aberta: 'life', 'mood' ou o número de um lugar
+let drawer = null; // gaveta aberta: 'life' ou o número de um lugar
 let deckStep = false; // na gaveta de um lugar: false pergunta quem senta, true pergunta o comandante
 
 // Onde a lira vai ficar neste formato, em % da altura
@@ -16,7 +16,6 @@ function stage() {
     <button class="shape" data-act="shape" style="top:${lyreSpot(l)}%" aria-label="Trocar o formato da mesa. Agora: ${l.name}">${icon('shape')}</button></div></div>`;
 }
 const DRAWERS = {
-  mood: () => `<div class="query"><h2>Temática sonora</h2><button class="ready" data-act="shut">Pronto</button></div>${moods(cfg.scale)}`,
   life: () => `<div class="query"><h2>Vida inicial</h2><button class="ready" data-act="shut">Pronto</button></div><div class="amount"><button data-life="-1" aria-label="Menos vida">−</button><output aria-live="polite">${cfg.life}</output><button data-life="1" aria-label="Mais vida">+</button></div>
     <div class="seg joined" style="--n:3">${[20, 30, 40].map(n => `<button data-lives="${n}" aria-pressed="${n === cfg.life}">${n}</button>`).join('')}</div>`,
   deck: i => `<div class="query"><h2 style="color:${color(i)}">Com qual comandante?<small>${name(i)}</small></h2><button class="ready" data-act="next">${seatCards(i).length ? 'Pronto' : 'Pular'}</button></div>${PICKER}`,
@@ -52,21 +51,22 @@ function nextSeat(skip = false) {
 }
 
 function homePage() {
-  Grupos.use(matchSpace()); Grupo.fresh(); if (drawer !== 'mood') quiet();
+  Grupos.use(matchSpace()); Grupo.fresh();
   if (typeof drawer === 'number' && drawer >= state.count) drawer = null; if (typeof drawer !== 'number') { deckStep = round = solo = false; skipped.clear(); }
-  let pick = null; const fresh = homePage.drawn !== drawer, rise = fresh && !$('.drawer', layer), moodName = SCALES[cfg.scale] ? SCALES[cfg.scale].name : 'Sortear som'; homePage.drawn = drawer;
+  let pick = null; const fresh = homePage.drawn !== drawer, rise = fresh && !$('.drawer', layer); homePage.drawn = drawer;
   const was = $('.home .stage', layer), from = fresh && was && !$('.home.side', layer) ? was.getBoundingClientRect() : null;
   const el = screen({ title: 'Bardo', key: 'Bardo', tab: 'jogar', upright: true, body: `${paused ? slimPaused() : ''}
       <div class="seats"><span id="howMany">Jogadores</span><div class="seg joined" style="--n:5" role="group" aria-labelledby="howMany">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div></div>
       ${stage()}
-      <div class="rules"><button data-act="life" aria-label="Vida inicial: ${cfg.life}"><b>${cfg.life}</b>Vida</button><button data-act="mood" class="${cfg.sound ? '' : 'off'}" aria-label="Temática sonora: ${moodName}">${icon(cfg.scale)}${moodName}</button><button data-act="draw" class="${cfg.draw ? '' : 'off'}" aria-pressed="${!!cfg.draw}">${icon('dice')}${cfg.draw ? 'Rolar início' : 'Sem rolar'}</button></div>`,
+      <div class="rules"><button data-act="life" aria-label="Vida inicial: ${cfg.life}"><b>${cfg.life}</b>Vida</button><button data-act="sound" class="${cfg.sound ? '' : 'off'}" aria-pressed="${!!cfg.sound}" aria-label="Trilha sonora">${icon('note')}${cfg.sound ? 'Trilha sonora' : 'Sem trilha'}</button><button data-act="draw" class="${cfg.draw ? '' : 'off'}" aria-pressed="${!!cfg.draw}">${icon('dice')}${cfg.draw ? 'Rolar início' : 'Sem rolar'}</button></div>`,
     foot: paused ? '<button class="wide" data-act="resume">Continuar partida</button><button class="wide dark" data-act="start">Começar outra</button>' : '<button class="wide" data-act="start">Começar partida</button>' }, b => {
     const d = b.dataset, act = d.act;
     if (pick && pick.tap(b)) return;
     if (act === 'resume') return resume();
     if (act === 'start') return paused ? askPaused() : launch();
     if (d.count) { drawer = null; return +d.count === state.count ? homePage() : startGame(+d.count, homePage); }
-    if (act === 'life' || act === 'mood') drawer = act;
+    if (act === 'life') drawer = act;
+    if (act === 'sound') setSound(cfg.sound ? 0 : cfg.volume || 2);
     if (act === 'shut') drawer = null;
     if (act === 'draw') cfg.draw = !cfg.draw;
     if (act === 'shape') { cfg.layout[state.count] = (LAYOUTS[state.count].indexOf(currentLayout()) + 1) % LAYOUTS[state.count].length; build(); }
@@ -75,7 +75,6 @@ function homePage() {
     if (act === 'deck') { deckStep = true; solo = seatCards(drawer).length > 0; round = !solo; }
     if (act === 'next') { Cartas.stop(); nextSeat(!seatCards(drawer).length); }
     if (d.seat) { drawer = drawer === +d.seat ? null : +d.seat; deckStep = round = solo = false; Cartas.stop(); }
-    if (d.mood) pickMood(d.mood);
     if (d.lives) setLife(+d.lives);
     if (d.life) { if (held) return; setLife(cfg.life + +d.life); return; }
     if (d.hue) { hueFor(drawer, PALETTE[+d.hue]); build(); }

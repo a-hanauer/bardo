@@ -4,7 +4,7 @@ let tabNow = 'jogar';
 const TABS = [['jogar', 'Jogar', 'cards'], ['estatisticas', 'Estatísticas', 'stats'], ['historico', 'Histórico', 'hist'], ['grupo', 'Grupo', 'people']];
 const navBar = on => `<nav class="nave" aria-label="Seções">${TABS.map(([k, t, i]) => `<button data-tab-to="${k}" ${k === on ? 'aria-current="page"' : ''} aria-label="${t}">${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
 function openTab(k = tabNow) {
-  tabNow = k; choosing = false; drawer = null; quiet(); hist.erased = null;
+  tabNow = k; choosing = false; drawer = null; hist.erased = null;
   if (k === 'jogar') return homePage();
   Grupos.use(matchSpace()); if (k === 'grupo') return groupTab(); hist.tab = k === 'historico' ? 'partidas' : 'placar'; historyPage();
 }
@@ -16,7 +16,7 @@ function titlePicker(el) {
   const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${esc(Grupo.title())}: trocar de grupo"><span>${h.innerHTML}</span>${icon('down')}</button>`;
 }
 function groupMenu() {
-  choosing = true; drawer = null; quiet(); Grupos.use(matchSpace());
+  choosing = true; drawer = null; Grupos.use(matchSpace());
   const row = id => `<button class="line" role="radio" aria-checked="${id === Grupo.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${id === 'local' ? 'Só neste aparelho' : people(Grupos.all[id].roster().length)}</small></span>${id === Grupo.id ? icon('check') : ''}</button>`;
   screen({ title: 'Grupos', key: 'aba-lista', tab: tabNow, upright: true, tint: TINT.paper, body: `<div class="group" role="radiogroup" aria-label="Grupo">${[...Grupos.ids, 'local'].map(row).join('')}</div>
       <div class="group">${linkRow('data-act="create"', 'Criar um grupo', '', '', 'plus')}${linkRow('data-act="join"', 'Entrar com um código')}</div>` }, b => {
