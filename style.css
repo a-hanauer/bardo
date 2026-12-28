@@ -627,6 +627,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 
 /* Tela inicial: a mesa no centro, os ajustes em volta, a gaveta por cima */
 .home .flow{gap:12px}
+.home .list{margin:0 -4px;padding-left:4px;padding-right:4px}
 .crew{flex:none;height:48px;border-radius:24px;background:var(--card);padding:0 16px 0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;font-weight:700;color:var(--paper);text-align:left}
 .crew span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crew .ic{flex:none;width:20px;height:20px;color:var(--muted)}
@@ -642,7 +643,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .seat b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:clamp(14px,13cqmin,19px);line-height:1.15}
 .seat i{font-family:Numeros,Bricolage,serif;font-weight:900;font-style:normal;font-size:min(46px,30cqmin)}
 .seat.empty b{opacity:.6}
-.seat.on{box-shadow:inset 0 0 0 5px var(--ink),inset 0 0 0 9px #fff}
+.seat.on{border:4px solid var(--bg);background-clip:padding-box;box-shadow:inset 0 0 0 4px #fff}
 .shape{position:absolute;left:50%;translate:-50% -50%;width:58px;height:58px;border-radius:29px;background:#fff;color:var(--ink);border:4px solid var(--bg);display:grid;place-items:center}
 .shape .ic{width:26px;height:26px}
 .rules{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -656,7 +657,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .slim .hues{display:flex;gap:3px;margin:0}
 .slim .hues u{width:auto;height:28px;min-width:28px;padding:0 4px;margin:0;border-radius:14px;display:grid;place-items:center;text-decoration:none;color:var(--ink);font-family:Numeros,serif;font-weight:900;font-size:14px}
 .scrim{position:absolute;inset:0;z-index:1}
-.drawer{position:absolute;left:0;right:0;bottom:0;z-index:2;max-height:72%;overflow-y:auto;scrollbar-width:none;background:var(--card);border-radius:32px 32px 0 0;box-shadow:0 0 0 4px var(--bg);padding:22px 18px max(20px,var(--sab));display:flex;flex-direction:column;gap:14px}
+.drawer{position:absolute;left:-12px;right:-12px;bottom:-12px;z-index:2;max-height:72%;overflow-y:auto;scrollbar-width:none;background:var(--card);border-radius:32px 32px 0 0;box-shadow:0 0 0 4px var(--bg);padding:22px 24px calc(12px + max(20px,var(--sab)));display:flex;flex-direction:column;gap:14px}
 .drawer h2{flex:none;font-family:Titulo,serif;font-weight:900;font-size:24px;line-height:1.15;color:var(--paper);padding-left:4px}
 .drawer :is(.friends button,.person input,.group,.amount,.seg.joined){background:var(--raise)}
 .drawer .friends button[aria-pressed="true"]{background:var(--c)}
@@ -679,4 +680,4 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .side.home .rules button{height:72px}
 .side.home:has(.paused) .rules button{height:auto;padding:8px 0;grid-template-rows:auto;gap:2px}
 .side.home:has(.paused) .rules :is(b,.ic){font-size:20px;width:auto;height:20px}
-.side.home .drawer{left:auto;top:0;width:47%;max-height:none;border-radius:28px 0 0 28px}
+.side.home .drawer{left:auto;top:-12px;width:calc(47% + 12px);padding-top:30px;max-height:none;border-radius:28px 0 0 28px}

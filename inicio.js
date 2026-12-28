@@ -79,7 +79,7 @@ function homePage() {
   });
   if (!seat) return;
   // O lugar tocado nunca fica embaixo da gaveta: a mesa sobe o que for preciso
-  const place = () => { const flow = $('.flow', el), at = $('.seat.on', el).getBoundingClientRect(), box = $('.drawer', el); flow.style.translate = el.classList.contains('side') ? '' : `0 ${Math.min(0, (el.getBoundingClientRect().bottom - box.offsetHeight * unit - 14 * unit - at.bottom) / unit)}px`; };
+  const place = () => { const flow = $('.flow', el), at = $('.seat.on', el).getBoundingClientRect(), box = $('.drawer', el); flow.style.translate = el.classList.contains('side') ? '' : `0 ${Math.min(0, (el.getBoundingClientRect().bottom - (box.offsetHeight - 12) * unit - 14 * unit - at.bottom) / unit)}px`; };
   place();
   const input = $('.drawer input', el), i = drawer;
   input.oninput = () => { cfg.players[i].name = input.value; saveCfg(); update(); $('.seat.on b', el).textContent = cfg.players[i].name.trim() || `Jogador ${i + 1}`; };
