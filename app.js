@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 58; // a mesma do CACHE em sw.js
+const VERSION = 59; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1158,13 +1158,14 @@ function welcome(id) {
   Grupos.use(id);
   if (opening) chooseSpace(id); // quem cria ou entra antes de jogar quer jogar nele
   const next = () => { Grupos.use(id); if (opening) groupTab(); else groupPage(); }; if (Grupo.me()) next(); else whoPage(next); }
-// inner: aberta de dentro da aba Grupo. Sem nenhum grupo, ela é a própria aba
-function groupsPage({ msg = '', typed = '', busy = false, inner = Grupos.ids.length > 0 } = {}) {
-  const el = screen({ title: 'Grupos', upright: true, tint: TINT.paper, back: goUp, tab: inner ? null : 'grupo', body: `${Grupos.ids.length ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
+// Sem nenhum grupo, é a própria aba Grupo. Com algum, a aba já tem a lista no título, e aqui sobra só o código
+function groupsPage({ msg = '', typed = '', busy = false } = {}) {
+  const inner = Grupos.ids.length > 0, only = opening && inner;
+  const el = screen({ title: only ? 'Entrar num grupo' : 'Grupos', upright: true, tint: TINT.paper, back: goUp, tab: inner ? null : 'grupo', body: `${only ? '' : inner ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
       '<p>Com um grupo, jogadores, partidas e vitórias ficam iguais nos celulares de todos. Dá para ter vários: um para cada turma.</p>'}
-      <h2>Entrar num grupo</h2><div class="person"><input maxlength="16" value="${esc(typed)}" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true" ${busy ? 'disabled' : ''}>Entrar</button></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
-    foot: '<button class="wide" data-act="create">Criar um grupo</button>' }, async b => {
-    if (b.dataset.open) { Grupos.use(b.dataset.open); Grupo.fresh(); if (opening && Grupo.me()) { chooseSpace(Grupo.id); return groupTab(); } return Grupo.me() ? groupPage() : welcome(Grupo.id); }
+      ${only ? '<p>Peça o código a quem já está no grupo.</p>' : '<h2>Entrar num grupo</h2>'}<div class="person"><input maxlength="16" value="${esc(typed)}" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true" ${busy ? 'disabled' : ''}>Entrar</button></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
+    foot: only ? '' : '<button class="wide" data-act="create">Criar um grupo</button>' }, async b => {
+    if (b.dataset.open) { Grupos.use(b.dataset.open); Grupo.fresh(); return Grupo.me() ? groupPage() : welcome(Grupo.id); }
     if (b.dataset.act === 'create') return createPage();
     const code = $('input', el).value;
     groupsPage({ typed: code, busy: true, msg: 'Um instante…' });
@@ -1173,7 +1174,7 @@ function groupsPage({ msg = '', typed = '', busy = false, inner = Grupos.ids.len
   $('input', el).onkeydown = e => { if (e.key === 'Enter') $('[data-act=join]', el).click(); };
 }
 function createPage({ msg = '', typed = '', busy = false } = {}) {
-  const el = screen({ title: 'Novo grupo', upright: true, tint: TINT.paper, back: () => groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(typed)}" placeholder="Nome, como Quinta do Magic" aria-label="Nome do grupo" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>${msg ? `<p role="status">${msg}</p>` : ''}
+  const el = screen({ title: 'Novo grupo', upright: true, tint: TINT.paper, back: () => opening ? openTab('grupo') : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(typed)}" placeholder="Nome, como Quinta do Magic" aria-label="Nome do grupo" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>${msg ? `<p role="status">${msg}</p>` : ''}
       <p>O grupo começa vazio. Depois, envie o código para quem joga com você.</p>`,
     foot: `<button class="wide" data-act="make" ${busy ? 'disabled' : ''}>${busy ? 'Um instante…' : 'Criar'}</button>` }, async () => {
     const title = $('input', el).value.trim();
@@ -1227,7 +1228,7 @@ Space.onChange = (news, g) => {
   if (at === 'Grupos' && news) return groupsPage();
   if (g !== Grupo) return;
   if (at === 'Grupo') groupPage();
-  else if (at === 'aba-grupo') groupTab();
+  else if (at === 'aba-grupo' || at === 'aba-grupos') groupTab();
   else if (news && at === 'Histórico') historyPage();
   else if (news && at === 'Partida' && Grupo.games[seen.id]) matchPage(seen.id, seen.back);
   else if (news && at === 'Bardo') homePage();

@@ -749,3 +749,13 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .home.tabbed:not(.side):not(.choosing) .foot:has(.wide+.wide){flex:none;display:grid;grid-template-columns:1.35fr 1fr;gap:8px}
 .home.tabbed:not(.side) .foot .wide+.wide,.home.tabbed:not(.side) .foot .wide:has(+.wide){font-size:16px;padding:0 6px;white-space:nowrap}
 .home.tabbed:has(.paused) .stage{min-height:164px}
+
+/* Aba Grupo: o nome é o seletor, e o convite é um ícone junto de Jogadores */
+.picker-title{max-width:100%;height:44px;display:flex;align-items:center;gap:8px;font:inherit;color:inherit;text-align:left}
+.picker-title span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker-title .ic{width:22px;height:22px;color:var(--muted);transition:rotate .2s}
+.picker-title[aria-expanded="true"] .ic{rotate:180deg}
+.flow>h2.split:has(.invite){align-items:center}
+.invite{color:var(--paper)}
+.invite .ic{width:22px;height:22px}
+.copied{text-align:center}.copied:empty{display:none}
