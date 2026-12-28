@@ -149,11 +149,34 @@ const Musica = (() => {
     return end + 2.6;
   }
   // Só o hino, para o fim da partida e para ouvir o tema no perfil
+  // A assinatura de cada temática, escrita à mão: [índice do andamento em FEEL, acordes, compassos de [colcheia, grau]]. 7 é a tônica
+  const SIGNS = {
+    dorico: [0, [0, 6, 3, 6], [[[0, 7], [2, 9], [3, 11], [5, 12]], [[0, 13], [3, 10], [5, 11]], [[0, 12], [2, 10], [3, 14], [5, 12]], [[0, 13], [1, 12], [2, 11], [3, 10], [5, 8]]]], // sobe, como quem parte
+    mixolidio: [0, [0, 3, 6, 6], [[[0, 11], [1, 11], [2, 12], [3, 11], [4, 9], [6, 7]], [[0, 10], [2, 12], [4, 14], [6, 12]], [[0, 13], [1, 13], [2, 12], [3, 11], [4, 10], [6, 8]], [[0, 10], [2, 9], [4, 8], [5, 9], [6, 10], [7, 8]]]], // dança de roda
+    lidio: [0, [0, 1, 0, 1], [[[0, 14], [2, 11], [4, 9]], [[0, 15], [2, 12], [4, 10]], [[0, 16], [1, 15], [2, 14], [4, 11]], [[0, 12], [2, 10], [4, 8], [5, 13]]]], // cai em gotas, do agudo
+    frigio: [0, [0, 1, 3, 1], [[[0, 7], [4, 8], [6, 7]], [[0, 12], [4, 10], [6, 8]], [[0, 14], [3, 12], [4, 10]], [[0, 10], [4, 8]]]], // poucas notas, sempre meio tom acima do chão
+    eolio: [0, [0, 5, 3, 4], [[[0, 11], [3, 9], [5, 8]], [[0, 12], [2, 11], [3, 9]], [[0, 10], [3, 12], [5, 10]], [[0, 11], [2, 9], [3, 8]]]], // suspiros que descem
+    batalha: [0, [0, 0, 5, 6], [[[0, 7], [3, 7], [4, 11], [6, 11], [7, 11]], [[0, 14], [3, 13], [4, 11]], [[0, 12], [3, 12], [4, 14], [6, 12], [7, 14]], [[0, 15], [3, 13], [4, 10], [6, 11], [7, 13]]]], // toque de clarim
+    tempestade: [0, [0, 6, 0, 3], [[[0, 7], [1, 8], [2, 9], [3, 11]], [[0, 10], [1, 9], [2, 8], [3, 6]], [[0, 7], [1, 9], [2, 11], [3, 14]], [[0, 12], [1, 11], [2, 10], [3, 12], [5, 10]]]], // ondas, cada uma maior
+    selva: [0, [0, 0, 3, 3], [[[0, 7], [3, 9], [6, 11]], [[0, 7], [3, 9], [4, 8], [6, 7]], [[0, 10], [3, 12], [6, 14]], [[0, 12], [2, 11], [3, 10], [6, 12], [7, 10]]]] // três contra quatro, em volta do fogo
+  };
+  function sign(scale) {
+    const [feel, chords, bars] = SIGNS[scale], [meter, eighth] = FEEL[scale][feel], M = METERS[meter], o = { scale, M, meter, eighth }, bar = M.size * eighth, notes = [], { put, low, full, bed } = band(notes, o);
+    const chordAt = (c, i) => semi(scale, c + [0, 4, 7, 9, 11, 14][i]) - (semi(scale, c) > 7 ? 12 : 0);
+    bars.forEach((row, i) => {
+      const t0 = i * bar, c = chords[i]; bed(t0, i);
+      row.forEach(([x, d], j) => put(t0 + x * eighth, semi(scale, d), M.strong.includes(x) ? .85 : .66, ((row[j + 1] ? row[j + 1][0] : M.size) - x) * eighth + .1));
+      M.back[0].forEach(([x, z]) => low(t0 + x * eighth, chordAt(c, z) - (z ? 0 : 12), z ? .28 : .55, z ? eighth * 1.7 : bar * .8, z ? (z % 2 ? -.4 : .4) : 0));
+    });
+    const end = bars.length * bar; bed.last(end); low(end, semi(scale, 0) - 12, .8, 2.2); put(end, semi(scale, 7), .85, 2.2); put(end + .03, semi(scale, 14), .5, 2.2);
+    for (let i = 0; i < 5; i++) full(end + i * .022, chordAt(0, i), .6, 2.2);
+    return { total: end + 2.4, notes: notes.sort((x, y) => x.t - y.t) };
+  }
   function anthem(tune, scale, seed) {
     const o = setup(scale, seed), notes = [], { put, low, full, bed } = band(notes, o);
     const chordAt = (mode, c, i) => semi(mode, c + [0, 4, 7, 9, 11, 14][i]) - (semi(mode, c) > 7 ? 12 : 0);
     const strum = (mode, c, t, v, n, side = 0, len = 1.6) => { for (let i = 0; i < n; i++) full(t + i * .022, chordAt(mode, c, i), v * (1 - i * .05), len, 0); };
     const total = hymn({ o, tune, t0: 0, put, low, bed, chordAt, strum, crown: true }); notes.sort((x, y) => x.t - y.t); return { total, notes };
   }
-  return { write, anthem, MODES };
+  return { write, anthem, sign, MODES };
 })();

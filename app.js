@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 54; // a mesma do CACHE em sw.js
+const VERSION = 55; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -571,10 +571,10 @@ function tune() {
 // A temática é de cada partida. Na criação ela também fica como escolha para a próxima; 'auto' sorteia
 function pickMood(k) { if (opening) cfg.scale = k; state.scale = k === 'auto' ? null : k; saveCfg(); tune(); save(); if (k === 'auto') quiet(); else sample(); }
 const moods = on => `<div class="moods" role="radiogroup" aria-label="Temática sonora">${[...(opening ? ['auto'] : []), ...Object.keys(SCALES)].map(k => `<button role="radio" data-mood="${k}" aria-checked="${k === on}">${icon(k)}${k === 'auto' ? 'Aleatória' : SCALES[k].name}</button>`).join('')}</div>${cfg.sound ? '' : '<p>O som está desligado em Ajustes.</p>'}`;
-// Um trecho curto, com o tema do primeiro jogador, para escolher de ouvido
+// Um trecho curto, com a melodia que é só daquela temática, para escolher de ouvido
 let taste = null;
 function quiet() { if (taste && Som.show === taste) taste.stop(); taste = null; }
-function sample() { quiet(); if (Som.wake()) taste = Som.perform(Musica.anthem(Som.phrase(0), state.scale, 1)); }
+function sample() { quiet(); if (Som.wake()) taste = Som.perform(Musica.sign(state.scale)); }
 function playEvent(e, k, when = 0) { // a mesma nota que soou quando a jogada aconteceu
   const now = viewAt; viewAt = k; Som.dark = gloomy(); viewAt = now;
   if (e.type === 'life') { const keep = viewAt; viewAt = k; const { life } = situation().players[e.p]; viewAt = keep; Som.life(e.p, life, e.n, side(e.p), when); }
