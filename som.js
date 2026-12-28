@@ -34,7 +34,7 @@ const Som = {
   rec() { return !!this.set().rec && !!this.ctx && Gravado.on && Gravado.ready(Gravado.CORE); },
   fetch() {
     if (!this.ctx || !this.set().rec) return null; if (this.getting) return this.getting;
-    const c = this.ctx; return this.getting = Gravado.load(c, Gravado.CORE).then(() => { if (this.rec()) { this.place = null; this.dress(); } return Gravado.load(c); }).then(() => { this.getting = null; });
+    const c = this.ctx; return this.getting = Gravado.load(c, Gravado.CORE).then(() => { if (this.rec()) { this.place = null; this.dress(); } return Gravado.load(c); }).then(() => { this.getting = null; if (this.ready) this.ready(); });
   },
   key() { return 50 + Trilha.shift(this.seed); },
   // A sala da temática. Só troca o eco quando a temática muda
@@ -63,7 +63,7 @@ const Som = {
   session() { try { if (navigator.audioSession) navigator.audioSession.type = this.loud ? 'playback' : 'ambient'; } catch (e) { /* navegador sem esse controle */ } },
   sleep() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
 
-  steps() { return this.dark ? SHADES[this.scale] : SCALES[this.scale].steps; },
+  steps() { const now = this.set().rec && Trilha.steps(); return now || (this.dark ? SHADES[this.scale] : SCALES[this.scale].steps); },
   pitch(semi) { return SCALES[this.scale].root * (this.set().rec ? Math.pow(2, Trilha.shift(this.seed) / 12) : 1) * Math.pow(2, semi / 12); },
   freq(d) { const o = Math.floor(d / 6); return this.pitch(this.steps()[d - o * 6] + 12 * o); },
   fifth() { return this.steps().indexOf(7); },

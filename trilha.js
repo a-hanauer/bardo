@@ -98,10 +98,10 @@ const Trilha = (() => {
       if (E > .5) o.drums.forEach((x, j) => D.hit(j ? 'tambor2' : 'tambor', t + x * o.e, (j ? .3 : .45) + .4 * (E - .4), { pan: j % 2 ? .35 : -.25 }));
       if (E > .8) [4, 12].forEach(x => D.hit('bigorna', t + x * o.e / 2, .3 + .2 * E, { pan: .4 })); if (E > .7 && at === 3 && !still) D.hit('timpano', t + o.beat * 2, .35 + .3 * E);
     },
-    orbita(o, D, { t, tones, E, at, still }) { // o relógio não para, e tudo cresce em volta dele
+    orbita(o, D, { t, tones, E, at, still, far }) { // o relógio não para, e tudo cresce em volta dele
       const v = .2 + .7 * E, [a, b, c, d] = D.voices(tones); [[36, 0], [48, 1], [55, 2]].slice(0, E > .3 ? 3 : 2).forEach(([f, x]) => D.put('orgao', D.near(tones[x], f), t, v * (x ? .75 : .95), o.bar + .3, { att: .4, swell: E > .6 ? .9 : .5, rel: 1.2 }));
       D.put('baixo', D.near(tones[0], 33), t, v * .8, o.bar + .2, { att: .3 }); const q = D.four(tones, 57); o.run.forEach((x, j) => { D.put('piano', q[x] + (E > .55 ? 12 : 0), t + j * o.e, .3 + (j ? 0 : .12) + E * .28, o.e * 3, { pan: j % 2 ? .25 : -.25, tight: 1 }); });
-      [0, 2, 4].forEach((x, j) => D.hit(j ? 'relogio' : 'relogio2', t + x * o.e, (j ? .3 : .4) + .12 * E, { pan: j ? .3 : -.3 }));
+      if (!far) [0, 2, 4].forEach((x, j) => D.hit(j ? 'relogio' : 'relogio2', t + x * o.e, (j ? .3 : .4) + .12 * E, { pan: j ? .3 : -.3 }));
       if (E > .35) { D.put('violas', b, t, v * .7, o.bar + .3, { att: .5, swell: .6 }); D.put('cellos', a, t, v * .7, o.bar + .3, { att: .5, swell: .6 }); D.put('violinos', D.near([7, 0].map(x => mod(o.tonic + x, 12)).find(x => tones.includes(x)) ?? tones[2], 79), t, v * .5, o.bar + .3, { att: .5 }); }
       if (E > .55) { D.put('violinos', d, t, v * .8, o.bar + .3, { att: .4, swell: .6 }); D.run(tones, o.run2, t, .25 + .5 * E, true); D.hit('pulso', t, .6); } if (E > .72) { ['trombones', 'trompas'].forEach((k, z) => D.put(k, D.near(tones[z * 2], z ? 50 : 41), t, v * .85, o.bar, { att: .15, swell: .7 })); D.hit('bumbo', t, .5 + .3 * E); if (at === 3 && !still) D.hit('timpano', t + 4 * o.e, .5); }
     },
@@ -150,7 +150,7 @@ const Trilha = (() => {
     const B = bars.length, hurt = bars.map(b => b.moves.reduce((a, m) => a + Math.abs(m.n || 0) * (m.kind === 'all' ? 1.5 : 1), 0)), worst = Math.max(1, ...hurt);
     // O tom muda a cada queda, sempre por terças, e a última parte fica um tom abaixo: o final volta para casa subindo
     const parts = 1 + bars.filter((b, i) => b.out && i < B - 1).length, keys = parts === 1 ? [0] : [0, ...[3, -4, 3, -4].slice(0, parts - 2), -2];
-    let t0 = 0, prev = null, after = 0, dark = false, alive = tunes.length, E = .15, part = 0, step = 0, chief = first;
+    let t0 = 0, prev = null, after = 0, dark = false, alive = tunes.length, E = .25, part = 0, step = 0, chief = first;
 
     bars.forEach((b, i) => {
       const last = i === B - 1, prog = i / Math.max(1, B - 1); o.clock(S.rush ? 1.14 - .3 * prog : last ? 1.08 : 1);
@@ -162,7 +162,7 @@ const Trilha = (() => {
         if (!last) { D.put('tremulo', D.near(tones[0], 45), t0 + 1.1, .36, slow - .8, { swell: .5, att: .4 }); D.put('sinos', D.near(tones[0], 60), t0 + 1, .5, 4, { pan: s }); D.sing(who[m.p].voice, D.motif(tunes[m.p], 'eolio', 0, .55, 3), t0 + 1.15, .5, { pan: s * .6 }); }
         t0 += last ? o.bar : slow; part++; o.tonic = o.home + (keys[Math.min(part, keys.length - 1)] || 0); after = 2; prev = null; step = 0; return;
       }
-      const goal = clamp((.12 + .42 * prog + .2 * (1 - alive / tunes.length) + .2 * hurt[i] / worst + (dark ? .08 : 0) + (b.moves.some(m => m.kind !== 'small') ? .06 : 0)) * (after === 2 ? .5 : after ? .8 : 1), .1); E = i ? E * .35 + goal * .65 : goal; if (after) after--;
+      const goal = clamp((.26 + .34 * prog + .2 * (1 - alive / tunes.length) + .2 * hurt[i] / worst + (dark ? .08 : 0) + (b.moves.some(m => m.kind !== 'small') ? .06 : 0)) * (after === 2 ? .5 : after ? .8 : 1), .1); E = i ? E * .35 + goal * .65 : goal; if (after) after--;
       const tones = D.chordOf(mode, c), next = bars[i + 1] || {}; PLAY[o.name](o, D, { t: t0, tones, E, at, dark, still: last || next.out });
       if (dark) [0, .28].forEach((x, k) => S.strong.slice(0, 2).forEach(q => D.hit('pulso', t0 + q * o.e + x, k ? .36 : .5))); if (at === 3 && !last && E > .4 && !next.out) D.hit('prato', t0 + o.bar, .25 + .4 * E, { peak: 1 });
       // Quem lidera a mesa conduz a melodia. Na ponte, responde quem mais apanha
@@ -204,41 +204,49 @@ const Trilha = (() => {
   // Só o fim, para a hora da vitória e para ouvir o tema no perfil
   function anthem({ tune, seed, voice, style, end = 'triunfo' }) { const o = setup(seed, style), notes = [], D = desk(o, notes), t0 = .7; D.hit('prato', t0, .7, { peak: 1 }); const total = finale({ o, D, tune, voice: voice || cast([''], seed)[0].voice, t0, end, short: true }); notes.sort((a, b) => a.t - b.t); return { total, notes, recorded: true, style: o.S.name }; }
 
-  /* ---- Durante a partida: a cama de tensão. Entra quando alguém fica por um fio ou sobram dois, muda com o perigo, e vai embora se nada acontece ---- */
+  /* ---- Durante a partida. A música acompanha do começo ao fim: um fio de som no início, que engrossa com o dano, com quem está mais fraco
+     e com as quedas. Sem jogadas, ela recua. Alguém por um fio escurece tudo; no duelo, os dois temas se respondem ---- */
   let bed = null, seen = null;
-  const KEEP = 48, DUEL = 26;
-  // s: { on, level: 0 a 2, duel, key: muda a cada jogada que conta, count: jogadas até agora, seed, style(), who, tunes, weak: quem corre perigo, pair }
+  const REST = 50, SLEEP = 600, clock = () => performance.now() / 1000; // segundos sem jogada até recuar, e até calar
+  // s: { on, level: 0 a 2, duel, rise: 0 a 1, key: muda a cada mudança de vida, count, out, seed, style(), who, tunes, weak: quem corre perigo, pair: quem está vivo }
   function tense(s) {
-    const was = seen; seen = s.on ? { level: s.level, duel: s.duel, count: s.count, out: s.out } : null;
-    const fresh = was && s.count > was.count, duel = s.duel && (!was || !was.duel || bed && bed.duel && !s.level); if (!s.on) { stop(1.5); return; }
-    if (!s.level && !duel) { if (bed && was && was.level && fresh && s.out === was.out) relief(); else stop(5); return; }
-    if (!bed) { const o = setup(s.seed, s.style()); bed = { o, bus: Gravado.bus(), i: 0, at: 0, key: '', until: 0, tones: null }; bed.bus.dry.gain.value = bed.bus.wet.gain.value = 0; bed.timer = setInterval(feed, 400); }
-    Object.assign(bed, { level: s.level, duel: !s.level, who: s.who, tunes: s.tunes, weak: s.weak, pair: s.pair, sides: s.sides });
-    if (bed.key !== s.key) { const fade = bed.key ? 1.5 : 3; bed.key = s.key; if (s.level || !was || !was.duel) bed.until = performance.now() + (s.level ? KEEP : DUEL) * 1000; go(bed, fade); }
-    if (fresh && s.level > was.level) sting(s.level); feed();
+    const was = seen; seen = s.on ? { level: s.level, count: s.count, out: s.out } : null; if (!s.on) return stop(1.5);
+    const fresh = was && s.count > was.count;
+    if (!bed) { const name = s.style(); bed = { o: setup(s.seed, name), seed: s.seed, bus: Gravado.bus(), i: 0, at: Som.ctx.currentTime + 2.4, E: .1, hit: clock(), key: s.key, list: [], tones: null }; bed.D = desk(bed.o, bed.list); bed.bus.dry.gain.value = bed.bus.wet.gain.value = 0; bed.timer = setInterval(feed, 400); }
+    Object.assign(bed, { level: s.level, duel: s.duel && !s.level, rise: s.rise, who: s.who, tunes: s.tunes, weak: s.weak, pair: s.pair, sides: s.sides, style: s.style });
+    if (bed.key !== s.key) { bed.key = s.key; bed.hit = clock(); }
+    if (fresh && s.level > was.level) sting(s.level); else if (fresh && was.level && !s.level && s.out === was.out) relief(); go(bed, 1.5); feed();
   }
   // O susto: a nota que cresce até o corte, e o silêncio curto depois dela
   function sting(level) {
     const T = bed.o.home, P = (inst, m, w, v, x) => Gravado.play({ inst, m, v, ...x }, w); if (level < 2) { P('tremulo', T, .15, .5, { len: 2.4, att: .5, swell: .7 }); P('percussao', 'pulso', .15, .7); P('percussao', 'pulso', .45, .5); return; }
     bed.at = Math.max(bed.at, Som.ctx.currentTime + 1.7); [0, 1, 6].forEach((x, i) => P(i < 2 ? 'violinos' : 'violas', T + 24 + x - (i > 1 ? 12 : 0), .05, .7, { len: 1.05, att: .3, swell: 1, rel: .2 })); P('percussao', 'prato', 1.1, .5, { peak: 1, len: 3.3 }); P('percussao', 'bumbo', 1.12, .85); P('trombones', T - 9, 1.12, .7, { len: .6, att: .02 });
   }
-  // Escapou: a cama se resolve num acorde maior, e a harpa sobe
-  function relief() { const T = bed.o.home, c = Som.ctx.currentTime; bed.at = c + 99; bed.bus.fade(0, 1.4); [['cellos', 0], ['violas', 7], ['violas', 16], ['violinos', 24]].forEach(([inst, s]) => Gravado.play({ inst, m: T + s, v: .5, len: 2.6, att: .3, swell: .4, rel: 1.5 }, .35)); [0, 4, 7, 12, 16].forEach((s, i) => Gravado.play({ inst: 'harpa', m: T + 12 + s, v: .5 }, .45 + i * .11)); stop(1.4); }
-  const loud = b => b.level > 1 ? .9 : .66, go = (b, s) => { if (!b.hushed) b.bus.fade(loud(b), s); };
-  // O dano vem primeiro: a cada toque a cama abaixa, e volta em seguida
-  function duck() { const b = bed; if (!b || !b.until || b.hushed) return; b.bus.fade(loud(b) * .5, .05); clearTimeout(b.back); b.back = setTimeout(() => { if (bed === b && b.until) go(b, 1.1); }, 420); }
-  function hush(s) { if (!bed || !Som.ctx) return; bed.bus.fade(0, .12); bed.at = Som.ctx.currentTime + s; const b = bed; b.hushed = true; clearTimeout(b.back); setTimeout(() => { b.hushed = false; if (bed === b && b.until) go(b, 1.5); }, s * 1000); }
+  // Escapou: a tensão se resolve num acorde maior, a harpa sobe, e a música recomeça mais leve
+  function relief() { const T = bed.o.home; hush(3.4); bed.E = .15; [['cellos', 0], ['violas', 7], ['violas', 16], ['violinos', 24]].forEach(([inst, s]) => Gravado.play({ inst, m: T + s, v: .5, len: 2.6, att: .3, swell: .4, rel: 1.5 }, .35)); [0, 4, 7, 12, 16].forEach((s, i) => Gravado.play({ inst: 'harpa', m: T + 12 + s, v: .5 }, .45 + i * .11)); }
+  const loud = b => b.level > 1 ? .92 : b.level || b.duel ? .76 : .36 + .44 * b.E, go = (b, s) => { if (!b.hushed && !b.ducked && !b.asleep) b.bus.fade(loud(b), s); };
+  // O dano vem primeiro: a cada toque a música abaixa, e volta em seguida
+  function duck() { const b = bed; if (!b || b.hushed || b.asleep) return; b.ducked = true; b.bus.fade(loud(b) * .5, .05); clearTimeout(b.back); b.back = setTimeout(() => { b.ducked = false; if (bed === b) go(b, 1.1); }, 420); }
+  function hush(s) { const b = bed; if (!b || !Som.ctx) return; b.bus.fade(0, .12); b.at = Som.ctx.currentTime + s; b.hushed = true; clearTimeout(b.back); b.ducked = false; clearTimeout(b.wait); b.wait = setTimeout(() => { b.hushed = false; if (bed === b) go(b, 1.5); }, s * 1000); }
   function feed() {
-    const b = bed, c = Som.ctx; if (!b || !c || c.state !== 'running') return; if (performance.now() > b.until) { if (b.until) { b.bus.fade(0, 7); b.until = 0; } b.at = Math.max(b.at, c.currentTime); return; }
+    const b = bed, c = Som.ctx; if (!b || !c || c.state !== 'running') return; const idle = clock() - b.hit;
+    if (idle > SLEEP) { if (!b.asleep) { b.bus.fade(0, 9); b.asleep = true; } b.at = 0; return; } if (b.asleep) { b.asleep = false; go(b, 3); }
     if (b.at < c.currentTime) b.at = c.currentTime + .1; if (b.at > c.currentTime + 1.2) return;
-    const list = [], D = desk(b.o, list), o = b.o, hot = Som.heat ? Som.heat() : 0, mode = b.level ? 'frigio' : 'eolio', at = b.i % 4, c1 = b.level > 1 ? [0, 1, 0, 6][at] : b.level ? [0, 0, 5, 1][at] : o.harmony.a[at], E = clamp((b.level > 1 ? .46 : b.level ? .22 : .42) + hot * .3, 0, .82); o.clock(b.level > 1 ? .94 : 1);
-    const tones = D.chordOf(mode, c1); b.tones = tones; PLAY[o.name](o, D, { t: 0, tones, E, at, dark: b.level > 0, still: true });
+    // A cada dezesseis compassos, relê a partida: se a história mudou, a linguagem muda junto, no mesmo tom
+    if (b.i && b.i % 16 === 0 && !b.level) { const name = b.style(); if (name !== b.o.name) { b.o = setup(b.seed, name); b.D = desk(b.o, b.list); } }
+    const { o, D, list } = b, hot = Som.heat ? Som.heat() : 0, mode = b.level ? 'frigio' : o.mode, at = b.i % 4, phrase = Math.floor(b.i / 4), line = phrase % 4 === 3 ? 'c' : phrase % 2 ? 'b' : 'a', c1 = b.level > 1 ? [0, 1, 0, 6][at] : b.level ? [0, 0, 5, 1][at] : o.harmony[line][at];
+    const goal = clamp((b.level > 1 ? .64 : b.level ? .44 : b.duel ? .58 : .14 + .5 * b.rise) + hot * .32, 0, .88) * (idle > REST && !b.level ? .45 : 1), was = b.E; b.E = E0(was, goal); const E = b.E; b.mode = mode; list.length = 0; o.clock(b.level > 1 ? .94 : 1);
+    const tones = D.chordOf(mode, c1); b.tones = tones; PLAY[o.name](o, D, { t: 0, tones, E, at, dark: b.level > 0, still: true, far: E < .3 });
     if (b.level) { D.put('orgao', D.near(o.tonic, 36), 0, .3 + .15 * b.level, o.bar + .5, { att: .6, rel: 1.4 }); for (let q = 0; q < o.bar - .3; q += b.level > 1 ? .72 : 1.05) { D.hit('pulso', q + .02, .5); D.hit('pulso', q + .28, .34); } }
     if (b.level > 1) { const up = [0, 1, 3, 5, 6, 7, 8, 10][b.i % 8]; D.put('violinos', o.tonic + 24 + up, 0, .34 + .02 * (b.i % 8), o.bar + .3, { att: .5, swell: .9 }); } // uma linha que só sobe
-    // O tema de quem está por um fio, devagar; no duelo, os dois temas se respondem
-    const every = Math.max(2, Math.round(4.4 / o.bar)), turn = Math.floor(b.i / every), p = b.level ? b.weak : b.pair[turn % 2]; if (b.i % every === 0 && p >= 0) D.sing(b.who[p].voice, D.motif(b.tunes[p], mode, 0, every * o.bar / 8, b.level ? 3 : 5), 0, b.level ? .46 : .56, { pan: (b.sides[p] || 0) * .8 });
-    list.forEach(n => Gravado.play(n, b.at - c.currentTime + n.t, b.bus)); b.at += o.bar; b.i++;
+    // O tema de quem está por um fio, devagar; no duelo, os dois se respondem; no resto, os vivos se revezam, com espaço entre um e outro
+    const every = Math.max(2, Math.round(4.4 / o.bar)), turn = Math.floor(b.i / every), calm = !b.level && !b.duel, p = b.level ? b.weak : b.duel ? b.pair[turn % 2] : (turn % (E > .4 ? 2 : 3)) ? -1 : b.pair[Math.floor(turn / (E > .4 ? 2 : 3)) % b.pair.length];
+    if (b.i > 1 && b.i % every === 0 && p >= 0 && idle < REST * 3) { const row = D.motif(b.tunes[p], mode, 0, every * o.bar / 8, b.level ? 3 : 5), v = b.level ? .46 : b.duel ? .56 : .36 + .3 * E; D.sing(b.who[p].voice, row, 0, v, { pan: (b.sides[p] || 0) * .8 }); if (calm && E > .45) D.sing('violinos', row, 0, v * .6); }
+    list.forEach(n => Gravado.play(n, b.at - c.currentTime + n.t, b.bus)); if (Math.abs(b.E - was) > .02) go(b, o.bar); b.at += o.bar; b.i++;
   }
-  function stop(s = 1) { if (!bed) return; const b = bed; bed = null; clearInterval(b.timer); clearTimeout(b.back); b.bus.fade(0, s); setTimeout(() => b.bus.end(), s * 1000 + 2500); }
-  return { STYLES, write, anthem, read, cast, shift, tense, hush, duck, stop, setup, desk, deg, RANGE, get bed() { return bed && bed.until ? bed : null; } };
+  const E0 = (a, b) => a + (b - a) * (b > a ? .6 : .3); // cresce depressa, recua devagar
+  function stop(s = 1) { if (!bed) return; const b = bed; bed = null; clearInterval(b.timer); clearTimeout(b.back); clearTimeout(b.wait); b.bus.fade(0, s); setTimeout(() => b.bus.end(), s * 1000 + 2500); }
+  // As seis notas da escala que está soando, para o toque de cada um cair dentro dela
+  const steps = () => bed && !bed.hushed && bed.mode ? HEX.map(d => MODES[bed.mode][d]) : null;
+  return { STYLES, write, anthem, read, cast, shift, tense, hush, duck, stop, setup, desk, deg, steps, RANGE, get bed() { return bed && !bed.asleep && !bed.hushed ? bed : null; } };
 })();

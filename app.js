@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 86; // a mesma do CACHE em sw.js
+const VERSION = 87; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -149,6 +149,7 @@ const currentLayout = () => LAYOUTS[state.count][cfg.layout[state.count]] || LAY
 // Toques seguidos no mesmo contador viram um acontecimento só,
 // mesmo que outro jogador mexa no painel dele ao mesmo tempo
 function add(ev, merge = true) {
+  reopen();
   const now = Date.now(), list = state.events;
   let k = -1;
   if (merge) for (let j = list.length - 1; j >= 0 && k < 0; j--) {
@@ -980,8 +981,8 @@ function menu() {
   $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
-    ({ undo: () => { Som.undo(); pair.forEach(z => { z.undone = z.sealed = true; }); save(); update(); toTable(); flash(last); offerRedo(() => { pair.forEach(z => { z.undone = false; }); Som.turn(); save(); update(); flash(last); }); },
-      dice: () => dice(), all: () => { toTable(); rollAll(); }, skip: () => { close(); lights(); }, gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null) })[b.dataset.act]();
+    ({ undo: () => { reopen(); Som.undo(); pair.forEach(z => { z.undone = z.sealed = true; }); save(); update(); toTable(); flash(last); offerRedo(() => { pair.forEach(z => { z.undone = false; }); Som.turn(); save(); update(); flash(last); }); },
+      dice: () => dice(), all: () => { toTable(); rollAll(); }, skip: () => { close(); lights(); mood(situation()); }, gear: () => settings(), flag: () => finishPage(alive().length === 1 ? alive()[0] : null) })[b.dataset.act]();
   };
 }
 
@@ -1027,36 +1028,35 @@ function startGame(count, done) {
 }
 
 /* ---------- Fim de partida e histórico ---------- */
+/* O fim. Com um só de pé, o Bardo já sabe quem venceu: salva e mostra o resultado. Antes disso, a única pergunta é quem venceu, e tocar no nome encerra */
 function finishPage(winner, count = state.count) {
   if (!state.events.length) return goHome();
   if (state.result && state.result.at === state.events.length) return resultPage(count);
-  let bracket = cfg.bracket;
+  if (winner !== null) return settle(winner, count);
   const turn = turnInfo(), end = draft ? lastTime(state) : Date.now();
-  const paint = () => screen({ title: 'Encerrar', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
-    body: `${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir a partida</button>` : ''}<h2>Quem venceu?</h2><div class="tiles">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}" aria-pressed="${winner === i}"><i class="cut">${name(i)}</i></button>`).join('')}
-    <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1" aria-pressed="${winner === -1}">Empate</button></div>
-    <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
-    <div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${bracket === n}">${n}</button>`).join('')}</div>`,
-    foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : draft ? 'Salvar e começar a nova' : 'Ver o resultado'}</button>
-    ${draft || alive().length < 2 ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<div class="minor"><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela não entra no histórico nem nas estatísticas." data-yes="Descartar">Descartar partida</button></div>` }, b => {
-    if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
-    if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
-    if (b.dataset.act === 'listen') return score(() => paint());
+  screen({ title: 'Quem venceu?', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
+    body: `<div class="tiles">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}"><i class="cut">${name(i)}</i></button>`).join('')}
+    <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1">Empate</button></div>`,
+    foot: `${draft ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<div class="minor"><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela não entra no histórico nem nas estatísticas." data-yes="Descartar">Descartar partida</button></div>` }, b => {
     if (b.dataset.act === 'later') { keepPaused(snapshot()); return goHome(); }
     if (b.dataset.act === 'drop') { if (!draft) return goHome(); bring(draft); return launch(); }
-    state.began = began();
-    state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null };
-    const tale = Balada.facts(); state.result.song = Balada.write(tale, Grupos.use(matchSpace()).list().slice(-8).map(g => g.song)); save();
-    Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
-      ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
-      lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket,
-      song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...record(tale), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
-    cfg.bracket = bracket; saveCfg();
-    if (draft) { bring(draft); return launch(); }
-    tune(); if (winner >= 0) Som.hymn(winner); else Som.open(); resultPage(count);
+    settle(+b.dataset.i, count);
   });
-  paint();
 }
+function settle(winner, count) {
+  const turn = turnInfo(), end = draft ? lastTime(state) : Date.now(), bracket = cfg.bracket;
+  state.began = began();
+  state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null };
+  const tale = Balada.facts(); state.result.song = Balada.write(tale, Grupos.use(matchSpace()).list().slice(-8).map(g => g.song)); save();
+  Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
+    ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
+    lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket,
+    song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...record(tale), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
+  if (draft) { bring(draft); return launch(); }
+  tune(); if (winner >= 0) Som.hymn(winner); else Som.open(); resultPage(count);
+}
+// A mesa voltou a jogar depois do resultado (alguém desfez ou marcou mais): a partida sai do histórico até acabar de novo
+function reopen() { if (!state.result || visiting) return; Grupos.use(matchSpace()).drop('g' + began()); state.result = null; state.finishAsked = false; }
 
 const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
@@ -1269,7 +1269,7 @@ function resume() {
 }
 const whenLeft = t => { const day = d => new Date(d).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return `${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : ''}<small>${whenLeft(lastTime(paused.state))}, ${duration(paused.ms)} de jogo</small><div class="legend">${paused.lives.map((v, i) => `<span style="--c:${paused.players[i].color}">${esc(brief(paused.players[i].name.trim()) || 'Jogador ' + (i + 1))} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div></div>`;
-function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); if (cfg.sound) { tune(); greet(); } }
+function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); if (cfg.sound) { tune(); greet(); mood(situation()); } }
 function askPaused() {
   screen({ title: 'Partida em aberto', upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>Antes de começar outra, salve o resultado desta ou descarte.</p>`,
     foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Descartar a partida em aberto?" data-why="Ela não entra no histórico, e a nova começa em seguida.">Descartar</button>` }, b => {

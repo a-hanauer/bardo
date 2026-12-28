@@ -26,12 +26,18 @@ function songOf(limit) {
   const make = Som.set().rec && Som.wake() && Som.rec() && Gravado.ready() ? Trilha : Musica;
   return make.write({ moves: storyline(), colors: seats().map(manaOf), tunes: seats().map(themeOf), sides: seats().map(side), winner: champion(), scale: Som.scale, seed: Math.floor(began() / 1000), limit, start: state.start });
 }
-// A cama de tensão acompanha a mesa a cada mudança (trilha.js)
+// A música acompanha a mesa a cada mudança (trilha.js)
+// Quanto a mesa já sofreu, de 0 a 1: o dano somado, e quem está mais perto do fim
+function pressure(now, left) {
+  const S = state.start, lost = now.players.reduce((a, p) => a + (p.out ? S : Math.max(0, S - p.life)), 0) / (S * Math.max(1, state.count - 1)), low = 1 - Math.min(...left.map(i => now.players[i].life), S) / S;
+  return Math.max(0, Math.min(1, .7 * lost + .5 * low));
+}
+Som.ready = () => { if (state.live && !opening) mood(situation()); };
 function mood(now) {
   if (!Som.set() || !Som.set().rec) return Trilha.stop(2);
   const risk = now.players.map(p => danger(p)), level = Math.max(0, ...risk.map((d, i) => now.players[i].out ? 0 : d.level)), left = alive(), T = Som.table(), done = state.events.filter(e => !e.undone);
   let weak = -1; left.forEach(i => { if (risk[i].level === level && level && (weak < 0 || now.players[i].life < now.players[weak].life)) weak = i; });
-  Trilha.tense({ on: !!(state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && left.length > 1 && !(state.result && state.result.at === state.events.length)), level, duel: state.count > 2 && left.length === 2, weak, pair: left, out: state.count - left.length,
+  Trilha.tense({ on: !!(state.live && !opening && !visiting && viewAt === null && cfg.sound > 0 && Som.rec() && Gravado.ready() && left.length > 1 && !(state.waiting && !state.events.length) && !(state.result && state.result.at === state.events.length)), level, duel: state.count > 2 && left.length === 2, rise: pressure(now, left), weak, pair: left, out: state.count - left.length,
     key: now.players.map(p => p.life + '/' + p.poison + '/' + p.cmd.flat().join()).join('|'), count: done.length, seed: Som.seed, style: () => Trilha.read(storyline(), -1, Som.seed, state.start).style, who: T.who, tunes: T.tunes, sides: seats().map(side) });
 }
 

@@ -86,14 +86,16 @@ function chartOf(m) {
 const minus = v => String(v).replace('-', '−'), rounds = n => n ? `, ${n} ${n > 1 ? 'rodadas' : 'rodada'}` : '';
 
 function resultPage(count = state.count) {
-  const { winner, ms, song } = state.result, m = tableMatch(), id = 'g' + began(), can = Grupos.use(matchSpace()).games[id] && Grupo.edits(id);
-  const el = screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds),
+  const { winner, ms, song } = state.result, m = tableMatch(), id = 'g' + began(), can = Grupos.use(matchSpace()).games[id] && Grupo.edits(id), level = can && Grupo.games[id].bracket;
+  const el = screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds) + (can ? ', já salva' : ''),
     body: `${chartOf(m)}
       ${Grupos.use(matchSpace()).games[id] ? placing(Grupo.games[id]) : ''}
       <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
+      ${can ? `<h2>Bracket da mesa${level ? ': ' + BRACKETS[level - 1] : ''}</h2><div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${level === n}">${n}</button>`).join('')}</div>` : ''}
       ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
-    foot: `<button class="wide" data-act="more">Revanche</button><button class="wide dark" data-act="again">Salvar e voltar ao início</button>${can ? '<div class="minor"><button data-act="fix">Corrigir</button><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela sai do histórico e das estatísticas." data-yes="Descartar">Descartar</button></div>' : ''}` }, b => {
+    foot: `<button class="wide" data-act="more">Revanche</button><button class="wide dark" data-act="again">Voltar ao início</button>${can ? '<div class="minor"><button data-act="fix">Corrigir</button><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela sai do histórico e das estatísticas." data-yes="Descartar">Descartar</button></div>' : ''}` }, b => {
     const act = b.dataset.act;
+    if (b.dataset.b) { cfg.bracket = level === +b.dataset.b ? 0 : +b.dataset.b; saveCfg(); Grupos.use(matchSpace()); Grupo.change(id, { bracket: cfg.bracket }); return resultPage(count); }
     if (act === 'listen') return score(() => resultPage(count));
     if (act === 'image') return saveImage(m);
     if (act === 'film') return filmPage(() => resultPage(count));
