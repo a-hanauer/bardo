@@ -10,9 +10,12 @@ const Musica = (() => {
     mixolidio: { steps: [0, 2, 4, 5, 7, 9, 10], open: [0, 3, 0, 6], close: [0, 6, 3, 0], other: [3, 0, 3, 6] },
     lidio: { steps: [0, 2, 4, 6, 7, 9, 11], open: [0, 1, 0, 4], close: [0, 5, 4, 0], other: [5, 1, 0, 4] },
     frigio: { steps: [0, 1, 3, 5, 7, 8, 10], open: [0, 5, 6, 0], close: [0, 1, 6, 0], other: [3, 0, 5, 6] },
-    eolio: { steps: [0, 2, 3, 5, 7, 8, 10], open: [0, 5, 2, 6], close: [0, 3, 6, 0], other: [5, 6, 3, 0] }
+    eolio: { steps: [0, 2, 3, 5, 7, 8, 10], open: [0, 5, 2, 6], close: [0, 3, 6, 0], other: [5, 6, 3, 0] },
+    batalha: { steps: [0, 2, 3, 5, 7, 8, 10], open: [0, 0, 5, 6], close: [0, 5, 6, 0], other: [2, 6, 5, 6] },
+    tempestade: { steps: [0, 2, 3, 5, 7, 9, 10], open: [0, 6, 0, 3], close: [0, 6, 3, 0], other: [2, 6, 0, 3] },
+    selva: { steps: [0, 2, 3, 5, 7, 9, 10], open: [0, 3, 0, 3], close: [0, 6, 3, 0], other: [6, 3, 6, 0] }
   };
-  const SHADOW = { dorico: 'eolio', mixolidio: 'dorico', lidio: 'eolio', frigio: 'frigio', eolio: 'frigio' }; // perto da morte, um modo mais escuro na mesma tônica
+  const SHADOW = { dorico: 'eolio', mixolidio: 'dorico', lidio: 'eolio', frigio: 'frigio', eolio: 'frigio', batalha: 'frigio', tempestade: 'eolio', selva: 'eolio' }; // perto da morte, um modo mais escuro na mesma tônica
   // Colcheias por compasso, tempos fortes, desenhos da melodia do mais calmo ao mais cheio, cadência e acompanhamento [colcheia, voz]
   const METERS = {
     '4/4': { size: 8, strong: [0, 4], cells: { 3: [[0, 3, 4], [0, 4, 6], [0, 2, 4]], 4: [[0, 3, 4, 6], [0, 2, 4, 6], [0, 2, 3, 4], [0, 4, 5, 6]], 5: [[0, 2, 3, 4, 6], [0, 3, 4, 5, 6], [0, 1, 2, 4, 6], [0, 2, 4, 6, 7]], 6: [[0, 2, 3, 4, 6, 7], [0, 1, 2, 4, 5, 6], [0, 2, 3, 4, 5, 6]] }, rest: [0, 2, 4], back: [[[0, 0], [2, 1], [4, 2], [6, 1]], [[0, 0], [3, 1], [4, 2], [6, 3], [7, 1]], [[0, 0], [2, 1], [3, 2], [4, 3], [6, 2]]] },
@@ -20,14 +23,28 @@ const Musica = (() => {
     '3/4': { size: 6, strong: [0], cells: { 3: [[0, 2, 4], [0, 3, 4], [0, 4, 5]], 4: [[0, 2, 3, 4], [0, 2, 4, 5], [0, 3, 4, 5]], 5: [[0, 2, 3, 4, 5], [0, 1, 2, 4, 5]], 6: [[0, 1, 2, 3, 4, 5]] }, rest: [0, 2], back: [[[0, 0], [2, 1], [4, 2]], [[0, 0], [2, 2], [4, 1], [5, 3]], [[0, 0], [2, 1], [3, 2], [4, 3]]] }
   };
   // Cada escala tem os seus andamentos; a partida sorteia um. O número é a duração da colcheia, em segundos
-  const FEEL = { dorico: [['6/8', .2], ['4/4', .25]], mixolidio: [['4/4', .235], ['6/8', .19]], lidio: [['3/4', .235], ['6/8', .215]], frigio: [['4/4', .27], ['3/4', .27]], eolio: [['6/8', .255], ['3/4', .265]] };
+  const FEEL = { dorico: [['6/8', .2], ['4/4', .25]], mixolidio: [['4/4', .235], ['6/8', .19]], lidio: [['3/4', .235], ['6/8', .215]], frigio: [['4/4', .27], ['3/4', .27]], eolio: [['6/8', .255], ['3/4', .265]],
+    batalha: [['4/4', .185], ['6/8', .175]], tempestade: [['6/8', .235], ['3/4', .245]], selva: [['4/4', .2], ['6/8', .185]] };
   const FORMS = ['ABAC', 'AABC', 'ABBC'];
   const mod = (a, n) => ((a % n) + n) % n;
 
   function setup(scale, seed) {
     let s = Math.abs(Math.floor(seed)) % 9973 + 1; const dice = n => { s = (s * 73 + 41) % 9973; return s % n; }; dice(2);
     const [meter, eighth] = FEEL[scale][dice(2)], M = METERS[meter];
-    return { scale, dice, M, eighth, form: FORMS[dice(FORMS.length)], back: M.back[dice(M.back.length)], other: M.back[dice(M.back.length)] };
+    return { scale, dice, M, meter, eighth, form: FORMS[dice(FORMS.length)], back: M.back[dice(M.back.length)], other: M.back[dice(M.back.length)] };
+  }
+  // Quem toca o quê (timbres.js): melodia, acompanhamento, acordes cheios e o chão de cada compasso
+  function band(notes, o) {
+    const S = Timbres.SETS[o.scale], bar = o.M.size * o.eighth, add = part => (t, s, v, len, side = 0) => notes.push({ t: Math.max(0, t), s, v, len, side, part });
+    const beat = (t, name, v, side = 0) => notes.push({ t, beat: name, v, side });
+    const bed = (t, i, force = 1) => {
+      if (S.beat) S.beat[o.meter].forEach(([x, name, v], k) => beat(t + x * o.eighth, name, v * force, k % 2 ? .25 : -.1));
+      if (S.toll && i % 4 === 0) beat(t, S.toll, .3 * force);
+      if (S.gust && i % 4 === 0) beat(t, S.gust, .34, i % 8 ? .4 : -.4);
+      if (S.drone) [0, 7].forEach((s, k) => notes.push({ t, s: s - 12, v: (k ? .12 : .2) * force, len: bar + .12, side: k ? .3 : -.3, part: 'drone' }));
+    };
+    bed.last = t => { if (S.blow) beat(t, S.blow, .8); };
+    return { put: add('lead'), low: add('back'), full: add('full'), bed };
   }
   const semi = (mode, d) => MODES[mode].steps[mod(d, 7)] + 12 * Math.floor(d / 7);
   const inChord = (d, c) => [0, 2, 4].includes(mod(d - c, 7));
@@ -74,9 +91,9 @@ const Musica = (() => {
     const lead = winner >= 0 ? winner : moves[0] ? moves[0].p : 0, others = tunes.map((_, i) => i).filter(i => i !== lead && moves.some(m => m.p === i)), pick = j => tunes[others.length ? others[j % others.length] : lead];
     const cells = M.cells[dens], first = dice(cells.length), some = d => { const l = M.cells[Math.max(3, Math.min(6, d))]; return l[dice(l.length)]; }; // o segundo motivo respira mais que o refrão, e a ponte corre mais
     const motif = { A: { tune: tunes[lead], cell: cells[first] }, B: { tune: pick(0), cell: some(dens - 1) }, C: { tune: tunes[lead], cell: null }, D: { tune: pick(1), cell: some(dens + 1) } };
-    let prev = null, dark = false, voices = tunes.length, owner = lead; const put = (t, s, v, len, side = 0) => notes.push({ t: Math.max(0, t), s, v, len, side });
+    let prev = null, dark = false, voices = tunes.length, owner = lead; const { put, low, full, bed } = band(notes, o);
     const chordAt = (mode, c, i) => semi(mode, c + [0, 4, 7, 9, 11, 14][i]) - (semi(mode, c) > 7 ? 12 : 0); // fundamental, quinta, oitava, terça, quinta, oitava: aberto embaixo, terça só em cima
-    const strum = (mode, c, t, v, n, side = 0, len = 1.6) => { for (let i = 0; i < n; i++) put(t + i * .022, chordAt(mode, c, i), v * (1 - i * .05), len, side * (1 - i / n)); };
+    const strum = (mode, c, t, v, n, side = 0, len = 1.6) => { for (let i = 0; i < n; i++) full(t + i * .022, chordAt(mode, c, i), v * (1 - i * .05), len, side * (1 - i / n)); };
 
     bars.forEach((b, i) => {
       const t0 = i * bar, phrase = Math.floor(i / 4), at = i % 4, bridge = phrase % 4 === 2 && bars.length > phrase * 4 + 4, closes = phrase % 2 === 1 || phrase === Math.ceil(bars.length / 4) - 1;
@@ -86,6 +103,7 @@ const Musica = (() => {
         const m = b.out; cue.set(m.k, t0); voices = m.alive; strum(mode, c, t0, .8, 6, sides[m.p], bar); b.snap = t0 + (M.strong[1] || M.size / 2) * o.eighth;
         strum(mode, c, b.snap, .6, 2, sides[m.p], bar * .7); snaps.set(m.k, b.snap); notes.push({ t: b.snap, snap: true, side: sides[m.p] }); prev = null; return;
       }
+      bed(t0, i, .65 + .35 * voices / tunes.length);
       const cell = letter === 'C' ? M.rest.length < b.moves.length ? M.cells[dens][first] : M.rest : phrase % 4 === 3 && at === 1 && !motif[letter].cell.includes(M.size - 1) ? [...motif[letter].cell, M.size - 1] : motif[letter].cell, end = letter === 'C' ? (closes ? 0 : null) : null;
       const tune = line(motif[letter].tune, cell, c, prev, M.strong, end), when = cell.map(x => t0 + x * o.eighth), first2 = b.moves.length ? b.moves : [];
       prev = tune[tune.length - 1];
@@ -99,41 +117,43 @@ const Musica = (() => {
         if (!big && Math.abs(m.n) >= 3) put(t - .06, semi(mode, d + (m.n > 0 ? -1 : 1)), .28, .07, pan); // apojatura: sobe para quem ganha, desce para quem perde
         if (big) { // golpe grande: acorde arpejado, de quem ataca até quem apanha
           const from = big.from === undefined ? big.p : big.from; [4, 2].forEach((x, y) => { let z = d - 1; while (!inChord(z, c)) z--; if (y) { z--; while (!inChord(z, c)) z--; } put(t - .05 * (y + 1), semi(mode, z), .42, .5, sides[from] * .8); });
-          put(t, chordAt(mode, c, 0) - 12, .85, bar * .8, sides[big.p] * .4); if (big.kind === 'all') strum(mode, c, t, .5, 5);
+          low(t, chordAt(mode, c, 0) - 12, .85, bar * .8, sides[big.p] * .4); if (big.kind === 'all') strum(mode, c, t, .5, 5);
         }
       });
       if (phrase % 4 === 3 && letter !== 'C') tune.forEach((d, j) => { if (M.strong.includes(cell[j])) put(when[j] + .012, semi(mode, d + 7), .26, .6, .25); }); // na volta do refrão, a oitava de cima
       // Acompanhamento: uma voz do acorde para cada jogador vivo. A cada queda, some uma
-      (bridge ? o.other : o.back).forEach(([x, z]) => { if (z < Math.max(1, voices)) put(t0 + x * o.eighth, chordAt(mode, c, z) - (z ? 0 : 12), z ? .26 : .5, z ? o.eighth * 1.7 : bar * .7, z ? (z % 2 ? -.35 : .35) : 0); });
+      (bridge ? o.other : o.back).forEach(([x, z]) => { if (z < Math.max(1, voices)) low(t0 + x * o.eighth, chordAt(mode, c, z) - (z ? 0 : 12), z ? .26 : .5, z ? o.eighth * 1.7 : bar * .7, z ? (z % 2 ? -.35 : .35) : 0); });
     });
-    const body = bars.length * bar, tail = hymn({ o, tune: tunes[lead], t0: body, put, chordAt, strum, crown: winner >= 0 });
+    const body = bars.length * bar, tail = hymn({ o, tune: tunes[lead], t0: body, put, low, bed, chordAt, strum, crown: winner >= 0 });
     notes.sort((x, y) => x.t - y.t);
     return { notes, cue, snaps, finale: body, total: tail, bar, meter: Object.keys(METERS).find(k => METERS[k] === M), bars: bars.length };
   }
 
   /* O final: quem venceu ouve o seu tema em quatro compassos, com a mesa toda acompanhando, e o acorde que fecha */
-  function hymn({ o, tune, t0, put, chordAt, strum, crown }) {
+  function hymn({ o, tune, t0, put, low, bed, chordAt, strum, crown }) {
     const { M } = o, mode = o.scale, bar = M.size * o.eighth, chords = MODES[mode].close; let prev = null;
     if (!crown) { strum(mode, 0, t0, .6, 6, 0, 2.4); return t0 + 2.6; }
     const cells = [M.cells[4][0], M.cells[4][0], M.cells[4][M.cells[4].length - 1]];
     for (let i = 0; i < 3; i++) {
-      const c = chords[i], cell = cells[i], row = line(tune, cell, c, prev, M.strong, null), at = t0 + i * bar; prev = row[row.length - 1];
+      const c = chords[i], cell = cells[i]; bed(t0 + i * bar, i);
+      const row = line(tune, cell, c, prev, M.strong, null), at = t0 + i * bar; prev = row[row.length - 1];
       row.forEach((d, j) => {
         const gap = ((cell[j + 1] === undefined ? M.size : cell[j + 1]) - cell[j]) * o.eighth, t = at + cell[j] * o.eighth, firm = M.strong.includes(cell[j]);
         put(t, semi(mode, d), .85, gap + .12);
         if (firm) { let z = d - 1; while (!inChord(z, c)) z--; put(t + .012, semi(mode, z), .42, gap + .3, -.35); if (i) put(t + .02, semi(mode, d + 7), .3, gap + .3, .35); }
       });
-      o.back.forEach(([x, z]) => put(at + x * o.eighth, chordAt(mode, c, z) - (z ? 0 : 12), z ? .3 : .6, z ? o.eighth * 1.7 : bar * .8, z ? (z % 2 ? -.4 : .4) : 0));
+      o.back.forEach(([x, z]) => low(at + x * o.eighth, chordAt(mode, c, z) - (z ? 0 : 12), z ? .3 : .6, z ? o.eighth * 1.7 : bar * .8, z ? (z % 2 ? -.4 : .4) : 0));
     }
-    const end = t0 + 3 * bar + .05; put(end, chordAt(mode, 0, 0) - 12, .8, 2.4); strum(mode, 0, end, .72, 6, 0, 2.4); put(end + .15, semi(mode, 14), .7, 2.4);
+    const end = t0 + 3 * bar + .05;
+    bed.last(end); low(end, chordAt(mode, 0, 0) - 12, .8, 2.4); strum(mode, 0, end, .72, 6, 0, 2.4); put(end + .15, semi(mode, 14), .7, 2.4);
     return end + 2.6;
   }
   // Só o hino, para o fim da partida e para ouvir o tema no perfil
   function anthem(tune, scale, seed) {
-    const o = setup(scale, seed), notes = [], put = (t, s, v, len, side = 0) => notes.push({ t, s, v, len, side });
+    const o = setup(scale, seed), notes = [], { put, low, full, bed } = band(notes, o);
     const chordAt = (mode, c, i) => semi(mode, c + [0, 4, 7, 9, 11, 14][i]) - (semi(mode, c) > 7 ? 12 : 0);
-    const strum = (mode, c, t, v, n, side = 0, len = 1.6) => { for (let i = 0; i < n; i++) put(t + i * .022, chordAt(mode, c, i), v * (1 - i * .05), len, 0); };
-    return { total: hymn({ o, tune, t0: 0, put, chordAt, strum, crown: true }), notes };
+    const strum = (mode, c, t, v, n, side = 0, len = 1.6) => { for (let i = 0; i < n; i++) full(t + i * .022, chordAt(mode, c, i), v * (1 - i * .05), len, 0); };
+    const total = hymn({ o, tune, t0: 0, put, low, bed, chordAt, strum, crown: true }); notes.sort((x, y) => x.t - y.t); return { total, notes };
   }
   return { write, anthem, MODES };
 })();

@@ -1,20 +1,21 @@
-/* Som do Bardo: cordas geradas na hora, sem arquivos. Cada partida tem a sua escala (modo medieval)
+/* Som do Bardo: instrumentos gerados na hora (timbres.js), sem arquivos. Cada partida tem a sua escala (modo medieval)
    e cada jogador, a sua frase dentro dela: dá para saber de ouvido de quem é a vida que mudou. */
 const SCALES = {
   dorico: { name: 'Aventura', note: 'Modo dórico', root: 220, steps: [0, 3, 5, 7, 9, 10] },
   mixolidio: { name: 'Taverna', note: 'Modo mixolídio', root: 196, steps: [0, 2, 4, 7, 9, 10] },
   lidio: { name: 'Encanto', note: 'Modo lídio', root: 174.61, steps: [0, 2, 4, 7, 9, 11] },
   frigio: { name: 'Trevas', note: 'Modo frígio', root: 164.81, steps: [0, 1, 3, 5, 7, 10] },
-  eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] }
+  eolio: { name: 'Lamento', note: 'Modo eólio', root: 220, steps: [0, 3, 5, 7, 8, 10] },
+  batalha: { name: 'Batalha', note: 'Modo eólio', root: 164.81, steps: [0, 2, 3, 7, 8, 10] },
+  tempestade: { name: 'Tempestade', note: 'Modo dórico', root: 146.83, steps: [0, 2, 3, 5, 7, 10] },
+  selva: { name: 'Selva', note: 'Modo dórico', root: 196, steps: [0, 3, 5, 7, 9, 10] }
 };
 // Perto da morte a escala escurece: a mesma tônica e a mesma quinta, com os outros graus mais baixos
-const SHADES = { dorico: [0, 3, 5, 7, 8, 10], mixolidio: [0, 2, 3, 7, 8, 10], lidio: [0, 2, 3, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8], eolio: [0, 3, 5, 7, 8, 11] };
+const SHADES = { dorico: [0, 3, 5, 7, 8, 10], mixolidio: [0, 2, 3, 7, 8, 10], lidio: [0, 2, 3, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8], eolio: [0, 3, 5, 7, 8, 11], batalha: [0, 1, 3, 7, 8, 10], tempestade: [0, 2, 3, 5, 7, 8], selva: [0, 3, 5, 6, 7, 10] };
 const PHRASES = [[0, 2, 3, 6, 4], [8, 7, 9, 6, 7], [4, 6, 3, 5, 2], [12, 10, 11, 9, 10], [14, 12, 13, 10, 11], [6, 4, 5, 2, 0]]; // graus da escala da partida
-// Salão de pedra: tempo da cauda, atraso até o eco chegar, brilho no começo e no fim da cauda, batidas nas paredes, volume do eco
-const HALL = { time: 2.2, gap: .02, open: .5, close: .06, early: 7, wet: .6 };
 const SNAP = .42; // a corda arrebenta junto com a segunda batida do acorde
 const Som = {
-  ctx: null, out: null, strings: {}, voices: 0, level: 1, loud: false, dark: false, scale: 'dorico', seed: 1, show: null,
+  ctx: null, out: null, strings: {}, rooms: {}, room: null, wet: null, place: null, voices: 0, level: 1, loud: false, dark: false, scale: 'dorico', seed: 1, show: null,
   phrase: p => PHRASES[p], // o app troca pela frase que o jogador compôs
 
   /* O navegador só libera áudio dentro de um toque: isto roda a cada toque, até dar certo */
@@ -24,17 +25,24 @@ const Som = {
     if (!C) return false;
     this.session();
     if (!this.ctx || this.ctx.state === 'closed') {
-      const c = this.ctx = new C(), limit = this.limit = c.createDynamicsCompressor(), room = c.createConvolver(), wet = c.createGain();
-      this.strings = {}; this.voices = 0;
+      const c = this.ctx = new C(), limit = this.limit = c.createDynamicsCompressor(), room = this.room = c.createConvolver(), wet = this.wet = c.createGain();
+      this.strings = {}; this.rooms = {}; this.place = null; this.voices = 0;
       this.out = c.createGain();
       limit.threshold.value = -14; limit.ratio.value = 6;
       const cut = c.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 170; // sem os graves, o eco não embola a nota seguinte
-      room.buffer = this.air(c, HALL); wet.gain.value = HALL.wet;
       this.out.connect(limit); this.out.connect(cut); cut.connect(room); room.connect(wet); wet.connect(limit); limit.connect(c.destination);
     }
     this.out.gain.value = [0, .45, 1][this.level];
+    this.dress();
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     return true;
+  },
+  // A sala da temática. Só troca o eco quando a temática muda
+  set() { return Timbres.SETS[this.scale]; },
+  dress() {
+    if (!this.ctx || this.place === this.scale) return;
+    const R = this.set().hall; this.place = this.scale;
+    this.room.buffer = this.rooms[this.scale] || (this.rooms[this.scale] = this.air(this.ctx, R)); this.wet.gain.value = R.wet;
   },
   /* O eco também é gerado: ruído que some aos poucos e fica mais abafado, como o som batendo na pedra */
   air(c, R) {
@@ -60,35 +68,29 @@ const Som = {
   fifth() { return this.steps().indexOf(7); },
   third() { return this.steps().findIndex(x => x === 3 || x === 4); },
 
-  /* Corda pulsada: um ruído curto circula num anel do tamanho da nota e perde brilho a cada volta */
-  string(f) {
-    const key = Math.round(f * 10);
-    if (this.strings[key]) return this.strings[key];
-    const sr = this.ctx.sampleRate, n = Math.floor(sr * 2.4), buf = this.ctx.createBuffer(1, n, sr), a = buf.getChannelData(0);
-    const P = sr / f - .5, N = Math.floor(P), t = P - N, ap = (1 - t) / (1 + t), ring = new Float32Array(N), noise = new Float32Array(N);
-    let y = 0, mean = 0;
-    for (let i = 0; i < N; i++) { y += ((Math.random() * 2 - 1) - y) * .5; noise[i] = y; }
-    const pick = Math.max(1, Math.floor(N * .28)); // ponto em que o dedo puxa
-    for (let i = 0; i < N; i++) { ring[i] = noise[i] - .8 * noise[(i + pick) % N]; mean += ring[i] / N; }
-    for (let i = 0; i < N; i++) ring[i] -= mean;
-    const loss = Math.pow(.001, 1 / (f * 2.6));
-    let i = 0, last = 0, ax = 0, ay = 0, peak = 0;
-    for (let k = 0; k < n; k++) {
-      const x = ring[i], low = (x + last) * .5 * loss; last = x;
-      const q = ap * low + ax - ap * ay; ax = low; ay = q;
-      ring[i] = q; i = (i + 1) % N; a[k] = x; peak = Math.max(peak, Math.abs(x));
-    }
-    for (let k = 0; k < n; k++) a[k] *= .85 / peak * Math.min(1, k / 40, (n - k) / (sr * .2));
-    return (this.strings[key] = buf);
+  // part: 'lead' é a melodia, 'back' o acompanhamento, 'full' os acordes cheios
+  who(part) { const S = this.set(); return S[part] || S.back; },
+  string(f, name = this.set().lead) {
+    const key = name + Math.round(f * 10);
+    return this.strings[key] || (this.strings[key] = Timbres.buffer(this.ctx, name, f));
+  },
+  skin(name) { return this.strings[name] || (this.strings[name] = Timbres.hit(this.ctx, name)); },
+  // Tambores, sinos e vento
+  beat(name, when = 0, vol = .7, side = 0, to = this.out) {
+    if (!this.level || !this.ctx || !name) return;
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .005 + when;
+    s.buffer = this.skin(name); g.gain.value = vol * this.set().gain * (this.set().mix.beat || 1); s.connect(g); let end = g;
+    if (side && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = side; g.connect(p); end = p; }
+    end.connect(to); s.start(t);
   },
   // len: depois disso o dedo abafa a corda. Sem abafar, uma nota embola na outra
-  pluck(d, when = 0, vol = .7, side = 0, len = 0) { if (this.level && this.ctx) this.sound(this.freq(Math.max(0, Math.min(19, Math.round(d)))), when, vol, side, len); },
-  note(semi, when, vol, side, len, to) { this.sound(this.pitch(semi), when, vol, side, len, to); },
-  sound(f, when, vol, side, len, to = this.out) {
+  pluck(d, when = 0, vol = .7, side = 0, len = 0, part = 'lead') { if (this.level && this.ctx) this.sound(this.freq(Math.max(0, Math.min(19, Math.round(d)))), when, vol, side, len, this.out, part); },
+  note(semi, when, vol, side, len, to, part) { this.sound(this.pitch(semi), when, vol, side, len, to, part); },
+  sound(f, when, vol, side, len, to = this.out, part = 'lead') {
     if (!this.level || !this.ctx || this.voices > 56) return;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .005 + when;
-    s.buffer = this.string(f);
-    g.gain.setValueAtTime(vol, t); if (len) g.gain.setTargetAtTime(0, t + len, .06);
+    const name = this.who(part), hold = Timbres.PLAY[name].hold; s.buffer = this.string(f, name); if (hold) len = Math.min(2.3, len || hold);
+    vol *= this.set().gain * (this.set().mix[part] || 1); g.gain.setValueAtTime(vol, t); if (len) g.gain.setTargetAtTime(0, t + len, .06);
     let end = g;
     if (side && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = side; g.connect(p); end = p; }
     s.connect(g); end.connect(to);
@@ -108,16 +110,17 @@ const Som = {
     this.pluck(0, when + k * .042 + .03, .95, to); this.pluck(this.fifth(), when + k * .042 + .03, .7, to);
   },
   /* Quintas e oitavas abertas, como no canto medieval */
-  chord(when = 0, vol = .5) { const q = this.fifth(); [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + i * .035, vol)); },
-  open() { const q = this.fifth(); this.run([0, q, 6, 8, 6 + q, 12, 12 + q], .05, .5); },
+  chord(when = 0, vol = .5) { const q = this.fifth(); [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + i * .035, vol, 0, 1.2, 'full')); },
+  open() { const q = this.fifth(); this.run([0, q, 6, 8, 6 + q, 12, 12 + q], .05, .5); this.beat(this.set().gust || this.set().blow, 0, .5); },
   undo() { const q = this.fifth(); this.run([6, 6 + q, 12], .07, .45); },
   turn() { const q = this.fifth(); this.run([6 + q, 12], .11, .45); },
   tick(up) { this.pluck(up ? 13 : 11, 0, .35); },
   /* Eliminação: um acorde cheio e grave, rasgueado em duas batidas, no tom da partida */
   fall(side = 0, when = 0) {
     const q = this.fifth(), t = this.third();
-    [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, when + i * .018, .8, side * (1 - i / 6)));
-    [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + .42 + i * .022, .95, side * (1 - i / 4)));
+    [0, q, 6, 6 + t, 6 + q, 12, 12 + t].forEach((d, i) => this.pluck(d, when + i * .018, .8, side * (1 - i / 6), 0, 'full'));
+    [0, q, 6, 6 + q, 12].forEach((d, i) => this.pluck(d, when + .42 + i * .022, .95, side * (1 - i / 4), 1.4, 'full'));
+    this.beat(this.set().blow, when + SNAP, .9, side * .5);
     this.snap(side, when + SNAP);
   },
   /* A corda arrebenta: o estalo seco e a ponta solta, que afrouxa e desafina */
@@ -130,26 +133,32 @@ const Som = {
     crack.buffer = buf; hp.type = 'bandpass'; hp.frequency.value = 2600; hp.Q.value = .6; g.gain.value = 1.1;
     crack.connect(hp); hp.connect(g); g.connect(pan); pan.connect(to); crack.start(t);
     const loose = c.createBufferSource(), lg = c.createGain();
-    loose.buffer = this.string(this.freq(6 + this.fifth()));
+    loose.buffer = this.string(this.freq(6 + this.fifth()), 'lira');
     loose.playbackRate.setValueAtTime(1.9, t); loose.playbackRate.exponentialRampToValueAtTime(.32, t + .5);
     lg.gain.setValueAtTime(.6, t); lg.gain.exponentialRampToValueAtTime(.001, t + .62);
     loose.connect(lg); lg.connect(pan); loose.start(t); loose.stop(t + .7);
   },
   /* O tema de quem venceu, em quatro compassos (musica.js). Devolve a duração */
   hymn(p) { this.dark = false; const a = Musica.anthem(this.phrase(p), this.scale, this.seed); this.perform(a); return a.total; },
+  strike(n, when, to) {
+    if (n.snap) { this.snap(n.side, when, to); this.beat(this.set().blow, when, .8, n.side * .5, to); }
+    else if (n.beat) this.beat(n.beat, when, n.v * .7, n.side, to);
+    else this.note(n.s, when, n.v * .7, n.side, n.len, to, n.part);
+  },
   /* Toca uma música pronta pelo relógio do áudio: as notas são marcadas um pouco antes da hora, e o ritmo não treme
      mesmo se a tela engasgar. from: segundo em que começa; lead: espera antes da primeira nota */
   perform(song, from = 0, lead = .12) {
     if (this.show) this.show.stop();
     const c = this.ctx; if (!this.level || !c) return null;
-    song.notes.forEach(n => { if (!n.snap) this.string(this.pitch(n.s)); }); // as cordas ficam prontas antes de começar
-    const bus = c.createGain(), base = c.currentTime + lead - from; bus.connect(this.out);
+    this.dress(); song.notes.forEach(n => { if (n.beat) this.skin(n.beat); else if (!n.snap) this.string(this.pitch(n.s), this.who(n.part)); }); // as cordas ficam prontas antes de começar
+    const bus = c.createGain(); let base = null; bus.connect(this.out); // o relógio só vale depois do preparo: durante ele, currentTime fica parado
     let i = song.notes.findIndex(n => n.t >= from - .001), timer = null; if (i < 0) i = song.notes.length;
-    const at = () => c.currentTime - base, feed = () => {
-      for (; i < song.notes.length && song.notes[i].t < at() + .35; i++) { const n = song.notes[i], when = Math.max(0, n.t - at()); if (n.snap) this.snap(n.side, when, bus); else this.note(n.s, when, n.v * .7, n.side, n.len, bus); }
+    const at = () => base === null ? from - lead : c.currentTime - base, feed = () => {
+      if (base === null) base = c.currentTime + lead - from;
+      for (; i < song.notes.length && song.notes[i].t < at() + .35; i++) { const n = song.notes[i], when = Math.max(0, n.t - at()); this.strike(n, when, bus); }
       if (i >= song.notes.length) { clearInterval(timer); timer = null; }
     };
-    timer = setInterval(feed, 60); feed();
+    timer = setInterval(feed, 60); setTimeout(() => { if (timer) feed(); }, 5);
     return (this.show = { at, stop: () => { clearInterval(timer); timer = null; const t = c.currentTime; bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + .09); setTimeout(() => bus.disconnect(), 400); } });
   },
   roll() { for (let i = 0; i < 7; i++) this.pluck(Math.floor(Math.random() * 13), i * .045, .32); this.pluck(12, .36, .6); },

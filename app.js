@@ -74,7 +74,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 53; // a mesma do CACHE em sw.js
+const VERSION = 54; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -912,6 +912,9 @@ Object.assign(ICONS, {
   lidio: '<path d="M10 4l1.900 5.100L17 11l-5.100 1.900L10 18l-1.900-5.100L3 11l5.100-1.900zM18.500 15.500v5M16 18h5M18.500 3v4M16.500 5h4"/>',
   frigio: '<path d="M20 14.500A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/>',
   eolio: '<path d="M12 3c3.500 4.500 6 7.500 6 11a6 6 0 01-12 0c0-3.500 2.500-6.500 6-11zM9.500 14.500a2.500 2.500 0 002.500 2.500"/>',
+  batalha: '<path d="M4 4l11 11M20 4L9 15M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M13 18l5-5M11 18l-5-5M16.500 16.500L20 20M7.500 16.500L4 20"/>',
+  tempestade: '<path d="M7.500 15.500a4.500 4.500 0 01-.500-9 5.500 5.500 0 0110.500 1.200 4 4 0 01-.500 7.800M12.800 11l-3 5h4l-2.600 5"/>',
+  selva: '<path d="M20 4c-9-1-15 3-15 10 0 1.700.500 3 1.300 4.200C15 20 21 14 20 4zM3.500 21c2-5 5.500-8.500 10.500-11"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
