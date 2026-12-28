@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 80; // a mesma do CACHE em sw.js
+const VERSION = 81; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, scale: 'auto', turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -83,7 +83,8 @@ const cfg = { ...DEFAULTS, ...stored, layout: { ...DEFAULTS.layout, ...stored.la
 if (!Array.isArray(cfg.players) || cfg.players.length !== 6) cfg.players = DEFAULTS.players;
 // Quem já tinha cores salvas passa para as equivalentes da paleta nova
 cfg.players.forEach(p => { p.color = tone(p.color); });
-function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* segue sem salvar */ } }
+let visiting = false; // uma partida do histórico está sendo tocada: nada do que muda na mesa é gravado
+function saveCfg() { if (visiting) return; try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* segue sem salvar */ } }
 
 function fresh(count) { return { count, start: cfg.life, starter: null, startedAt: Date.now(), events: [] }; }
 function load() {
@@ -93,7 +94,7 @@ function load() {
   return fresh(4);
 }
 let state = load();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } }
+function save() { if (visiting) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } }
 
 // Enquanto a Pauta é tocada, a mesa mostra a partida como estava neste acontecimento
 let viewAt = null;
@@ -520,7 +521,7 @@ function reasons(p) {
 let outTimer = null;
 function checkSoon() { clearTimeout(outTimer); outTimer = setTimeout(checkOut, 1300); }
 function checkOut() {
-  if (!layer.hidden || !cfg.askOut) return;
+  if (visiting || !layer.hidden || !cfg.askOut) return;
   const players = totals();
   state.stay = state.stay || {};
   for (let i = 0; i < players.length; i++) {
@@ -814,8 +815,8 @@ function playerSheet(i, all = false) {
   const mesa = now => {
     const foes = alive().filter(j => j !== i).length;
     return `<div class="dial" style="--c:${color(i)}"><button data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button data-amount="1" aria-label="Mais 1">+</button></div>
-      <div class="effects">${[['foes', 0], ['all', -amount], ['drain', amount], ['total', amount * foes]].map(([g, me]) =>
-        `<button data-group="${g}"><span>Oponentes −${amount}</span>${me ? `<b class="${me > 0 ? 'gain' : ''}">Eu ${me > 0 ? '+' : '−'}${Math.abs(me)}</b>` : ''}</button>`).join('')}</div>`;
+      <div class="effects">${[['foes', 0, 'Oponentes'], ['all', -amount, 'Todos'], ['drain', amount, `Dreno ${amount}`], ['total', amount * foes, 'Dreno total']].map(([g, me, label]) =>
+        `<button data-group="${g}"><span>${label}<small>−${amount} cada${g === 'foes' || g === 'all' ? '' : ' oponente'}</small></span>${me ? `<b class="${me > 0 ? 'gain' : ''}">Eu ${me > 0 ? '+' : '−'}${Math.abs(me)}</b>` : ''}</button>`).join('')}</div>`;
   };
 
   const paint = () => {
@@ -930,26 +931,10 @@ const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON
 // O menu pode ficar virado para o lugar de um jogador; -1 = como a tela
 const menuRot = () => cfg.menuTo >= 0 && cfg.menuTo < state.count ? +panels[cfg.menuTo].dataset.rot : 0;
 
-/* Ações sem volta pedem dois toques: no primeiro o botão fica vermelho e diz o que vai acontecer.
-   Volta ao normal sozinho, ou ao tocar em qualquer outra coisa. Uso: data-sure="texto do segundo toque" */
-let calmTimer;
-function askTwice(b, root) {
-  const label = $('span', b) || b, on = root.querySelector('.danger');
-  if (on === b) {
-    if (Date.now() - +b.dataset.at < 450) return true; // toque duplo sem querer não confirma
-    calm(root); return false;
-  }
-  calm(root);
-  if (!b.dataset.sure) return false;
-  b.dataset.calm = label.textContent; b.dataset.at = Date.now();
-  label.textContent = b.dataset.sure; b.classList.add('danger');
-  calmTimer = setTimeout(() => calm(root), 5000);
-  return true;
-}
-function calm(root) {
-  clearTimeout(calmTimer);
-  const b = root.querySelector('.danger'); if (!b) return;
-  ($('span', b) || b).textContent = b.dataset.calm; b.classList.remove('danger');
+/* Ações sem volta pedem confirmação num diálogo. Uso: data-sure="a pergunta", com data-why (o que acontece) e data-yes (o botão) se precisar */
+function confirmed(b, el, go) {
+  const d = b.dataset; if (!d.sure) return go();
+  dialog(el, { title: esc(d.sure), yes: esc(d.yes || (b.querySelector('span') || b).textContent), risky: !d.calm, body: d.why ? `<p>${esc(d.why)}</p>` : '' }, (_, shut) => { shut(); go(); });
 }
 
 // tab: a tela é a raiz de uma aba; sem partida, ela mostra a barra e a engrenagem no lugar do ✕
@@ -984,7 +969,7 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
     if (root && b.dataset.to === 'lista') { drawer = null; quiet(); return settings(); }
     if (nav === 'exit') exit();
     else if (nav === 'back') back();
-    else if (!askTwice(b, el)) onClick(b);
+    else confirmed(b, el, () => onClick(b));
   };
   return el;
 }
@@ -1063,7 +1048,7 @@ function finishPage(winner, count = state.count) {
     <h2>Bracket da mesa (opcional)${bracket ? ': ' + BRACKETS[bracket - 1] : ''}</h2>
     <div class="seg" style="--n:5">${[1, 2, 3, 4, 5].map(n => `<button data-b="${n}" aria-pressed="${bracket === n}">${n}</button>`).join('')}</div>`,
     foot: `<button class="wide" data-act="save" ${winner === null ? 'disabled' : ''}>${winner === null ? 'Escolha quem venceu' : draft ? 'Salvar e começar a nova' : 'Salvar e ver resultado'}</button>
-    <div class="twins">${draft ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<button class="wide dark" data-act="drop" data-sure="Descartar mesmo?">Descartar</button></div>` }, b => {
+    <div class="twins">${draft ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<button class="wide dark" data-act="drop" data-sure="Descartar a partida?" data-why="Ela não entra no histórico.">Descartar</button></div>` }, b => {
     if (b.dataset.i) { winner = +b.dataset.i; return paint(); }
     if (b.dataset.b) { bracket = bracket === +b.dataset.b ? 0 : +b.dataset.b; return paint(); }
     if (b.dataset.act === 'listen') return score(() => paint());
@@ -1113,7 +1098,7 @@ function whoPage(done, { typed = '', look = null, msg = '' } = {}) {
 function herePage(done) {
   const s = Grupos.self, list = Grupo.roster(), same = Grupo.find(s.name), short = esc(brief(s.name));
   screen({ title: 'Você já está aqui?', upright: true, tint: TINT.paper, exit: done, body: `<p>Toque no seu nome, se alguém já colocou você na lista. As partidas salvas com ele passam a ser suas.</p>
-    <div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}" ${Grupo.key(p.name) === Grupo.key(s.name) ? '' : 'data-sure="Toque de novo: sou eu"'}>${flag(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>
+    <div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}" ${Grupo.key(p.name) === Grupo.key(s.name) ? '' : `data-sure="Você é ${esc(p.name)}?" data-yes="Sou eu" data-calm="1"`}>${flag(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>
     ${same ? `<p>Já existe ${esc(same.name)} neste grupo. Se é outra pessoa, mude antes o seu nome em Ajustes, no seu perfil.</p>` : ''}`,
     foot: `${same ? '' : `<button class="wide" data-act="new">Não, entrar como ${short}</button>`}<button class="wide dark" data-act="skip">Agora não</button>` }, b => {
     if (b.dataset.am) Grupo.setMe(b.dataset.am); else if (b.dataset.act === 'new') Grupo.setMe(Grupo.byName(s.name, s.color));
@@ -1143,26 +1128,6 @@ function profilePage(back, { msg = '' } = {}) {
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
 
-/* ---------- Novo jogador: deixa a lista pronta antes de jogar ---------- */
-function addPage(back, { typed = '', look = null, msg = '' } = {}) {
-  const list = Grupo.roster();
-  const el = screen({ title: 'Novo jogador', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(typed)}" placeholder="Nome" aria-label="Nome do jogador" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
-    ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}
-    ${list.length ? `<h2>Já na lista</h2><div class="friends">${list.map(p => `<button data-who="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>` : ''}`,
-    foot: '<button class="wide" data-act="add">Adicionar</button>' }, b => {
-    if (pick.tap(b)) return;
-    if (b.dataset.who) return playerPage(b.dataset.who, () => addPage(back));
-    add($('input', el).value.trim());
-  });
-  const pick = herald(el, look || newArms()), input = $('input', el), add = name => {
-    const look = pick.now, again = o => { addPage(back, o); $('.list', layer).scrollTop = 0; $('.page input', layer).focus(); }; // segue pronto para o próximo nome
-    if (!name || /^jogador \d$/i.test(name)) return again({ look, msg: 'Escreva o nome.' });
-    const other = Grupo.find(name); if (other) return again({ typed: name, look, msg: `${esc(other.name)} já está na lista.` });
-    const id = Grupo.byName(name, look.color), p = Grupo.people[id];
-    Grupo.edit(id, p.name === name ? look : {}); again({ msg: `${esc(p.name)} na lista.` });
-  };
-  input.onkeydown = e => { if (e.key === 'Enter') add(input.value.trim()); };
-}
 
 /* ---------- Unir quem foi cadastrado duas vezes ---------- */
 function mergePage(pick, keep, back, undo = null) {
@@ -1231,14 +1196,14 @@ function groupPage(msg = '') {
       <h2>Jogadores</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p)).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div>`}
       ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', 'Unir jogadores repetidos')}</div>` : boss ? '' : `<div class="group">${g.hasOwner() ? linkRow('data-act="claim"', 'Tenho o código do dono') : !list.some(p => p.owner) || me && me.owner ? linkRow('data-act="own"', 'Fui eu que criei o grupo') : ''}</div>`.replace('<div class="group"></div>', '')}
       ${boss && g.sync.key ? `<h2>Código do dono</h2><div class="group">${linkRow('data-act="mykey"', g.pretty(g.sync.key), 'Copiar', '', 'copy')}</div><p>Só para você. Guarde este código: ele devolve o controle do grupo se você trocar de celular.</p>` : ''}
-      ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Toque de novo para trazer"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
-      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${linkRow('data-act="leave" data-sure="Toque de novo para sair"', 'Sair do grupo')}</div>
+      ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Trazer para o grupo?" data-why="As partidas salvas sem grupo passam a ser deste, e todos do grupo veem." data-yes="Trazer" data-calm="1"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
+      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${linkRow('data-act="leave" data-sure="Sair do grupo?" data-why="Ele some deste aparelho. Os dados continuam no grupo, e dá para voltar com o código." data-yes="Sair"', 'Sair do grupo')}</div>
       <p>Quem tem o código do grupo entra, vê tudo e salva partidas novas. Só o dono edita e apaga.</p>`,
     foot: `<button class="wide" data-act="share">${navigator.share ? 'Enviar convite' : 'Copiar convite'}</button>` }, async b => {
     const act = b.dataset.act, home = () => { Grupos.use(g.id); groupPage(); };
     if (b.dataset.who) return playerPage(b.dataset.who, home);
     if (act === 'who') return whoPage(home);
-    if (act === 'new') return addPage(home);
+    if (act === 'new') return enlist(el, home);
     if (act === 'merge') return mergePage([], null, home);
     if (act === 'bring') { g.bring(Grupos.all.local); return groupPage('Partidas trazidas para o grupo.'); }
     if (act === 'claim') return claimPage(home);
@@ -1258,7 +1223,7 @@ function groupPage(msg = '') {
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
 Space.onChange = (news, g) => {
-  const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.danger,.veil', layer); // não interrompe quem digita ou confirma
+  const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.veil', layer); // não interrompe quem digita ou confirma
   if (typing) return;
   if (at === 'Grupos' && news) return groupsPage();
   if (g !== Grupo) return;
@@ -1317,7 +1282,7 @@ const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : '
 function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); }
 function askPaused() {
   screen({ title: 'Partida em aberto', upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>Antes de começar outra, salve o resultado desta ou descarte.</p>`,
-    foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Toque de novo para descartar">Descartar</button>` }, b => {
+    foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Descartar a partida em aberto?" data-why="Ela não entra no histórico, e a nova começa em seguida.">Descartar</button>` }, b => {
     if (b.dataset.act === 'drop') { keepPaused(null); return launch(); }
     const next = snapshot(); bring(paused); keepPaused(null); opening = false;
     draft = next; finishPage(alive().length === 1 ? alive()[0] : null);

@@ -195,6 +195,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .tall .dial output{flex-basis:120px;font-size:92px}
 .effects{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px;width:100%;max-width:620px}
 .effects button{min-height:54px;padding:0 8px 0 20px;border-radius:20px;background:var(--card);color:#fff;font-size:var(--t3);display:flex;align-items:center;justify-content:space-between}
+.effects small{display:block;margin-top:2px;font-size:var(--t1);font-weight:600;color:var(--muted)}
+.effects span{text-align:left;line-height:1.15}
 .effects b{min-width:76px;padding:0 14px;line-height:38px;border-radius:14px;background:#3D374F;font-weight:800;text-align:center}
 .effects b.gain{background:var(--c);color:var(--ink)}
 .effects button:active,.heirs .none:active{background:#3D374F}
@@ -275,12 +277,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .tiles{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tiles .wide{font-size:var(--t2)}
 .page .row[aria-pressed="true"]{box-shadow:inset 0 0 0 4px var(--paper)}
-.tiles:has([aria-pressed="true"]) .row[aria-pressed="false"]{opacity:.4}
+.tiles:has([aria-pressed="true"]) .row[aria-pressed="false"]{background:var(--card);color:var(--paper);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c,#5A536C) 65%,transparent)}
 .wide:disabled{background:var(--card);color:var(--muted)}
-.page button.danger{background:#D92B2B;color:#fff}
-.page .line.danger :is(em,.ic){color:#fff}
-@media (prefers-reduced-motion:no-preference){.page button.danger{animation:alarm .28s ease-out}}
-@keyframes alarm{0%{scale:.96}60%{scale:1.03}}
 .row.full{grid-column:1/-1}
 .row.pick{background:var(--c);color:var(--ink);font-weight:800}
 
@@ -663,6 +661,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .query{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-right:-8px}
 .ready{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--paper);color:var(--ink);font-size:var(--t2);font-weight:800}
 .drawer .friends{max-height:226px;overflow-y:auto;scrollbar-width:none}
+.drawer .friends:has(+.friends){max-height:min(150px,18vh)}
 .seats{flex:none;display:flex;align-items:center;gap:14px;padding-left:4px}
 .seats span{font-size:var(--t2);font-weight:600;line-height:1;color:var(--muted)}
 .seats .seg{flex:1;min-width:0}

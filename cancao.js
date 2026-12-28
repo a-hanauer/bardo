@@ -72,7 +72,7 @@ function themePage(id, back) {
     ${cfg.sound ? '' : '<p role="status">O som está desligado. Ligue em Ajustes, Som, para ouvir.</p>'}
     <div class="pairBtns"><button class="sweep" data-act="play">${icon('play')}Ouvir</button><button class="sweep" data-act="win">${icon('flag')}Na vitória</button></div>
     <p>A escala muda a cada partida, e o tema muda junto. Quem vence ouve o seu por inteiro.</p>`,
-    foot: `<button class="wide" data-act="done">Pronto</button>${own ? '<button class="wide dark" data-act="none" data-sure="Toque de novo para apagar">Apagar o tema</button>' : ''}` }, b => {
+    foot: `<button class="wide" data-act="done">Pronto</button>${own ? '<button class="wide dark" data-act="none" data-sure="Apagar o tema?" data-why="Volta a valer a frase sorteada pelo Bardo." data-yes="Apagar">Apagar o tema</button>' : ''}` }, b => {
     const act = b.dataset.act;
     if (act === 'play') { Som.dark = false; tune.forEach((d, i) => { Som.pluck(d, i * .2, .75); timers.push(setTimeout(() => ring(i), i * 200)); }); return; }
     if (act === 'win') { const keep = Som.phrase; Som.phrase = () => tune; Som.hymn(0); Som.phrase = keep; return; }

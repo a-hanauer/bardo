@@ -35,10 +35,33 @@ function savedMatch(g) {
   return { ...g, names, rows, when, turns: when && g.turns, ends: g.names.map((_, i) => ((g.outs || []).find(o => o[0] === i) || [0, 0, 0, 0])[3]) };
 }
 // O que só dá para saber com a partida aberta: a curva, como cada um caiu, os comandantes e o tempo de cada turno
+/* As jogadas da partida em texto, para ouvir e filmar depois. Cada uma: tipo, lugar, dados e os segundos desde a anterior */
+const LOG = { life: e => [e.n], cmd: e => [e.from, e.k || 0, e.n], group: e => [e.targets.join(''), e.n, e.gain || 0], out: e => [e.v ? 1 : 0], turn: e => [e.from, e.round] };
+function writeLog() {
+  let t = began(); const text = state.events.filter(e => !e.undone && LOG[e.type]).map(e => { const gap = Math.max(0, Math.round((e.t - t) / 1000)); t = e.t; return [e.type[0] + e.p, ...LOG[e.type](e), gap].join(','); }).join(';');
+  return text.length <= 9000 ? { log: text, scale: state.scale, start: state.start } : {};
+}
+function readLog(g) {
+  const n = g.names.length, seat = v => Number.isInteger(v) && v >= 0 && v < n; let t = g.t;
+  const events = String(g.log).split(';').map(x => {
+    const [head, ...rest] = x.split(','), p = +head.slice(1), v = rest.map(Number); t += (v.pop() || 0) * 1000; if (!seat(p) || v.some(q => !Number.isFinite(q))) return null;
+    return { l: () => ({ type: 'life', p, n: v[0], t }), c: () => seat(v[0]) ? { type: 'cmd', p, from: v[0], k: v[1] ? 1 : 0, n: v[2], t } : null, o: () => ({ type: 'out', p, v: !!v[0], n: 0, t }), t: () => ({ type: 'turn', p, from: v[0], round: v[1], n: 0, t }),
+      g: () => ({ type: 'group', p, targets: [...rest[0]].map(Number).filter(seat), n: v[1], gain: v[2], t }) }[head[0]]();
+  });
+  return events.includes(null) || !events.length ? null : events;
+}
+// Põe uma partida salva no lugar da mesa enquanto toca ou filma. Nada disso é gravado, e a mesa volta como estava
+function replay(g, show, back) {
+  const events = readLog(g); if (!events) return;
+  const keep = { state, players: cfg.players }, m = savedMatch(g); visiting = true;
+  state = { count: g.names.length, start: g.start || 40, starter: g.starter, began: g.t, startedAt: g.t, scale: g.scale, events, result: { winner: g.winner, at: events.length, ms: g.ms, rounds: g.rounds, song: g.song }, space: keep.state.space };
+  cfg.players = keep.players.map((p, i) => i < m.names.length ? { name: m.names[i], color: g.colors[i] } : { ...p }); tune(); build();
+  show(() => { state = keep.state; cfg.players = keep.players; visiting = false; tune(); build(); back(); });
+}
 function record(tale) {
   const c = curves(), { curve, at, turns, when } = packCurve(c), cmds = panels.map((_, i) => seatCards(i)), pace = panels.map(() => [0, 0]);
   if (turnInfo()) { let p = state.starter, t = began(); turnEvents().forEach(e => { pace[p][0] += e.t - t; pace[p][1]++; p = e.p; t = e.t; }); }
-  return { curve, ...(turns ? { turns, when } : {}), outs: tale.falls.map(f => { const by = f.from !== null ? f.from : f.blow ? f.blow.from : -1; return [f.p, f.poison ? 'p' : f.from !== null ? 'c' : 'v', by, Math.max(0, at.indexOf(c.ends[f.p]))]; }),
+  return { ...writeLog(), curve, ...(turns ? { turns, when } : {}), outs: tale.falls.map(f => { const by = f.from !== null ? f.from : f.blow ? f.blow.from : -1; return [f.p, f.poison ? 'p' : f.from !== null ? 'c' : 'v', by, Math.max(0, at.indexOf(c.ends[f.p]))]; }),
     ...(cmds.some(x => x.length) ? { cmds } : {}), ...(pace.some(x => x[1]) ? { pace: pace.map(([ms, k]) => k ? Math.round(ms / k / 1000) : 0) } : {}) };
 }
 function plot(m, W, H, pad = 0) { // as linhas prontas para SVG e para a imagem
@@ -66,7 +89,7 @@ function resultPage(count = state.count) {
   const { winner, ms, song } = state.result, m = tableMatch(), id = 'g' + began(), can = Grupos.use(matchSpace()).games[id] && Grupo.edits(id);
   const el = screen({ title: winner < 0 ? 'Empate' : `${name(winner)} venceu`, mark: 'flag', tint: winner < 0 ? TINT.paper : color(winner), note: duration(ms) + rounds(state.result.rounds),
     body: `${chartOf(m)}
-      <div class="legend">${m.lives.map((v, i) => `<span style="--c:${color(i)}"><i class="cut">${name(i)}</i><b>${minus(v)}</b></span>`).join('')}</div>
+      ${Grupos.use(matchSpace()).games[id] ? placing(Grupo.games[id]) : ''}
       <div class="pairBtns trio">${cfg.sound && cordEvents().length > 1 ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${canFilm() && cordEvents().length > 1 ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}</div>
       ${song ? `<h2>A balada</h2>${Balada.html(song, panels.map((_, i) => name(i)), panels.map((_, i) => color(i)))}` : ''}`,
     foot: `<button class="wide" data-act="more">Revanche</button><div class="twins"><button class="wide dark" data-act="again">Início</button>${can ? '<button class="wide dark" data-act="fix">Corrigir</button>' : ''}</div>` }, b => {
@@ -198,20 +221,27 @@ function winnerCard(g, who) {
   return reign('div', '', { ins: a.ins, color: c, two: c === a.color ? a.two : a.color }, `${seatName(g, i)} venceu`, cmd ? `com ${cmd}` : '', low);
 }
 let seen = {}; // a partida aberta, para redesenhar quando chega novidade do grupo
-function matchPage(id, back) {
-  seen = { id, back }; const g = Grupo.games[id], m = savedMatch(g), at = Grupo.places(g), who = m.names.map(esc), order = g.names.map((_, i) => i).sort((a, b) => at ? at[a] - at[b] : (b === g.winner) - (a === g.winner) || g.lives[b] - g.lives[a]);
+// Quem ficou em que lugar, com o comandante e como caiu: igual no resultado e no histórico
+function placing(g) {
+  const at = Grupo.places(g), who = savedMatch(g).names.map(esc), order = g.names.map((_, i) => i).sort((a, b) => at ? at[a] - at[b] : (b === g.winner) - (a === g.winner) || g.lives[b] - g.lives[a]);
   const fell = i => { const o = (g.outs || []).find(x => x[0] === i), by = o && o[2] >= 0 && o[2] !== i ? who[o[2]] : ''; return !o ? (g.falls || []).includes(i) ? 'caiu' : '' : o[1] === 'p' ? 'caiu por veneno' : o[1] === 'c' ? `caiu para o comandante${by ? ' de ' + by : ''}` : by ? 'caiu para ' + by : 'caiu sem vida'; };
   const how = i => [...((g.cmds || [])[i] || []).map(t => esc(Cartas.named([t]))), i === g.winner ? '' : fell(i)].filter(Boolean).map(t => `<small>${t}</small>`).join('');
+  return `<div class="group">${order.map(i => `<div class="line"><u class="crest num" style="--c:${g.colors[i]}">${at ? at[i] + 'º' : i === g.winner ? glyph('monarch') : ''}</u><span>${who[i]}${how(i)}</span><b class="finale">${minus(g.lives[i])}</b></div>`).join('')}</div>`;
+}
+function matchPage(id, back) {
+  seen = { id, back }; const g = Grupo.games[id], m = savedMatch(g), who = m.names.map(esc);
   const left = Grupo.manages() ? 0 : Grupo.left(id), can = Grupo.edits(id);
   screen({ title: 'Partida', note: `${when(g)}${g.bracket ? ', ' + BRACKETS[g.bracket - 1] : ''}`, tint: g.winner < 0 ? TINT.paper : g.colors[g.winner], back,
     body: `${winnerCard(g, who)}${chartOf(m)}
-      <div class="group">${order.map(i => { return `<div class="line"><u class="crest num" style="--c:${g.colors[i]}">${at ? at[i] + 'º' : i === g.winner ? glyph('monarch') : ''}</u><span>${who[i]}${how(i)}</span><b class="finale">${minus(g.lives[i])}</b></div>`; }).join('')}</div>
-      <div class="pairBtns">${g.song ? `<button class="sweep" data-act="song">${icon('scroll')}Ler a balada</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button></div>
+      ${placing(g)}
+      <div class="pairBtns">${g.song ? `<button class="sweep" data-act="song">${icon('scroll')}Ler a balada</button>` : ''}<button class="sweep" data-act="image">${icon('share')}Imagem</button>${opening && g.log ? `${cfg.sound ? `<button class="sweep" data-act="listen">${icon('sound')}Ouvir</button>` : ''}${canFilm() ? `<button class="sweep" data-act="film">${icon('film')}Vídeo</button>` : ''}` : ''}</div>
       ${left ? `<p>Você salvou esta partida e pode corrigi-la por mais ${Math.ceil(left / 60000)} min.</p>` : ''}`,
-    foot: can ? '<div class="twins"><button class="wide dark" data-act="edit">Editar</button><button class="wide dark" data-act="drop" data-sure="Apagar mesmo?">Apagar</button></div>' : '' }, b => {
+    foot: can ? '<div class="twins"><button class="wide dark" data-act="edit">Editar</button><button class="wide dark" data-act="drop" data-sure="Apagar a partida?" data-why="Ela sai do histórico e das estatísticas.">Apagar</button></div>' : '' }, b => {
     const act = b.dataset.act, again = () => matchPage(id, back);
     if (act === 'song') return balladPage(id, again);
     if (act === 'image') return saveImage(m);
+    if (act === 'listen') return replay(g, score, again);
+    if (act === 'film') return replay(g, filmPage, again);
     if (!Grupo.edits(id)) return again(); // o prazo acabou com a tela aberta
     if (act === 'edit') return editPage(id, again);
     Grupo.drop(id); hist.erased = id; hist.tab = 'partidas'; historyPage();
@@ -329,8 +359,9 @@ function playerPage(id, back, { msg = '' } = {}) {
     ${foes.length ? `<h2 class="split">Contra cada um<small>quem foi mais longe</small></h2><div class="group">${foes.map(f => `<div class="line duel"><span>${esc(f.name)}${f.id === worst ? '<small>carrasco</small>' : f.id === prey ? '<small>freguês</small>' : ''}</span><i><u style="flex:${f.ahead};background:${p.color}"></u><u style="flex:${f.behind};background:${f.color}"></u></i><b>${f.ahead}–${f.behind}</b></div>`).join('')}</div>` : ''}
     ${Object.keys(cards).length ? `<h2 class="split">Comandantes<small>vitórias</small></h2><div class="group">${Object.values(cards).sort((a, b) => b.games - a.games || b.wins - a.wins).map(c => `<div class="line duel"><span>${esc(Cartas.named(c.list))}</span><b>${c.wins}/${c.games}</b></div>`).join('')}${me ? linkRow('data-act="decks"', 'Gerenciar meus comandantes') : ''}</div>` : ''}
     ${facts ? `<h2>${first || falls.c || falls.p ? 'Como cai' : 'Ritmo'}</h2><div class="stats">${facts}</div>` : ''}
-    ${mine.length ? `<h2>Últimas partidas</h2><div class="group">${mine.slice(-3).reverse().map(gameRow).join('')}${mine.length > 3 ? linkRow('data-act="all"', `Ver as ${mine.length}`) : ''}</div>` : ''}`,
-    foot: me ? '<button class="wide dark" data-act="swap">Este não sou eu</button>' : boss ? `<button class="wide dark" data-act="merge">Unir com outro jogador</button><button class="wide dark" data-act="hide" data-sure="Toque de novo para tirar">Tirar da lista</button>` : '' }, b => {
+    ${mine.length ? `<h2>Últimas partidas</h2><div class="group">${mine.slice(-3).reverse().map(gameRow).join('')}${mine.length > 3 ? linkRow('data-act="all"', `Ver as ${mine.length}`) : ''}</div>` : ''}
+    ${me ? `<div class="group">${linkRow('data-act="swap"', 'Este não sou eu')}</div>` : boss ? `<div class="group">${linkRow('data-act="merge"', 'Unir com outro jogador')}${linkRow(`data-act="hide" data-sure="Tirar ${esc(p.name)} da lista?" data-why="As partidas continuam no histórico. Se voltar a jogar, reaparece." data-yes="Tirar"`, 'Tirar da lista', '', '', 'trash')}</div>` : ''}`
+  }, b => {
     const act = b.dataset.act;
     if (b.dataset.open) return matchPage(b.dataset.open, () => playerPage(p.id, back));
     if (act === 'all') { Object.assign(hist, { tab: 'partidas', who: p.id }); return historyPage(); }

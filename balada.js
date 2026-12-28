@@ -348,20 +348,20 @@ const epithets = space => {
     if (g.blow && idOf(g, g.blow.by) && (!blow || g.blow.n > blow.n)) blow = { id: idOf(g, g.blow.by), n: g.blow.n };
   });
   const most = Math.max(0, ...Object.values(all).map(r => r.games)), busy = Object.values(all).filter(r => r.games === most), out = {};
-  Object.values(all).forEach(r => {
-    if (r.games < 3) return;
-    const pick = [
-      [r.streak >= 3, 'Mão de Ferro', `${r.streak} vitórias seguidas`],
-      [r.lives >= 2, 'Sete Vidas', `venceu ${r.lives} vezes depois de chegar a 5 de vida ou menos`],
-      [r.games >= 5 && r.wins / r.games >= .5, 'Coroa Pesada', `${r.wins} vitórias em ${r.games} partidas`],
-      [r.first >= 3 && r.first / r.games >= .4, 'Corda Fina', `primeira corda a arrebentar em ${r.first} partidas`],
-      [r.dry >= 5, 'Paciência de Pedra', `${r.dry} partidas à espera da próxima vitória`],
-      [blow && blow.id === r.id && blow.n >= 10, 'Braço de Gigante', blow ? `maior golpe do grupo: ${blow.n}` : ''],
-      [r.last >= 3, 'Sombra do Trono', `última corda a cair em ${r.last} partidas`],
-      [r.games >= 4 && r.starts / r.games >= .5, 'Mimo do Dado', `começou ${r.starts} de ${r.games} partidas`],
-      [r.games >= 5 && busy.length === 1 && busy[0] === r, 'Alma da Taverna', 'quem mais aparece para jogar']
-    ].find(x => x[0]);
-    if (pick) out[r.id] = { title: pick[1], why: pick[2] };
+  // Cada título é de uma pessoa só: fica com quem mais merece, e quem perde a disputa concorre ao próximo
+  const free = Object.values(all).filter(r => r.games >= 3), share = (n, r) => n / r.games;
+  [['Mão de Ferro', r => r.streak >= 3 && r.streak, r => `${r.streak} vitórias seguidas`],
+    ['Sete Vidas', r => r.lives >= 2 && r.lives, r => `venceu ${r.lives} vezes depois de chegar a 5 de vida ou menos`],
+    ['Coroa Pesada', r => r.games >= 5 && share(r.wins, r) >= .5 && share(r.wins, r), r => `${r.wins} vitórias em ${r.games} partidas`],
+    ['Corda Fina', r => r.first >= 3 && share(r.first, r) >= .4 && share(r.first, r), r => `primeira corda a arrebentar em ${r.first} partidas`],
+    ['Paciência de Pedra', r => r.dry >= 5 && r.dry, r => `${r.dry} partidas à espera da próxima vitória`],
+    ['Braço de Gigante', r => blow && blow.id === r.id && blow.n >= 10 && blow.n, () => `maior golpe do grupo: ${blow.n}`],
+    ['Sombra do Trono', r => r.last >= 3 && r.last, r => `última corda a cair em ${r.last} partidas`],
+    ['Mimo do Dado', r => r.games >= 4 && share(r.starts, r) >= .5 && share(r.starts, r), r => `começou ${r.starts} de ${r.games} partidas`],
+    ['Alma da Taverna', r => r.games >= 5 && busy.length === 1 && busy[0] === r && r.games, () => 'quem mais aparece para jogar']
+  ].forEach(([title, worth, why]) => {
+    const best = free.filter(r => !out[r.id] && worth(r)).sort((a, b) => worth(b) - worth(a) || b.wins - a.wins || b.games - a.games || (a.id < b.id ? -1 : 1))[0];
+    if (best) out[best.id] = { title, why: why(best) };
   });
   return out;
 };

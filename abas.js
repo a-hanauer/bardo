@@ -38,7 +38,7 @@ function groupTab() {
     if (act === 'share') return shareCode(g, () => { $('.copied', el).textContent = 'Convite copiado, com o link e o código'; });
     if (d.who) return playerPage(d.who, home);
     if (act === 'who') return whoPage(home);
-    if (act === 'new') return addPage(home);
+    if (act === 'new') return enlist(el, home);
     if (act === 'info') return groupPage();
   });
 }
