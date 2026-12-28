@@ -293,6 +293,16 @@ const Grupos = {
     else { const p = this.ids.map(id => this.all[id].me()).find(Boolean); if (p) { this.self = this.lookOf(p); this.store(); this.each(g => g.wear()); } }
     this.settle(); this.use(this.ids[0]);
   },
+  /* ---- cópia de segurança: o que só existe neste aparelho, num arquivo ---- */
+  pack() { const g = this.all.local; return JSON.stringify({ app: 'bardo', v: 1, at: Date.now(), me: this.self, people: Object.values(g.people), games: Object.values(g.games) }); },
+  // Soma ao que já existe; se os dois lados têm o mesmo item, fica o mais novo. Devolve o que entrou, ou null se o arquivo não serve
+  unpack(text) {
+    let x; try { x = JSON.parse(text); } catch (e) { return null; } if (!x || x.app !== 'bardo' || !Array.isArray(x.people) || !Array.isArray(x.games)) return null;
+    const g = this.all.local, n = { people: 0, games: 0 }, put = (kind, box, list, key) => list.slice(0, 20000).forEach(raw => { const v = g.clean(kind, JSON.stringify(raw)); if (v && v.id !== 'info' && (!box[v.id] || v.u > box[v.id].u)) { if (!v.gone && !box[v.id]) n[key]++; box[v.id] = v; } });
+    put('players', g.people, x.people, 'people'); put('games', g.games, x.games, 'games'); g.unify();
+    if (!this.self && x.me) { const p = g.clean('players', JSON.stringify({ ...x.me, id: 'eu' })); if (p && p.name) { this.self = this.lookOf(p); this.store(); this.each(q => q.wear()); } }
+    g.store(); this.settle(); return n;
+  },
   lookOf(p) { return { name: p.name, ...arms(p), ...(p.tune ? { tune: p.tune } : {}), ...(p.decks ? { decks: p.decks } : {}) }; },
   // Quem tem perfil também está na lista de "Sem grupo"
   settle() { const g = this.all.local, s = this.self; if (!s) return; if (!g.me()) g.sync.me = g.byName(s.name, s.color); g.wear(); g.store(); },

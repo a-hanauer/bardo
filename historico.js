@@ -137,9 +137,32 @@ async function saveImage(m) {
   });
   if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
   text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#FEC93C', 'right');
-  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], 'bardo-partida.png', { type: 'image/png' });
+  return sharePicture(cv, 'bardo-partida.png');
+}
+async function sharePicture(cv, name) {
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], name, { type: 'image/png' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+/* A noite inteira numa imagem: o placar de quem jogou e cada partida, com quem venceu e de quê */
+async function saveNight(list) {
+  await Promise.all(['900 90px Titulo', '800 60px Numeros', '600 34px Bricolage'].map(f => document.fonts.load(f))).catch(() => {});
+  const plain = (g, i) => { const p = g.ids[i] && Grupo.real(g.ids[i]); return brief(p ? p.name : g.names[i]); }, box = {}; // quem não está na lista entra pelo nome
+  list.forEach(g => g.names.forEach((_, i) => { const n = plain(g, i), b = box[n] = box[n] || { n, c: g.colors[i], wins: 0, games: 0 }, p = g.ids[i] && Grupo.real(g.ids[i]); b.c = p ? p.color : g.colors[i]; b.games++; if (g.winner === i) b.wins++; }));
+  const rank = Object.values(box).filter((b, _, all) => b.wins || !/^jogador \d$/i.test(b.n) || !all.some(x => x.wins || !/^jogador \d$/i.test(x.n))).sort((a, b) => b.wins - a.wins || a.games - b.games || a.n.localeCompare(b.n)), W = 1080, L = 80, R = W - 80, cols = rank.length > 4 ? 3 : rank.length, rows = Math.ceil(rank.length / cols), cw = (W - 160 - 20 * (cols - 1)) / cols, ch = rows > 1 ? 150 : 200, top = 330, shown = list.slice(0, 9), rh = 122, body = top + rows * (ch + 20) + 70;
+  const H = Math.max(1350, body + shown.length * rh + (list.length > shown.length ? 60 : 0) + 130), cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d');
+  const text = (t, x, y, font, fill, align = 'left', room = 0) => { let f = font; if (room) { let z = +f.match(/(\d+)px/)[1]; do { f = font.replace(/\d+px/, z + 'px'); g.font = f; z -= 2; } while (g.measureText(t).width > room && z > 18); } g.font = f; g.fillStyle = fill; g.textAlign = align; g.fillText(t, x, y); };
+  g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
+  const lead = rank.filter(b => b.wins && b.wins === rank[0].wins), d = night(list[0].t); text(lead.length === 1 ? `A noite foi de ${lead[0].n}` : lead.length ? 'Noite empatada' : 'Noite sem vencedor', L, 180, '900 100px Titulo,serif', lead.length === 1 ? lead[0].c : '#EDEFD6', 'left', W - 160);
+  text(`${DAYS[d.getDay()]}, ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}. ${list.length} ${list.length > 1 ? 'partidas' : 'partida'}, ${duration(list.reduce((a, x) => a + x.ms, 0))}`, L, 244, '600 36px Bricolage,sans-serif', '#B4AFC2', 'left', W - 160);
+  rank.forEach((b, k) => { const x = L + (k % cols) * (cw + 20), y = top + Math.floor(k / cols) * (ch + 20); g.fillStyle = b.c; g.beginPath(); g.roundRect(x, y, cw, ch, 36); g.fill(); text(b.n, x + cw / 2, y + (rows > 1 ? 48 : 60), '600 34px Bricolage,sans-serif', '#14121A', 'center', cw - 32); text(String(b.wins), x + cw / 2, y + ch - (rows > 1 ? 26 : 38), `800 ${rows > 1 ? 78 : 104}px Numeros,serif`, '#14121A', 'center'); });
+  shown.forEach((m, k) => {
+    const y = body + k * rh, w = m.winner, c = w < 0 ? '#4A4558' : (m.ids[w] && Grupo.real(m.ids[w]) || { color: m.colors[w] }).color, deck = w >= 0 && (m.cmds || [])[w] || []; if (k) { g.fillStyle = '#2D2839'; g.fillRect(L, y, W - 160, 3); }
+    g.fillStyle = c; g.beginPath(); g.roundRect(L, y + 28, 14, rh - 53, 7); g.fill(); const time = duration(m.ms); g.font = '800 40px Numeros,serif'; const tw = g.measureText(time).width;
+    text(w < 0 ? 'Empate' : `${plain(m, w)} venceu`, L + 44, y + (deck.length ? 60 : 76), '800 40px Bricolage,sans-serif', '#EDEFD6', 'left', W - 260 - tw); if (deck.length) text(Cartas.named(deck), L + 44, y + 100, '600 30px Bricolage,sans-serif', '#B4AFC2', 'left', W - 260 - tw); text(time, R, y + 76, '800 40px Numeros,serif', '#B4AFC2', 'right');
+  });
+  if (list.length > shown.length) text(`e mais ${list.length - shown.length}`, L, body + shown.length * rh + 46, '600 32px Bricolage,sans-serif', '#B4AFC2');
+  text('Bardo', R, H - 50, '900 40px Titulo,serif', '#FEC93C', 'right'); return sharePicture(cv, 'bardo-noite.png');
 }
 
 /* ---------- Estatísticas e Histórico: a mesma página, com o placar ou com as partidas ---------- */
@@ -160,7 +183,7 @@ const gameRow = g => `<button class="line match" data-open="${g.id}">${g.winner 
   <span>${g.winner < 0 ? 'Empate' : seatName(g, g.winner) + ' venceu'}<small>${duration(g.ms)}${rounds(g.rounds)}</small></span><em>${g.colors.map((c, i) => i === g.winner ? '' : crewFlag(g, i)).join('')}</em>${icon('go')}</button>`;
 function nights(list) {
   const by = new Map(); [...list].reverse().forEach(g => { const k = dayName(g.t); by.set(k, [...(by.get(k) || []), g]); });
-  return [...by].map(([day, games]) => `<h2 class="split">${day}<small>${games.length > 1 ? `${games.length} partidas, ` : ''}${duration(games.reduce((a, g) => a + g.ms, 0))}</small></h2><div class="group">${games.map(gameRow).join('')}</div>`).join('');
+  return [...by].map(([day, games]) => `<h2 class="split">${day}<small>${games.length > 1 ? `${games.length} partidas, ` : ''}${duration(games.reduce((a, g) => a + g.ms, 0))}</small>${games.length > 1 ? `<button class="nav invite" data-night="${games[0].id}" aria-label="Imagem da noite">${icon('share')}</button>` : ''}</h2><div class="group">${games.map(gameRow).join('')}</div>`).join('');
 }
 const chips = (attr, list, now) => `<div class="friends slide">${list.map(([id, label, c, p]) => `<button class="${c ? '' : 'plain'}" ${c ? `style="--c:${c}"` : ''} data-${attr}="${id}" aria-pressed="${id === now}">${p ? flag(p) : ''}${label}</button>`).join('')}</div>`;
 
@@ -208,6 +231,7 @@ function historyPage() {
       ${!all.length ? `<p>${placar ? 'O placar aparece depois da primeira partida salva.' : 'Nenhuma partida salva.'} Na partida, toque na lira e em Encerrar para guardar o resultado.</p>` : `${placar ? (months.length > 1 ? chips('span', spans, hist.span) : '') + board(list) : (people.length > 1 && all.length > 3 ? chips('only', [['', 'Todos'], ...people.map(p => [p.id, esc(p.name), p.color, p])], hist.who) : '') + nights(list)}`}` }, b => {
     const d = b.dataset, erased = hist.erased; hist.erased = null;
     if (d.act === 'restore') { Grupo.drop(erased, false); return historyPage(); }
+    if (d.night) { const day = dayName(Grupo.games[d.night].t); return saveNight(list.filter(g => dayName(g.t) === day)); }
     if (d.open) return matchPage(d.open, () => historyPage());
     if (d.who) return playerPage(d.who, () => historyPage());
     if (d.act === 'ranks') return rankPage(list, () => historyPage());

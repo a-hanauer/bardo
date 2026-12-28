@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 87; // a mesma do CACHE em sw.js
+const VERSION = 88; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -1297,6 +1297,20 @@ function rematch(same) {
 function goHome() { opening = true; tabNow = 'jogar'; drawer = null; dropFate(); startGame(state.count, homePage); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') begin(); }); // o app pode ter ficado aberto de um dia para o outro
 
+async function keepCopy() {
+  const d = new Date(), name = `bardo-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`, file = new File([Grupos.pack()], name, { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function readCopy(tell) {
+  const box = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+  box.onchange = async () => {
+    const f = box.files[0]; if (!f) return; const n = f.size < 3e7 ? Grupos.unpack(await f.text()) : null; if (!n) return tell('Este arquivo não é uma cópia do Bardo.');
+    const say = (k, one, many) => `${k} ${k === 1 ? one : many}`; tell(n.games || n.people ? `Pronto: ${say(n.games, 'partida', 'partidas')} e ${say(n.people, 'jogador', 'jogadores')} a mais, em Sem grupo.` : 'Tudo o que há neste arquivo já estava aqui.');
+  };
+  box.click();
+}
+
 /* ---------- Ajustes ---------- */
 const HOLD = [[0, 'Nada', ''], [5, 'De 5 em 5', ''], [10, 'De 10 em 10', '']];
 const ZEROS = [['dim', 'Discretos', 'Só um ponto na cor do oponente'], ['show', 'Com número', 'Todos os zeros à vista'], ['hide', 'Ocultos', 'Aparecem quando saem do zero']];
@@ -1334,7 +1348,7 @@ function settings(where = 'lista') {
       ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people')]]),
       ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
       ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + go('ajuda', 'Como usar', '', 'help')]
+      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + (opening ? go('copia', 'Cópia de segurança', '', 'copy') : '') + go('ajuda', 'Como usar', '', 'help')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
     mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
     nomes: () => ['Jogadores', `${Grupos.ids.length ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<div class="group">${panels.map((_, i) => { const p = Grupo.find(cfg.players[i].name);
@@ -1342,14 +1356,17 @@ function settings(where = 'lista') {
     turnos: () => ['Turnos e tempo', choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>Minutos por turno</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
     som: () => ['Trilha sonora', `<p>A orquestra responde a cada jogada e compõe uma música única no fim da partida.</p><h2>Volume</h2>${choose('sound', [[0, 'Desligada', ''], [1, 'Baixa', ''], [2, 'Normal', '']])}
       ${navigator.audioSession ? `<div class="group">${toggle('loud', 'Tocar no modo silencioso', 'Pausa a música de outros apps')}</div>` : '<p>No iPhone, a chave de silencioso também corta este som.</p>'}`],
+    copia: () => ['Cópia de segurança', `<p>${Grupos.ids.length ? 'Os grupos já ficam guardados na internet. A cópia leva o que só existe neste aparelho: o seu perfil, os jogadores e as partidas sem grupo.' : 'Sem grupo, tudo fica só neste aparelho. Guarde um arquivo com o seu perfil, os jogadores e as partidas para não perder nada ao trocar de celular.'}</p><div class="group">${linkRow('data-act="export"', 'Guardar uma cópia', '', '', 'share')}${linkRow('data-act="import"', 'Restaurar de um arquivo', '', '', 'down')}</div><p class="copied" role="status"></p>`],
     segurar: () => ['Segurar + ou −', choose('hold', HOLD)],
     zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const area = { mesa: 'dice', nomes: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time' }[where]; // a cor da seção de onde veio
+  const area = { mesa: 'dice', nomes: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time', copia: 'time' }[where]; // a cor da seção de onde veio
   const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? () => openTab() : null : () => { settings(); }, exit: () => { toTable(); } }, b => {
     const d = b.dataset;
     if (d.to) return goTo(d.to);
+    if (d.act === 'export') return keepCopy();
+    if (d.act === 'import') return readCopy(msg => { if (el.isConnected) $('.copied', el).textContent = msg; });
     if (d.place) return placePage(+d.place);
     if (d.space) { chooseSpace(d.space); return settings('nomes'); }
     if (d.layout) { cfg.layout[state.count] = +d.layout; build(); }

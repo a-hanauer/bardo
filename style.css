@@ -823,6 +823,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .picker-title .ic{flex:none;width:18px;height:18px;color:var(--muted);transition:rotate .2s}
 .picker-title[aria-expanded="true"] .ic{rotate:180deg}
 .flow>h2.split:has(.invite){align-items:center}
+.split small:has(+.invite){flex:1;text-align:right}
 .invite{color:var(--paper)}
 .invite .ic{width:22px;height:22px}
 .copied{text-align:center}.copied:empty{display:none}
