@@ -158,8 +158,16 @@ const Space = {
         const writes = part.map(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x) return null; sent[k] = x.u;
           return { update: { name: `${this.root}${base}/${kind}/${id}`, fields: { d: { stringValue: JSON.stringify(x) }, u: { integerValue: String(x.u) } } }, updateTransforms: this.stamp }; }).filter(Boolean);
         const send = list => this.call(this.url('', ':commit'), { writes: list }, auth);
-        // Se o banco recusar o lote, vai um por um: um registro ruim não segura os outros
-        if (writes.length) try { await send(writes); } catch (e) { if (e.status !== 400 && e.status !== 403 || writes.length === 1) throw e; let bad = null; for (const w of writes) try { await send([w]); } catch (z) { if (z.status !== 400 && z.status !== 403) throw z; bad = z; delete sent[w.update.name.split('/').slice(-2).join('/')]; } if (bad) { this.error = bad; refused = true; } }
+        const no = e => e.status === 400 || e.status === 403;
+        // Se o banco recusar o lote, vai um por um: um registro ruim não segura os outros. Partida grande demais vai sem o gráfico, e em último caso só com o resultado
+        const one = async w => {
+          const d = JSON.parse(w.update.fields.d.stringValue), less = [{}, { curve: undefined }, { curve: undefined, outs: undefined, cmds: undefined, pace: undefined, song: undefined }].slice(0, d.names ? 3 : 1);
+          for (let k = 0; k < less.length; k++) try { return await send([{ ...w, update: { ...w.update, fields: { ...w.update.fields, d: { stringValue: JSON.stringify({ ...d, ...less[k] }) } } } }]); } catch (e) { if (!no(e) || k === less.length - 1) throw e; }
+        };
+        if (writes.length) try { await send(writes); } catch (e) {
+          if (!no(e)) throw e;
+          for (const w of writes) try { await one(w); } catch (z) { if (!no(z)) throw z; this.error = z; refused = true; delete sent[w.update.name.split('/').slice(-2).join('/')]; }
+        }
         part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x || sent[k] && x.u === sent[k]) delete this.sync.dirty[k]; });
       }
       this.sync.at = Date.now(); this.status = refused ? 'error' : 'ok'; this.store();
