@@ -11,15 +11,11 @@ final class Mesa: ObservableObject {
 final class BardoViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(BardoPlugin())
-    }
-
-    // A cópia dos dados chega à página antes do primeiro script: nativo.js só a usa se o localStorage estiver vazio
-    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
-        let configuration = super.webViewConfiguration(for: instanceConfiguration)
+        // A cópia dos dados chega à página antes do primeiro script: nativo.js só a usa se o localStorage estiver vazio.
+        // Tem de ser aqui: o Capacitor troca o userContentController depois de webViewConfiguration(for:)
         if let data = try? JSONSerialization.data(withJSONObject: Guardado.all()), let json = String(data: data, encoding: .utf8) {
-            configuration.userContentController.addUserScript(WKUserScript(source: "window.BARDO_KEPT = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            webView?.configuration.userContentController.addUserScript(WKUserScript(source: "window.BARDO_KEPT = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
-        return configuration
     }
 }
 

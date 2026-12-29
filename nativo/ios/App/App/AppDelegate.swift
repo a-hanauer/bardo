@@ -3,6 +3,7 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        application.isIdleTimerDisabled = true // o celular fica no centro da mesa: a tela não apaga com o Bardo aberto
         return true
     }
 
