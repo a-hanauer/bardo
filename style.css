@@ -906,3 +906,8 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .reign.tied i:has(.banner:nth-child(3)) .banner{width:30px;height:36px}
 .records>*{align-content:start}
 .line.match>span{overflow-wrap:anywhere}
+
+/* Abertura (abertura.js): cobre a tela inicial até a lira pousar no cabeçalho */
+#abertura{position:fixed;inset:0;width:100%;height:100%;z-index:50;touch-action:none}
+#abertura text{font:900 34px Titulo,serif;fill:var(--paper)}
+.abrindo .page .from svg{visibility:hidden}
