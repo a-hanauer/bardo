@@ -1,0 +1,26 @@
+# Bardo para iPhone e iPad
+
+O app nativo usa o mesmo código da versão web. Só esta pasta e o `nativo.js` da raiz são próprios dele.
+
+## Abrir no Xcode
+
+    cd nativo
+    npm install
+    npm run ios
+    open ios/App/App.xcodeproj
+
+Rode `npm run ios` de novo sempre que mudar algo na versão web: é ele que copia os arquivos para dentro do app.
+
+Para rodar num iPhone de verdade, escolha o time em Signing & Capabilities nos dois alvos, `App` e `Partida`.
+
+## O que é nativo
+
+- `App/BardoPlugin.swift`: vibração, compartilhamento, cópia dos dados e partida ao vivo, chamados pelo `nativo.js`
+- `App/Guardado.swift`: cópia dos dados em arquivo, para o caso de o iOS limpar a memória da página
+- `App/CapacitorView.swift`: abre a página e devolve os dados guardados antes de ela carregar
+- `App/PartidaAoVivo.swift`, `Compartilhado/` e `Partida/`: tela bloqueada e Dynamic Island
+
+## Cuidados
+
+- Não mude o endereço interno `capacitor://localhost`: os dados salvos ficam presos a ele.
+- Os identificadores são `com.ahanauer.bardo` e `com.ahanauer.bardo.partida`. Dá para trocar só até o app ser criado na App Store.

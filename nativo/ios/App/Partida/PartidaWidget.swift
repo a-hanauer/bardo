@@ -42,11 +42,11 @@ private struct Lugar: View {
     var body: some View {
         let color = Color(hex: player.color), ink = player.out ? color : Tinta.ink
         VStack(spacing: 0) {
-            Text(player.name).font(Tinta.text(13)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(player.name).font(Tinta.text(low ? 12 : 13)).lineLimit(1).minimumScaleFactor(0.75)
             if player.out {
                 Image("caveira").resizable().scaledToFit().frame(height: low ? 20 : 30).padding(.vertical, low ? 2 : 5)
             } else {
-                Text(written(player.life)).font(Tinta.number(low ? 24 : 36)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(written(player.life)).font(Tinta.number(low ? 22 : 36)).lineLimit(1).minimumScaleFactor(0.6)
             }
         }
         .foregroundStyle(ink)
@@ -90,7 +90,7 @@ struct PartidaWidget: Widget {
                     if !context.isStale { Relogio(since: context.state.since).foregroundStyle(Tinta.muted) }
                 }
                 .font(Tinta.text(15))
-                Lugares(state: context.state, tall: context.state.players.count > 4 ? 98 : 78)
+                Lugares(state: context.state, tall: context.state.players.count > 4 ? 102 : 78)
             }
             .padding(14)
             .activityBackgroundTint(Tinta.bg)
