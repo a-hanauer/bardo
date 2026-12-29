@@ -29,6 +29,7 @@
 		C418392C745EB9D57B3F5C1D /* Bricolage-600.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9D783BB19C3BFC2DDE798054 /* Bricolage-600.ttf */; };
 		D78784DA85F395A23CDA4C94 /* BardoPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D62C1B314AD5A6FA4F684DCD /* BardoPlugin.swift */; };
 		E5A1D10A0000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E5A1D10A0000000000000002 /* InfoPlist.strings */; };
+		E5A1D10A0000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E5A1D10A0000000000000012 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -80,6 +81,7 @@
 		D62C1B314AD5A6FA4F684DCD /* BardoPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BardoPlugin.swift; sourceTree = "<group>"; };
 		E5A1D10A0000000000000003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		E5A1D10A0000000000000004 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		E5A1D10A0000000000000012 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +142,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
+				E5A1D10A0000000000000012 /* PrivacyInfo.xcprivacy */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				E5A1D10A0000000000000002 /* InfoPlist.strings */,
@@ -280,6 +283,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
+				E5A1D10A0000000000000011 /* PrivacyInfo.xcprivacy in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				E5A1D10A0000000000000001 /* InfoPlist.strings in Resources */,
