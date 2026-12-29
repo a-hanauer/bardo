@@ -70,6 +70,7 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
     private lazy var hit = UIImpactFeedbackGenerator(style: .light)
     private lazy var blow = UIImpactFeedbackGenerator(style: .heavy)
     private lazy var snap = UIImpactFeedbackGenerator(style: .rigid)
+    private lazy var tick = UISelectionFeedbackGenerator()
     private lazy var turn = UIImpactFeedbackGenerator(style: .soft)
 
     @objc func feel(_ call: CAPPluginCall) {
@@ -78,6 +79,8 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
             switch kind {
             case "hit": hit.impactOccurred(intensity: force); hit.prepare()
             case "blow": blow.impactOccurred(intensity: force)
+            case "tick": tick.selectionChanged(); tick.prepare()
+            case "menu": snap.impactOccurred(intensity: force)
             case "turn": turn.impactOccurred(intensity: force)
             case "fall": // o acorde, e a corda que arrebenta na segunda batida (SNAP, em som.js)
                 blow.impactOccurred(intensity: force)

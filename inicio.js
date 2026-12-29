@@ -55,7 +55,7 @@ function homePage() {
   if (typeof drawer === 'number' && drawer >= state.count) drawer = null; if (typeof drawer !== 'number') { deckStep = round = solo = false; skipped.clear(); }
   let pick = null; const fresh = homePage.drawn !== drawer, rise = fresh && !$('.drawer', layer); homePage.drawn = drawer;
   const was = $('.home .stage', layer), from = fresh && was && !$('.home.side', layer) ? was.getBoundingClientRect() : null;
-  const el = screen({ title: 'Bardo', key: 'Bardo', tab: 'jogar', upright: true, body: `${paused ? slimPaused() : ''}
+  const el = screen({ title: APP, key: 'Bardo', tab: 'jogar', upright: true, body: `${paused ? slimPaused() : ''}
       <div class="seats"><span id="howMany">${tr`Jogadores`}</span><div class="seg joined" style="--n:5" role="group" aria-labelledby="howMany">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" aria-pressed="${n === state.count}">${n}</button>`).join('')}</div></div>
       ${stage()}
       <div class="rules"><button data-act="life" aria-label="${tr`Vida inicial: ${cfg.life}`}"><b>${cfg.life}</b>${tr`Vida`}</button>${[['sound', 'note', tr`Trilha`, tr`Trilha sonora`, cfg.sound], ['draw', 'dice', tr`Sortear`, tr`Sortear quem começa`, cfg.draw], ['turns', 'clock', tr`Turnos`, tr`Turnos`, cfg.turnMode !== 'off']].map(([act, pic, word, full, on]) => `<button data-act="${act}" class="${on ? '' : 'off'}" aria-pressed="${!!on}" aria-label="${full}"><span>${icon(pic)}</span>${word}</button>`).join('')}</div>`,

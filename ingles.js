@@ -740,7 +740,7 @@ const EN = {
   'Começar outra': 'Start another',
   'Começar partida': 'Start game',
   'Escolha': 'Choice',
-  'bardo-partida.png': 'bardo-game.png',
-  'bardo-noite.png': 'bardo-night.png',
+  '{0}-partida.png': '{0}-game.png',
+  '{0}-noite.png': '{0}-night.png',
   'fora': 'out of the game'
 };

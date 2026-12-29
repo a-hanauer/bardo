@@ -1384,7 +1384,7 @@ function settings(where = 'lista') {
       cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       update();
     }
-    if (where === 'som' && d.toggle) greet();
+    if (where === 'som' && d.toggle) { tune(); greet(); } // vale na hora, não só na próxima partida
     saveCfg(); settings(where);
   });
 }
@@ -1852,7 +1852,7 @@ function letGo() { if (press) press.timers.forEach(clearTimeout); press = null; 
 menuBtn.addEventListener('pointerdown', e => {
   if (!holds() || e.button || press) return;
   try { menuBtn.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro já solto */ }
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, timers: [setTimeout(() => menuBtn.classList.add('hold'), HOLD_WAIT), setTimeout(() => { letGo(); swallow = Infinity; menu(); }, HOLD_WAIT + HOLD_TIME)] };
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, timers: [setTimeout(() => menuBtn.classList.add('hold'), HOLD_WAIT), setTimeout(() => { letGo(); swallow = Infinity; Nativo.feel({ type: 'menu' }); menu(); }, HOLD_WAIT + HOLD_TIME)] };
 });
 menuBtn.addEventListener('pointermove', e => { if (press && press.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 44 * unit) { letGo(); swallow = Infinity; } });
 ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, e => {

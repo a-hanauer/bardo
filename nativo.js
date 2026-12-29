@@ -24,12 +24,14 @@ const Nativo = (() => {
   Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
   Object.defineProperty(navigator, 'share', { value: share, configurable: true });
 
-  /* Vibração: só o que pesa na partida. Dano, eliminação e a vez que passa */
+  /* Vibração: o dano pesa mais, ganhar vida e mexer em marcador é um toque leve. Desfazer e os botões fora da partida não vibram */
   function feel(e) {
-    if (e.type === 'life' && e.n < 0) quiet('feel', { kind: 'hit', force: Math.min(1, .55 - e.n * .045) });
+    if (e.type === 'life') quiet('feel', e.n < 0 ? { kind: 'hit', force: Math.min(1, .55 - e.n * .045) } : { kind: 'tick' });
     else if ((e.type === 'cmd' || e.type === 'group') && e.n > 0) quiet('feel', { kind: 'blow', force: Math.min(1, .6 + e.n * .03) });
-    else if (e.type === 'out' && e.v) quiet('feel', { kind: 'fall', force: 1 });
-    else if (e.type === 'turn' && !e.auto) quiet('feel', { kind: 'turn', force: .8 });
+    else if (e.type === 'out') { if (e.v) quiet('feel', { kind: 'fall', force: 1 }); }
+    else if (e.type === 'turn') { if (!e.auto) quiet('feel', { kind: 'turn', force: .8 }); }
+    else if (e.type === 'menu') quiet('feel', { kind: 'menu', force: .7 });
+    else quiet('feel', { kind: 'tick' }); // marcadores e contadores
   }
 
   /* A partida na Tela Bloqueada e na Dynamic Island. Os textos vão prontos daqui, no idioma do app */

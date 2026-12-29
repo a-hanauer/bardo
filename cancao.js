@@ -186,7 +186,7 @@ function filmPage(back) {
     const cam = xAt(Math.min(s, finale)), last = notes.filter(o => o.t <= s).pop(), end = Math.max(0, Math.min(1, (s - finale) / .6));
     g.globalAlpha = 1; g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
     g.save(); g.translate(48, 72); g.scale(.72, .72); g.fillStyle = '#FEC93C'; lyre.forEach(q => g.fill(q)); g.restore();
-    say('Bardo', 134, 128, '900 56px Titulo,serif', '#EDEFD6');
+    say(APP, 134, 128, '900 56px Titulo,serif', '#EDEFD6');
     say(new Date(began()).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }), 48, 200, '600 28px Bricolage,sans-serif', '#B4AFC2');
     // Partitura
     if (end < 1) {

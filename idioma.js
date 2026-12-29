@@ -6,9 +6,12 @@ const langChoice = () => { try { const v = localStorage.getItem(LANG_KEY); retur
 // Quem usa o aparelho em português vê português; em qualquer outro idioma, inglês
 const LANG = langChoice() || (/^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en');
 const LOCALE = LANG === 'pt' ? 'pt-BR' : /^en/i.test(navigator.language) ? navigator.language : 'en-US', COMMA = LANG === 'pt' ? ',' : '.';
+/* O nome do app mora aqui. Nos textos ele segue escrito Bardo, e tr troca pelo que estiver nesta linha, nos dois idiomas.
+   Fora do JS, trocar também em index.html, manifest.webmanifest, nativo/capacitor.config.json e nos dois Info.plist (App e Partida). */
+const APP = 'Bardo', named = t => t.replaceAll('Bardo', APP);
 function tr(parts, ...values) {
   const text = LANG === 'en' && EN[parts.reduce((s, p, i) => s + '{' + (i - 1) + '}' + p)];
-  return text !== undefined && text !== false ? text.replace(/\{(\d)\}/g, (_, i) => values[i]) : parts.reduce((s, p, i) => s + values[i - 1] + p);
+  return text !== undefined && text !== false ? named(text).replace(/\{(\d)\}/g, (_, i) => values[i]) : parts.map(named).reduce((s, p, i) => s + values[i - 1] + p);
 }
 // A escolha vale na hora: o app abre de novo, e a partida continua de onde estava
 function setLang(v) { try { if (v) localStorage.setItem(LANG_KEY, v); else localStorage.removeItem(LANG_KEY); } catch (e) { return; } location.reload(); }
@@ -17,6 +20,7 @@ const nth = n => LANG === 'pt' ? n + 'º' : n + (['th', 'st', 'nd', 'rd'][n % 10
 // Lugar sem nome: "Jogador 3" não é uma pessoa, em nenhum dos idiomas, e as partidas salvas mostram o do aparelho
 const NOBODY = /^(jogador|player) \d$/i, called = n => NOBODY.test(n) ? tr`Jogador ` + n.slice(-1) : n;
 
+document.title = APP;
 document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
 if (LANG === 'en') { // o que já vem escrito no index.html
   document.querySelectorAll('[aria-label]').forEach(el => el.setAttribute('aria-label', tr([el.getAttribute('aria-label')])));
