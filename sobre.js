@@ -56,8 +56,8 @@ const Sobre = (() => {
 
   /* ---------- Apagar meus dados ---------- */
   function apagar({ msg = '', busy = false } = {}) {
-    const all = Grupos.ids.map(id => Grupos.all[id]), was = Grupo.id, unsaid = all.filter(g => !g.me()), unsaidNames = unsaid.map(g => g.title()).join(' e '), boss = all.filter(g => g.isOwner() && g.sync.key);
-    const row = g => g.me() ? `<div class="line"><span>${esc(g.title())}<small>${esc(g.me().name)} vira “${REMOVED}”</small></span></div>` : `<button class="line" data-who="${g.id}"><span>${esc(g.title())}<small>Diga quem é você para tirar o seu nome</small></span>${icon('go')}</button>`;
+    const all = Grupos.ids.map(id => Grupos.all[id]), was = Grupo.id, unsaid = all.filter(g => !g.me() && !g.forgotten()), unsaidNames = unsaid.map(g => g.title()).join(' e '), boss = all.filter(g => g.isOwner() && g.sync.key);
+    const row = g => !unsaid.includes(g) ? `<div class="line"><span>${esc(g.title())}<small>${g.me() ? `${esc(g.me().name)} vira “${REMOVED}”` : 'O seu nome já saiu daqui'}</small></span></div>` : `<button class="line" data-who="${g.id}"><span>${esc(g.title())}<small>Diga quem é você para tirar o seu nome</small></span>${icon('go')}</button>`;
     const el = screen({ title: 'Apagar meus dados', mark: 'gear', tint: TINT.time, back: busy ? null : open, body: `${msg ? `<p class="prose" role="status">${msg}</p>` : ''}
       <p class="prose">Apaga deste aparelho o seu perfil, os jogadores, as partidas e os ajustes. Não dá para desfazer.</p>
       ${all.length ? `<h2>Nos seus grupos</h2><div class="group">${all.map(row).join('')}</div><p class="prose">As partidas continuam para os outros, sem o seu nome.${all.some(g => g.me() && !g.isOwner() && g.hasOwner()) ? ' No banco de dados, ele sai de cada partida quando o dono do grupo abrir o app.' : ''}</p>` : ''}

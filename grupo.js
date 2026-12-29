@@ -113,6 +113,7 @@ const Space = {
   },
   undoMerge(before) { before.forEach(p => this.touch('players', { gone: false, into: undefined, owner: false, ...p })); },
   /* ---- quem apagou os dados: a ficha fica vazia, com outro nome, e as partidas apontam para ela ---- */
+  forgotten() { return this.erased(this.sync.me && this.real(this.sync.me)); }, // a pessoa daqui já saiu, mas a exclusão parou no meio
   erased: p => !!p && !!p.gone && p.name === REMOVED,
   // Troca o nome também dentro das partidas. O banco só aceita isso do dono (ou de quem acabou de salvar): o aparelho dele termina o serviço ao sincronizar
   scrub() {
@@ -124,7 +125,7 @@ const Space = {
   // Tira do grupo quem usa este aparelho, com os cadastros que foram unidos ao dele. Só termina quando o banco confirma
   async forget() {
     const wait = async () => { while (this.busy) await new Promise(ok => setTimeout(ok, 100)); await this.run(); };
-    await wait();
+    await wait(); if (this.status === 'offline') throw this.error || new Error('offline'); // sem internet, nada muda: a pessoa ainda pode desistir
     const me = this.me();
     if (me) {
       Object.values(this.people).filter(p => (this.real(p.id) || {}).id === me.id).map(p => p.id).forEach(id => { const p = this.people[id]; this.people[id] = { id, name: REMOVED, color: p.color, gone: true, ...(p.into ? { into: p.into } : {}), u: Date.now() }; this.mark('players', id); });
