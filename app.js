@@ -1352,7 +1352,7 @@ function settings(where = 'lista') {
       ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people')]]),
       ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
       ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + (opening ? go('copia', 'Cópia de segurança', '', 'copy') : '') + go('ajuda', 'Como usar', '', 'help') + go('sobre', 'Sobre o Bardo', `versão ${VERSION}`, 'info')]
+      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + (opening ? go('copia', 'Cópia de segurança', '', 'copy') : '') + go('ajuda', 'Como usar', '', 'help') + go('sobre', `Sobre o ${Sobre.APP}`, `versão ${VERSION}`, 'info')]
     ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('')],
     mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
     nomes: () => ['Jogadores', `${Grupos.ids.length ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<div class="group">${panels.map((_, i) => { const p = Grupo.find(cfg.players[i].name);
@@ -1381,7 +1381,7 @@ function settings(where = 'lista') {
       cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       update();
     }
-    if (where === 'som' && d.toggle) greet();
+    if (where === 'som' && d.toggle) { tune(); greet(); }
     saveCfg(); settings(where);
   });
 }

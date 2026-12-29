@@ -12,7 +12,8 @@
 <main><h1>Suporte do Bardo</h1><div id="texto"></div><noscript>Ligue o JavaScript para ler esta página.</noscript></main>
 <script src="sobre.js"></script>
 <script>
-document.getElementById('texto').innerHTML = `${Sobre.CONTATO ? `<p>Escreva para <a href="mailto:${Sobre.CONTATO}">${Sobre.CONTATO}</a>. Diga a versão do app, que fica em Ajustes, Sobre o Bardo.</p>` : ''}${Sobre.texto(Sobre.SUPORTE)}<p class="fim">${Sobre.AVISO}</p><p><a href="privacidade.html">Política de privacidade</a></p>`;
+document.title = `${Sobre.APP}: suporte`; document.querySelector('h1').textContent = `Suporte do ${Sobre.APP}`;
+document.getElementById('texto').innerHTML = `${Sobre.CONTATO ? `<p>Escreva para <a href="mailto:${Sobre.CONTATO}">${Sobre.CONTATO}</a>. Diga a versão do app, que fica em Ajustes, Sobre o ${Sobre.APP}.</p>` : ''}${Sobre.texto(Sobre.SUPORTE)}<p class="fim">${Sobre.AVISO}</p><p><a href="privacidade.html">Política de privacidade</a></p>`;
 </script>
 </body>
 </html>
