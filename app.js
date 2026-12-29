@@ -94,7 +94,7 @@ function load() {
   return fresh(4);
 }
 let state = load();
-function save() { if (visiting) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } }
+function save() { if (visiting) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* segue sem salvar */ } Nativo.table(); }
 
 // Enquanto a Pauta é tocada, a mesa mostra a partida como estava neste acontecimento
 let viewAt = null;
@@ -165,7 +165,7 @@ function add(ev, merge = true) {
     list[k].n += ev.n; list[k].t = now;
     if (!list[k].n) list.splice(k, 1);
   } else list.push({ ...ev, t: now });
-  save(); update();
+  Nativo.feel(ev); save(); update();
 }
 
 /* ---------- Mesa ---------- */
@@ -418,6 +418,7 @@ function update() {
   drawCord();
   checkSoon();
   fateText();
+  Nativo.table();
 }
 
 // Zerados: 'dim' = só um sinal discreto, 'show' = com número, 'hide' = somem
@@ -1011,7 +1012,7 @@ function toTable() {
   if (draft) skipIdle();
   draft = null; close(); // sair sem salvar é seguir com a partida que estava em aberto
   moveOn(); // turnos ligados no meio da partida, com a vez em quem já caiu
-  prelude();
+  prelude(); Nativo.table();
 }
 
 function lastEvent() { return state.events.filter(e => !e.undone).pop(); }
@@ -1831,7 +1832,7 @@ function score(back) {
 /* ---------- Tela sempre acesa ---------- */
 let lock = null;
 async function keepAwake() {
-  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+  if (Nativo.on || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || (lock && !lock.released)) return;
   try { lock = await navigator.wakeLock.request('screen'); } catch (e) { /* bateria fraca ou sem permissão */ }
 }
 document.addEventListener('visibilitychange', keepAwake);
@@ -1871,9 +1872,9 @@ new ResizeObserver(() => {
   if (page) page.place();
 }).observe(table);
 document.addEventListener('contextmenu', e => e.preventDefault());
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !Nativo.on) navigator.serviceWorker.register('sw.js').catch(() => {});
 // A orquestra chega antes da primeira partida: o sw.js guarda cada gravação, e o toque não espera a rede
-if (navigator.serviceWorker && !(navigator.connection && navigator.connection.saveData)) setTimeout(async () => { if (navigator.serviceWorker.controller && cfg.sound && Som.set() && Som.set().rec) for (const n of Gravado.ALL) await fetch(`sons/${n}.mp3`).then(r => r.blob()).catch(() => {}); }, 4000);
+if (navigator.serviceWorker && !Nativo.on && !(navigator.connection && navigator.connection.saveData)) setTimeout(async () => { if (navigator.serviceWorker.controller && cfg.sound && Som.set() && Som.set().rec) for (const n of Gravado.ALL) await fetch(`sons/${n}.mp3`).then(r => r.blob()).catch(() => {}); }, 4000);
 tune();
 build();
 // Quem tinha Parceiro ligado nos Ajustes segue com o 2º comandante na partida em andamento

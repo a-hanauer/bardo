@@ -18,6 +18,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--
   html,body{height:auto;overflow:visible;touch-action:none}
   html{min-height:min(100lvh,calc(100% + var(--sat)))}
 }
+.nativo,.nativo body{touch-action:none} /* no app nativo a página já ocupa a tela toda */
 body{font-family:Bricolage,system-ui,sans-serif;font-weight:600;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 [hidden]{display:none!important}
@@ -370,6 +371,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 
 /* iPhone sem botão: os cantos de baixo acompanham a curva da tela */
 @supports (padding:env(safe-area-inset-bottom)){@media (display-mode:standalone){.panel.bl{border-bottom-left-radius:48px}.panel.br{border-bottom-right-radius:48px}}}
+.nativo .panel.bl{border-bottom-left-radius:48px}.nativo .panel.br{border-bottom-right-radius:48px}
 
 .sweep{flex:none;min-height:48px;border-radius:18px;border:2px dashed #5A536C;color:#fff;font-size:var(--t2);display:flex;align-items:center;justify-content:center;gap:8px}
 .sweep .ic{width:20px;height:20px}

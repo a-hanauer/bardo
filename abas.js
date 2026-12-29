@@ -43,7 +43,7 @@ function groupTab() {
   });
 }
 // O convite leva o link do app e o código, num texto só: há aplicativos que descartam o texto quando o link vai separado
-const invite = g => `Entre no grupo ${g.title()} no Bardo:\n${new URL('./', location.href).href}\n\nCódigo: ${g.pretty(g.sync.code)}`;
+const invite = g => `Entre no grupo ${g.title()} no Bardo:\n${Nativo.site}\n\nCódigo: ${g.pretty(g.sync.code)}`;
 async function shareCode(g, copied) {
   const text = invite(g);
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); copied(); } } catch (e) { /* a pessoa desistiu */ }

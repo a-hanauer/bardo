@@ -1,0 +1,12 @@
+{
+  "appId": "com.ahanauer.bardo",
+  "appName": "Bardo",
+  "webDir": "www",
+  "backgroundColor": "#0E0C13",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "handleApplicationNotifications": false
+  }
+}
