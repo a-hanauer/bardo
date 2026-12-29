@@ -177,7 +177,7 @@ function filmPage(back) {
   let x = 0; const notes = list.map((k, j) => { const e = state.events[k], big = effects(e).some(z => keyIcon(e, z[1])), o = { k, e, big, t: LEAD + song.cue.get(k), x: x += big ? 34 : 24, j }; x += big ? 34 : 24; return o; });
   const finale = LEAD + song.finale, total = LEAD + song.total + .3, keep = viewAt; const lives = notes.map(o => { viewAt = o.k; return situation().players.map(p => ({ life: p.life, out: p.out })); }); viewAt = keep;
   const died = {}; notes.forEach(o => { if (isOut(o.e)) died[o.e.p] = o; else if (o.e.type === 'out') delete died[o.e.p]; });
-  const tale = Balada.read(state.result && state.result.song || Balada.write()), lyre = [...$('svg', menuBtn).querySelectorAll('path')].map(q => ({ d: new Path2D(q.getAttribute('d')), stroke: q.getAttribute('stroke') }));
+  const tale = Balada.read(state.result && state.result.song || Balada.write()), lyre = [...$('svg', menuBtn).querySelectorAll('path')].map(q => new Path2D(q.getAttribute('d')));
   const lane = n > 4 ? 68 : n > 2 ? 88 : 120, top = 400 + (500 - (n - 1) * lane) / 2, y = p => top + order.indexOf(p) * lane, head = 250, cols = n > 4 ? 3 : n, bw = (W - 96 - 14 * (cols - 1)) / cols;
   const xAt = s => { if (!notes.length || s <= notes[0].t) return (notes[0] ? notes[0].x : 0) - (notes[0] ? (notes[0].t - s) * 90 : 0); for (let j = notes.length - 1; j >= 0; j--) if (s >= notes[j].t) { const a = notes[j], b = notes[j + 1]; return b ? a.x + (b.x - a.x) * (s - a.t) / (b.t - a.t) : a.x + (s - a.t) * 60; } };
   const say = (text, px, py, font, fill, align = 'left') => { g.font = font; g.fillStyle = fill; g.textAlign = align; g.fillText(text, px, py); };
@@ -185,7 +185,7 @@ function filmPage(back) {
   const paint = s => {
     const cam = xAt(Math.min(s, finale)), last = notes.filter(o => o.t <= s).pop(), end = Math.max(0, Math.min(1, (s - finale) / .6));
     g.globalAlpha = 1; g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
-    g.save(); g.translate(48, 72); g.scale(.72, .72); lyre.forEach(q => { if (q.stroke) { g.strokeStyle = '#FEC93C'; g.lineWidth = 4.5; g.stroke(q.d); } else { g.fillStyle = '#FEC93C'; g.fill(q.d); } }); g.restore();
+    g.save(); g.translate(48, 72); g.scale(.72, .72); g.fillStyle = '#FEC93C'; lyre.forEach(q => g.fill(q)); g.restore();
     say('Bardo', 134, 128, '900 56px Titulo,serif', '#EDEFD6');
     say(new Date(began()).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }), 48, 200, '600 28px Bricolage,sans-serif', '#B4AFC2');
     // Partitura
