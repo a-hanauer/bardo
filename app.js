@@ -33,37 +33,37 @@ const glyph = k => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path
    menu: assento em cuja borda inferior fica o botão central (null = meio da tela). */
 const LAYOUTS = {
   2: [
-    { name: 'Frente a frente', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 2, 0]] },
-    { name: 'Laterais', rows: '1fr', menu: null, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90]] }
+    { name: tr`Frente a frente`, rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 2, 0]] },
+    { name: tr`Laterais`, rows: '1fr', menu: null, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90]] }
   ],
   3: [
-    { name: 'Ponta embaixo', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 2, 0]] },
-    { name: 'Ponta em cima', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90]] },
-    { name: 'Um contra dois', rows: '1fr 1fr', menu: null, seats: [[1, 1, 2, 1, 90], [1, 2, 1, 1, -90], [2, 2, 1, 1, -90]] }
+    { name: tr`Ponta embaixo`, rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 2, 0]] },
+    { name: tr`Ponta em cima`, rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90]] },
+    { name: tr`Um contra dois`, rows: '1fr 1fr', menu: null, seats: [[1, 1, 2, 1, 90], [1, 2, 1, 1, -90], [2, 2, 1, 1, -90]] }
   ],
   4: [
-    { name: 'Laterais', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90]] },
-    { name: 'Uma por lado', rows: '1fr 1.35fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 2, 0]] },
-    { name: 'Frente a frente', rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 180], [1, 2, 1, 1, 180], [2, 1, 1, 1, 0], [2, 2, 1, 1, 0]] }
+    { name: tr`Laterais`, rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90]] },
+    { name: tr`Uma por lado`, rows: '1fr 1.35fr 1fr', menu: 0, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 2, 0]] },
+    { name: tr`Frente a frente`, rows: '1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 180], [1, 2, 1, 1, 180], [2, 1, 1, 1, 0], [2, 2, 1, 1, 0]] }
   ],
   5: [
-    { name: 'Ponta embaixo', rows: '1fr 1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 2, 0]] },
-    { name: 'Ponta em cima', rows: '1fr 1fr 1fr', menu: 1, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90]] },
-    { name: 'Dois contra três', rows: 'repeat(6,1fr)', menu: null, seats: [[1, 1, 3, 1, 90], [4, 1, 3, 1, 90], [1, 2, 2, 1, -90], [3, 2, 2, 1, -90], [5, 2, 2, 1, -90]] }
+    { name: tr`Ponta embaixo`, rows: '1fr 1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 2, 0]] },
+    { name: tr`Ponta em cima`, rows: '1fr 1fr 1fr', menu: 1, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90]] },
+    { name: tr`Dois contra três`, rows: 'repeat(6,1fr)', menu: null, seats: [[1, 1, 3, 1, 90], [4, 1, 3, 1, 90], [1, 2, 2, 1, -90], [3, 2, 2, 1, -90], [5, 2, 2, 1, -90]] }
   ],
   6: [
-    { name: 'Laterais', rows: '1fr 1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90]] },
-    { name: 'Com pontas', rows: '1fr 1.2fr 1.2fr 1fr', menu: 1, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90], [4, 1, 1, 2, 0]] }
+    { name: tr`Laterais`, rows: '1fr 1fr 1fr', menu: 0, seats: [[1, 1, 1, 1, 90], [1, 2, 1, 1, -90], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90]] },
+    { name: tr`Com pontas`, rows: '1fr 1.2fr 1.2fr 1fr', menu: 1, seats: [[1, 1, 1, 2, 180], [2, 1, 1, 1, 90], [2, 2, 1, 1, -90], [3, 1, 1, 1, 90], [3, 2, 1, 1, -90], [4, 1, 1, 2, 0]] }
   ]
 };
 /* Contadores por jogador. Os opcionais só aparecem na mesa quando saem do zero. */
 const COUNTERS = {
-  poison: { name: 'Veneno' }, energy: { name: 'Energia' }, xp: { name: 'Experiência' }, rad: { name: 'Radiação' },
-  storm: { name: 'Storm' }, mana: { name: 'Mana' }, free: { name: 'Livre' },
-  ring: { name: 'Anel', max: 4 }, speed: { name: 'Velocidade', max: 4 }, room: { name: 'Sala', max: 7 }, dungeon: { name: 'Masmorras' },
-  blessing: { name: 'Bênção', max: 1 }
+  poison: { name: tr`Veneno` }, energy: { name: tr`Energia` }, xp: { name: tr`Experiência` }, rad: { name: tr`Radiação` },
+  storm: { name: 'Storm' }, mana: { name: 'Mana' }, free: { name: tr`Livre` },
+  ring: { name: tr`Anel`, max: 4 }, speed: { name: tr`Velocidade`, max: 4 }, room: { name: tr`Sala`, max: 7 }, dungeon: { name: tr`Masmorras` },
+  blessing: { name: tr`Bênção`, max: 1 }
 };
-const MARKS = { monarch: { name: 'Monarca' }, initiative: { name: 'Iniciativa' } };
+const MARKS = { monarch: { name: tr`Monarca` }, initiative: { name: tr`Iniciativa` } };
 const BRACKETS = ['Exhibition', 'Battlecruiser', 'Clash', 'High-Power', 'Unlimited'];
 const seatStyle = ([r, c, h, w]) => `grid-area:${r}/${c}/span ${h}/span ${w}`;
 
@@ -137,9 +137,9 @@ const alive = () => totals().map((p, i) => p.out ? -1 : i).filter(i => i >= 0);
 const began = () => state.began || (state.events[0] ? state.events[0].t : Date.now());
 
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const rawName = i => cfg.players[i].name.trim() || 'Jogador ' + (i + 1);
+const rawName = i => cfg.players[i].name.trim() || tr`Jogador ` + (i + 1);
 // Na partida, nome comprido vira nome e inicial: "Felipe Hanauer" é "Felipe H.". Se dois ficarem iguais, valem os nomes inteiros
-const brief = n => { const w = n.split(/\s+/); return n.length > 12 && w.length > 1 ? `${w[0]} ${w[w.length - 1][0].toUpperCase()}.` : n; };
+const brief = n => { n = called(n); const w = n.split(/\s+/); return n.length > 12 && w.length > 1 ? `${w[0]} ${w[w.length - 1][0].toUpperCase()}.` : n; };
 const tableName = i => { const n = rawName(i), b = brief(n); return b !== n && cfg.players.some((p, k) => k !== i && k < state.count && brief(p.name.trim()) === b) ? n : b; };
 const name = i => esc(tableName(i));
 const color = i => cfg.players[i].color;
@@ -208,10 +208,10 @@ function build() {
     el.dataset.i = i; el.dataset.rot = seat[4];
     el.style.cssText = `--c:${color(i)}`;
     el.innerHTML = `<div class="inner"><button class="mid" tabindex="-1" aria-hidden="true"></button>
-      <button class="half minus" data-step="-1" aria-label="Tirar vida de ${name(i)}">−</button>
-      <button class="half plus" data-step="1" aria-label="Somar vida a ${name(i)}">+</button>
+      <button class="half minus" data-step="-1" aria-label="${tr`Tirar vida de ${name(i)}`}">−</button>
+      <button class="half plus" data-step="1" aria-label="${tr`Somar vida a ${name(i)}`}">+</button>
       <div class="head"></div><div class="life"></div>
-      <button class="strip" aria-label="Contadores de ${name(i)}"></button></div><div class="gone">${glyph('skull')}<span>${name(i)}</span></div>`;
+      <button class="strip" aria-label="${tr`Contadores de ${name(i)}`}"></button></div><div class="gone">${glyph('skull')}<span>${name(i)}</span></div>`;
     table.appendChild(el);
     bindPanel(el, i);
     return el;
@@ -370,7 +370,7 @@ function pulse(el, p) {
 
 // A gota mira o ponto do painel mais perto da lira, e gira sempre pelo caminho mais curto
 function aim(i = aim.at) {
-  aim.at = i; const on = i !== null && i !== undefined; menuBtn.classList.toggle('turn', on); menuBtn.setAttribute('aria-label', on ? 'Passar a vez. Segure para abrir o menu' : 'Menu do Bardo');
+  aim.at = i; const on = i !== null && i !== undefined; menuBtn.classList.toggle('turn', on); menuBtn.setAttribute('aria-label', on ? tr`Passar a vez. Segure para abrir o menu` : tr`Menu do Bardo`);
   if (i === null || i === undefined || !panels[i]) return;
   const b = panels[i].box, x = parseFloat(menuBtn.style.left), y = parseFloat(menuBtn.style.top), q = 46 * unit, into = (v, a, len) => Math.max(a + Math.min(q, len / 2), Math.min(a + len - Math.min(q, len / 2), v));
   const to = Math.atan2(into(y, b.top, b.h) - y, into(x, b.left, b.w) - x) * 180 / Math.PI, was = aim.deg === undefined ? to : aim.deg;
@@ -395,16 +395,16 @@ function update() {
     el.classList.toggle('out', p.out);
     el.classList.toggle('active', !!mine);
     const marks = Object.keys(MARKS).filter(m => now.marks[m] === i)
-      .map(m => `<button class="mark" data-mark="${m}" aria-label="${MARKS[m].name}: passar">${glyph(m)}</button>`).join('');
+      .map(m => `<button class="mark" data-mark="${m}" aria-label="${tr`${MARKS[m].name}: passar`}">${glyph(m)}</button>`).join('');
     const timed = !['off', 'count'].includes(cfg.turnMode);
     const time = `<span class="clock" data-p="${i}"></span>`;
     $('.head', el).innerHTML = `<span class="who">${name(i)}</span>${marks}` +
-      (p.out ? '<span class="tag">FORA</span>'
-        : choosing && !mine && (state.starter === i || state.starter === null || !state.rolled) ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${name(i)} começa">${state.starter === i ? '<b>COMEÇA</b><i aria-hidden="true">1º</i>' : '1º'}</button>`
-        : mine ? `<span class="tag yours${timed ? ' timed' : ''}"><b>${(cfg.passed || 0) < 3 ? 'TOQUE NA LIRA' : 'SUA VEZ'}</b>${timed ? time : ''}</span>`
-        : i === came ? `<button class="tag back${quiet ? ' quiet' : ''}" aria-label="Voltar a vez para ${name(i)}">${icon('undo')}<b>VOLTAR</b></button>${quiet && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>` : ''}`
+      (p.out ? `<span class="tag">${tr`FORA`}</span>`
+        : choosing && !mine && (state.starter === i || state.starter === null || !state.rolled) ? `<button class="tag begin${state.starter === i ? ' first' : ''}" aria-pressed="${state.starter === i}" aria-label="${tr`${name(i)} começa`}">${state.starter === i ? `<b>${tr`COMEÇA`}</b><i aria-hidden="true">${tr`1º`}</i>` : tr`1º`}</button>`
+        : mine ? `<span class="tag yours${timed ? ' timed' : ''}"><b>${(cfg.passed || 0) < 3 ? tr`TOQUE NA LIRA` : tr`SUA VEZ`}</b>${timed ? time : ''}</span>`
+        : i === came ? `<button class="tag back${quiet ? ' quiet' : ''}" aria-label="${tr`Voltar a vez para ${name(i)}`}">${icon('undo')}<b>${tr`VOLTAR`}</b></button>${quiet && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>` : ''}`
         : turn && cfg.turnMode === 'total' ? `<span class="tag idle">${time}</span>`
-        : !turn && state.starter === i && Date.now() - began() < 300000 ? '<span class="tag first"><b>COMEÇOU</b><i aria-hidden="true">1º</i></span>' : '') +
+        : !turn && state.starter === i && Date.now() - began() < 300000 ? `<span class="tag first"><b>${tr`COMEÇOU`}</b><i aria-hidden="true">${tr`1º`}</i></span>` : '') +
       (d && d.n ? `<span class="tag delta">${d.n > 0 ? '+' : '−'}${Math.abs(d.n)}</span>` : '');
     const life = $('.life', el);
     life.textContent = String(p.life).replace('-', '−');
@@ -432,12 +432,12 @@ function strip(p, i) {
   const cmd = p.cmd.map((pair, j) => {
     if (j === i) return '';
     const two = hasTwo(j) || pair[1], c = `--from:${color(j)}`;
-    if (!two || (!pair[0] && !pair[1] && cfg.zeros === 'dim')) return chip(pair[0], 'cmd', pair[0] >= 15, 'Dano de ' + name(j), '', c);
-    return pair.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'cmd two', v >= 15, `Dano de ${name(j)}, comandante ${'AB'[k]}`, `<small>${'AB'[k]}</small>`, c)).join('');
+    if (!two || (!pair[0] && !pair[1] && cfg.zeros === 'dim')) return chip(pair[0], 'cmd', pair[0] >= 15, tr`Dano de ` + name(j), '', c);
+    return pair.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'cmd two', v >= 15, tr`Dano de ${name(j)}, comandante ${'AB'[k]}`, `<small>${'AB'[k]}</small>`, c)).join('');
   }).join('');
   const two = hasTwo(i) || p.tax[1];
-  const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, 'Taxa', glyph('tax'))
-    : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, 'Taxa ' + 'AB'[k], `${glyph('tax')}<small>${'AB'[k]}</small>`)).join('');
+  const tax = !two || (!p.tax[0] && !p.tax[1] && cfg.zeros === 'dim') ? chip(p.tax[0], 'pill', false, tr`Taxa`, glyph('tax'))
+    : p.tax.map((v, k) => !v && cfg.zeros !== 'show' ? '' : chip(v, 'pill', false, tr`Taxa ` + 'AB'[k], `${glyph('tax')}<small>${'AB'[k]}</small>`)).join('');
   const extras = Object.keys(COUNTERS).filter(k => p[k] || pinned(i).includes(k)).map(k =>
     COUNTERS[k].max === 1 ? `<span class="chip pill on" aria-label="${COUNTERS[k].name}">${glyph(k)}</span>` : chip(p[k], 'pill', k === 'poison' && p[k] >= 8, COUNTERS[k].name, glyph(k))).join('');
   return cmd + tax + extras;
@@ -517,10 +517,10 @@ setInterval(tick, 1000);
 /* ---------- Eliminação: pergunta, porque zerar a vida nem sempre elimina ---------- */
 function reasons(p) {
   const r = [];
-  if (p.life <= 0) r.push(['life', 'A vida chegou a ' + String(p.life).replace('-', '−')]);
-  if (p.poison >= 10) r.push(['poison', `${p.poison} marcadores de veneno`]);
+  if (p.life <= 0) r.push(['life', tr`A vida chegou a ` + String(p.life).replace('-', '−')]);
+  if (p.poison >= 10) r.push(['poison', tr`${p.poison} marcadores de veneno`]);
   p.cmd.forEach((pair, j) => pair.forEach((v, k) => {
-    if (v >= 21) r.push([`cmd${j}${k}`, `${v} de dano do comandante ${hasTwo(j) ? 'AB'[k] + ' ' : ''}de ${name(j)}`]);
+    if (v >= 21) r.push([`cmd${j}${k}`, tr`${v} de dano do comandante ${hasTwo(j) ? 'AB'[k] + ' ' : ''}de ${name(j)}`]);
   }));
   return r;
 }
@@ -547,8 +547,8 @@ function checkOut() {
 function askOut(i, why, stay = () => {}) {
   const box = sheet(i);
   box.classList.add('dark');
-  box.innerHTML = `${why ? `<h2>${why}</h2>` : ''}<div class="ask">${name(i)} está fora?</div>
-    <div class="actions"><button class="pillBtn ghost" data-act="stay">Continua no jogo</button><button class="pillBtn" data-act="out">Eliminar</button></div>`;
+  box.innerHTML = `${why ? `<h2>${why}</h2>` : ''}<div class="ask">${tr`${name(i)} está fora?`}</div>
+    <div class="actions"><button class="pillBtn ghost" data-act="stay">${tr`Continua no jogo`}</button><button class="pillBtn" data-act="out">${tr`Eliminar`}</button></div>`;
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     close();
@@ -738,7 +738,7 @@ function sheet(i) {
   return $('.sheet', layer);
 }
 
-const topBar = title => `<div class="top"><h2>${title}</h2><button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>`;
+const topBar = title => `<div class="top"><h2>${title}</h2><button class="sq" data-act="close" aria-label="${tr`Voltar à mesa`}">${icon('x')}</button></div>`;
 
 // O 2º comandante (parceiro, antecedente) já vem ligado para quem disse os dois; senão liga na partida, ao atacar com ele ou em + Extra
 function hasTwo(i, now = situation()) { return seatCards(i).length > 1 || !!now.duo[i] || pinned(i).includes('duo'); }
@@ -752,14 +752,14 @@ function damageSheet(from, to) {
   const suggest = k => { const e = past(k); return e ? e.n : 1; };
   let k = two && past() ? past().k || 0 : 0, n = suggest(k);
   box.classList.add('dark');
-  const step = v => `<button data-n="${v}" aria-label="${v > 0 ? 'Mais' : 'Menos'} ${Math.abs(v)}">${v > 0 ? '+' : '−'}${Math.abs(v) > 1 ? Math.abs(v) : ''}</button>`;
+  const step = v => `<button data-n="${v}" aria-label="${v > 0 ? tr`Mais` : tr`Menos`} ${Math.abs(v)}">${v > 0 ? '+' : '−'}${Math.abs(v) > 1 ? Math.abs(v) : ''}</button>`;
   const paint = () => {
     const life = totals()[to].life;
     const after = v => String(v).replace('-', '−');
-    box.innerHTML = `${topBar(`${glyph('sword')}${name(from)} atacou ${name(to)}`)}<div class="body">
-      ${two ? `<div class="tabs${cardOf(from, 0) ? ' named' : ''}">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">${cardOf(from, j) || `Comandante ${'AB'[j]}`}</button>`).join('')}</div>` : `<button class="second" data-act="two">${icon('plus')}2º comandante</button>`}
+    box.innerHTML = `${topBar(tr`${glyph('sword')}${name(from)} atacou ${name(to)}`)}<div class="body">
+      ${two ? `<div class="tabs${cardOf(from, 0) ? ' named' : ''}">${[0, 1].map(j => `<button data-k="${j}" aria-pressed="${j === k}">${cardOf(from, j) || tr`Comandante ${'AB'[j]}`}</button>`).join('')}</div>` : `<button class="second" data-act="two">${icon('plus')}${tr`2º comandante`}</button>`}
       <div class="dial" style="--c:${color(from)}">${step(-5)}${step(-1)}<output>${n}</output>${step(1)}${step(5)}</div>
-      <button class="pillBtn go" data-act="ok">${name(to)}: vida ${after(life)} → ${after(life - n)}</button></div>`;
+      <button class="pillBtn go" data-act="ok">${tr`${name(to)}: vida ${after(life)} → ${after(life - n)}`}</button></div>`;
   };
   paint();
   box.onclick = e => {
@@ -774,7 +774,7 @@ function damageSheet(from, to) {
 
 /* Área do jogador. Um cartão por oponente, taxa e os extras que ele colocar. Com all, só o dano na mesa inteira: é o golpe solto na lira */
 const EXTRAS = ['duo', 'poison', 'energy', 'xp', 'rad', 'storm', 'mana', 'free', 'ring', 'speed', 'room', 'dungeon', 'monarch', 'initiative', 'blessing', 'day'];
-const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: 'Dia e noite' }, duo: { name: '2º comandante' } };
+const EXTRA_NAME = { ...MARKS, ...COUNTERS, day: { name: tr`Dia e noite` }, duo: { name: tr`2º comandante` } };
 function playerSheet(i, all = false) {
   const box = sheet(i), wide = box.classList.contains('wideSheet');
   box.classList.add('dark');
@@ -784,21 +784,21 @@ function playerSheet(i, all = false) {
   const tile = ({ drop = '', c = color(i), head, label, value, type, from = '', k = 0, step = 1, extra, warn }) => {
     const data = `data-type="${type}" data-from="${from}" data-k="${k}"`;
     return `<div class="tile${warn ? ' warn' : ''}${['', '', ' two', ' long'][Math.min(3, String(value).length)]}" style="--c:${c}">
-      <button class="plus" ${data} data-n="${step}" aria-label="Somar ${label}">+</button>
-      ${(extra || drop) && !value ? `<button class="minus" data-drop="${drop || type}" aria-label="Remover ${label}">${icon('x')}</button>` : `<button class="minus" ${data} data-n="${-step}" aria-label="Tirar ${label}">−</button>`}
+      <button class="plus" ${data} data-n="${step}" aria-label="${tr`Somar ${label}`}">+</button>
+      ${(extra || drop) && !value ? `<button class="minus" data-drop="${drop || type}" aria-label="${tr`Remover ${label}`}">${icon('x')}</button>` : `<button class="minus" ${data} data-n="${-step}" aria-label="${tr`Tirar ${label}`}">−</button>`}
       <span class="label">${head}</span><output>${value}</output></div>`;
   };
-  const badge = (k, g, label) => `<div class="tile mark-tile" style="--c:${color(i)}">${k === 'day' ? '<button class="plus" data-day="1" aria-label="Alternar dia e noite">⇄</button>' : ''}
-    <button class="minus" data-drop="${k}" aria-label="Remover ${label}">${icon('x')}</button><span class="label"><span>${label}</span></span><output>${glyph(g)}</output></div>`;
+  const badge = (k, g, label) => `<div class="tile mark-tile" style="--c:${color(i)}">${k === 'day' ? `<button class="plus" data-day="1" aria-label="${tr`Alternar dia e noite`}">⇄</button>` : ''}
+    <button class="minus" data-drop="${k}" aria-label="${tr`Remover ${label}`}">${icon('x')}</button><span class="label"><span>${label}</span></span><output>${glyph(g)}</output></div>`;
 
   const damage = now => {
     const p = now.players[i], tiles = [];
     const pair = (values, two, make) => two || values[1] ? values.forEach((v, k) => tiles.push(make(v, k, ' ' + 'AB'[k]))) : tiles.push(make(values[0], 0, ''));
     p.cmd.forEach((v, j) => j === i || pair(v, hasTwo(j, now), (n, k, ab) =>
       tile({ c: color(j), head: `<span${ab && cardOf(j, k) ? ' class="card"' : ''}>${ab && cardOf(j, k) || name(j)}</span>${ab ? `<b>${ab}</b>` : ''}`, label: name(j) + ab + (ab && cardOf(j, k) ? ', ' + cardOf(j, k) : ''), value: n, type: 'cmd', from: j, k, warn: n >= 15 })));
-    pair(p.tax, hasTwo(i, now), (n, k, ab) => tile({ drop: k && !now.duo[i] && seatCards(i).length < 2 ? 'duo' : '', head: glyph('tax') + `<span>Taxa${ab}</span>`, label: 'Taxa' + ab, value: n, type: 'tax', k, step: 2 }));
+    pair(p.tax, hasTwo(i, now), (n, k, ab) => tile({ drop: k && !now.duo[i] && seatCards(i).length < 2 ? 'duo' : '', head: glyph('tax') + `<span>${tr`Taxa${ab}`}</span>`, label: tr`Taxa` + ab, value: n, type: 'tax', k, step: 2 }));
     EXTRAS.filter(k => k !== 'duo' && active(k, now)).forEach(k => {
-      if (k === 'day') tiles.push(badge(k, now.day === 'day' ? 'sun' : 'moon', now.day === 'day' ? 'Dia' : 'Noite'));
+      if (k === 'day') tiles.push(badge(k, now.day === 'day' ? 'sun' : 'moon', now.day === 'day' ? tr`Dia` : tr`Noite`));
       else if (MARKS[k] || k === 'blessing') tiles.push(badge(k, k, EXTRA_NAME[k].name));
       else tiles.push(tile({ head: glyph(k) + `<span>${COUNTERS[k].name}</span>`, label: COUNTERS[k].name, value: p[k], type: k, extra: true, warn: k === 'poison' && p[k] >= 8 }));
     });
@@ -806,8 +806,8 @@ function playerSheet(i, all = false) {
     const n = tiles.length + 1, tallTiles = wide && n <= 9;
     const cols = wide ? Math.ceil(n / 2) : n > 12 ? 3 : 2;
     return `<div class="tiles-grid ${tallTiles ? 'high' : 'low'}" style="${tallTiles ? '' : `grid-template-columns:repeat(${cols},minmax(0,1fr))`}">${tiles.join('')}
-      <div class="ends${!wide && tiles.length % cols === 0 ? ' across' : ''}"><button class="add" data-act="pick">${icon('plus')}<span>Extra</span></button>
-      <button class="add" data-act="out">${p.out ? icon('undo') : glyph('skull')}<span>${p.out ? 'Voltar ao jogo' : 'Eliminar'}</span></button></div></div>`;
+      <div class="ends${!wide && tiles.length % cols === 0 ? ' across' : ''}"><button class="add" data-act="pick">${icon('plus')}<span>${tr`Extra`}</span></button>
+      <button class="add" data-act="out">${p.out ? icon('undo') : glyph('skull')}<span>${p.out ? tr`Voltar ao jogo` : tr`Eliminar`}</span></button></div></div>`;
   };
   const active = (k, now) => k === 'duo' ? hasTwo(i, now) : k === 'day' ? !!now.day : MARKS[k] ? now.marks[k] === i : !!now.players[i][k] || pinned(i).includes(k);
   const picker = now => `<div class="picker" style="--n:${wide ? 8 : 3}">${EXTRAS.map(k => {
@@ -816,16 +816,16 @@ function playerSheet(i, all = false) {
   }).join('')}</div>`;
   const mesa = now => {
     const foes = alive().filter(j => j !== i).length;
-    return `<div class="dial" style="--c:${color(i)}"><button data-amount="-1" aria-label="Menos 1">−</button><output>${amount}</output><button data-amount="1" aria-label="Mais 1">+</button></div>
-      <div class="effects">${[['foes', 0, 'Oponentes'], ['all', -amount, 'Todos'], ['drain', amount, `Dreno ${amount}`], ['total', amount * foes, 'Dreno total']].map(([g, me, label]) =>
-        `<button data-group="${g}"><span>${label}<small>−${amount} cada${g === 'foes' || g === 'all' ? '' : ' oponente'}</small></span>${me ? `<b class="${me > 0 ? 'gain' : ''}">Eu ${me > 0 ? '+' : '−'}${Math.abs(me)}</b>` : ''}</button>`).join('')}</div>`;
+    return `<div class="dial" style="--c:${color(i)}"><button data-amount="-1" aria-label="${tr`Menos 1`}">−</button><output>${amount}</output><button data-amount="1" aria-label="${tr`Mais 1`}">+</button></div>
+      <div class="effects">${[['foes', 0, tr`Oponentes`], ['all', -amount, tr`Todos`], ['drain', amount, tr`Dreno ${amount}`], ['total', amount * foes, tr`Dreno total`]].map(([g, me, label]) =>
+        `<button data-group="${g}"><span>${label}<small>${tr`−${amount} cada${g === 'foes' || g === 'all' ? '' : tr` oponente`}`}</small></span>${me ? `<b class="${me > 0 ? 'gain' : ''}">${tr`Eu ${me > 0 ? '+' : '−'}${Math.abs(me)}`}</b>` : ''}</button>`).join('')}</div>`;
   };
 
   const paint = () => {
     const now = situation();
-    box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="Voltar">${icon('back')}</button><h2>Colocar um extra</h2>`
-      : all ? `<span class="me" style="--c:${color(i)}">${name(i)}</span><h2>Dano na mesa</h2>` : `<button class="lead" data-act="cmdr"><b>${name(i)}</b><small>${seatCards(i).length ? Cartas.named(seatCards(i)) : 'Dizer o comandante'}</small></button>`}
-      <button class="sq" data-act="close" aria-label="Voltar à mesa">${icon('x')}</button></div>
+    box.innerHTML = `<div class="top">${picking ? `<button class="sq" data-act="unpick" aria-label="${tr`Voltar`}">${icon('back')}</button><h2>${tr`Colocar um extra`}</h2>`
+      : all ? `<span class="me" style="--c:${color(i)}">${name(i)}</span><h2>${tr`Dano na mesa`}</h2>` : `<button class="lead" data-act="cmdr"><b>${name(i)}</b><small>${seatCards(i).length ? Cartas.named(seatCards(i)) : tr`Dizer o comandante`}</small></button>`}
+      <button class="sq" data-act="close" aria-label="${tr`Voltar à mesa`}">${icon('x')}</button></div>
       <div class="body">${picking ? picker(now) : all ? mesa(now) : damage(now)}</div>`;
   };
   paint();
@@ -876,8 +876,8 @@ function group(i, mode, n) {
 function markSheet(mark) {
   const holder = situation().marks[mark], box = sheet(holder);
   box.classList.add('dark');
-  box.innerHTML = `${topBar(`${glyph(mark)}Passar ${mark === 'monarch' ? 'a coroa' : 'a iniciativa'} para`)}<div class="body"><div class="heirs">${alive().filter(j => j !== holder).map(j =>
-    `<button data-i="${j}" style="--c:${color(j)}">${name(j)}</button>`).join('')}<button class="none" data-act="none">Ninguém</button></div></div>`;
+  box.innerHTML = `${topBar(tr`${glyph(mark)}Passar ${mark === 'monarch' ? tr`a coroa` : tr`a iniciativa`} para`)}<div class="body"><div class="heirs">${alive().filter(j => j !== holder).map(j =>
+    `<button data-i="${j}" style="--c:${color(j)}">${name(j)}</button>`).join('')}<button class="none" data-act="none">${tr`Ninguém`}</button></div></div>`;
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     close();
@@ -894,7 +894,7 @@ const ICONS = {
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 20.500c.8-4 4-6 8-6s7.200 2 8 6"/>',
   undo: '<path d="M8 5L3 10l5 5M3 10h11a6 6 0 010 12h-3"/>', redo: '<path d="M16 5l5 5-5 5M21 10H10a6 6 0 000 12h3"/>',
   time: '<path d="M5 5h.01M5 12h.01M5 19h.01M10 5h10M10 12h10M10 19h7"/>', dice: '<path d="M12 1.6l9 5.2v10.4l-9 5.2-9-5.2V6.8z"/><text x="12" y="15.6" text-anchor="middle" font-size="10" font-weight="800">20</text>',
-  flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: '<text x="12" y="19.5" text-anchor="middle" font-size="21" font-weight="800">1º</text>',
+  flag: '<path d="M5 22V3M5 4h13l-3 5 3 5H5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', start: `<text x="12" y="${LANG === 'en' ? 17.5 : 19.5}" text-anchor="middle" font-size="${LANG === 'en' ? 15 : 21}" font-weight="800">${tr`1º`}</text>`,
   stats: '<path d="M4 20v-9M10 20V4M16 20v-7M21 20H3"/>', hist: '<path d="M3 3.500V8.500H8M3.600 8.500A9 9 0 113 12M12 7.200V12l3.400 2"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l5 5L20 6"/>'
 };
@@ -916,6 +916,7 @@ Object.assign(ICONS, {
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 01-1-1.800V6a2 2 0 012-2h7.200A2 2 0 0115 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.700 5.700 3.700 9s-1.200 6.300-3.700 9c-2.500-2.700-3.700-5.700-3.700-9S9.500 5.700 12 3z"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
@@ -937,9 +938,9 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
   if (root) { back = null; tabNow = tab; if (Grupos.ids.length) { title = esc(Grupo.title()); note = ''; } } // com grupo, o cabeçalho é o mesmo em todas as abas
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
   open(`<div class="page" role="dialog" aria-label="${title}" style="--a:${tint || TINT[mark] || TINT.paper}">
-    <header>${back ? `<button class="nav back" data-nav="back" aria-label="Voltar">${icon('back')}</button>` : root ? `<span class="nav from">${$('svg', menuBtn).outerHTML}</span>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
+    <header>${back ? `<button class="nav back" data-nav="back" aria-label="${tr`Voltar`}">${icon('back')}</button>` : root ? `<span class="nav from">${$('svg', menuBtn).outerHTML}</span>` : mark ? `<span class="nav from">${icon(mark)}</span>` : ''}
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
-      ${root ? `<button class="nav gear" data-to="lista" aria-label="Ajustes">${icon('gear')}</button>` : opening && back ? '' : `<button class="nav exit" data-nav="exit" aria-label="${opening ? 'Fechar' : 'Voltar à mesa'}">${icon('x')}</button>`}</header>
+      ${root ? `<button class="nav gear" data-to="lista" aria-label="${tr`Ajustes`}">${icon('gear')}</button>` : opening && back ? '' : `<button class="nav exit" data-nav="exit" aria-label="${opening ? tr`Fechar` : tr`Voltar à mesa`}">${icon('x')}</button>`}</header>
     <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}${root ? navBar(tab) : ''}</div>`);
   const el = $('.page', layer); el.classList.toggle('tabbed', !!root);
   el.place = () => {
@@ -975,12 +976,12 @@ function menu() {
   const w = (quarter ? a.h : a.w) / unit, h = (quarter ? a.w : a.h) / unit, x = w / 2, y = h / 2;
   const end = lastEvent(), fell = end && end.auto ? state.events[state.events.indexOf(end) - 1] : null, pair = fell && fell.type === 'out' && !fell.undone ? [fell, end] : [end], last = pair[0];
   const tile = (k, label, note, cls = '') => `<button data-act="${k}" style="--a:${TINT[k] || 'var(--ink)'}" class="${cls}" ${k === 'undo' && !last ? 'disabled' : ''}>${icon(k)}<b>${label}</b><small>${note}</small></button>`;
-  open(`<div class="menu" role="dialog" aria-label="Menu" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit})">
-    ${state.waiting ? tile('skip', 'Pular', 'Começar sem rolar', 'hot up') : tile('undo', 'Desfazer', last ? describe(last).title : 'Nada para desfazer', 'hot up')}
-    ${state.waiting ? tile('all', 'Rolar por todos', 'De uma vez', 'up') : tile('dice', 'Dados', canPick() ? 'Moeda e quem começa' : 'Moeda e sorteio', 'up')}
-    ${tile('gear', 'Ajustes', state.count + ' jogadores', 'down')}
-    ${state.events.length ? tile('flag', 'Encerrar', duration(Date.now() - began()) + ' de partida', 'down') : tile('flag', 'Início', 'Mesa, jogadores e vida', 'down').replace(icon('flag'), icon('home'))}
-    <button class="center" data-act="x" aria-label="Voltar à mesa" style="left:${x}px;top:${y}px">${icon('x')}</button></div>`);
+  open(`<div class="menu" role="dialog" aria-label="${tr`Menu`}" style="left:${a.cx}px;top:${a.cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${unit})">
+    ${state.waiting ? tile('skip', tr`Pular`, tr`Começar sem rolar`, 'hot up') : tile('undo', tr`Desfazer`, last ? describe(last).title : tr`Nada para desfazer`, 'hot up')}
+    ${state.waiting ? tile('all', tr`Rolar por todos`, tr`De uma vez`, 'up') : tile('dice', tr`Dados`, canPick() ? tr`Moeda e quem começa` : tr`Moeda e sorteio`, 'up')}
+    ${tile('gear', tr`Ajustes`, state.count + tr` jogadores`, 'down')}
+    ${state.events.length ? tile('flag', tr`Encerrar`, duration(Date.now() - began()) + tr` de partida`, 'down') : tile('flag', tr`Início`, tr`Mesa, jogadores e vida`, 'down').replace(icon('flag'), icon('home'))}
+    <button class="center" data-act="x" aria-label="${tr`Voltar à mesa`}" style="left:${x}px;top:${y}px">${icon('x')}</button></div>`);
   $('.menu', layer).onclick = e => {
     const b = e.target.closest('button');
     if (!b || b.dataset.act === 'x') return toTable();
@@ -1037,10 +1038,10 @@ function finishPage(winner, count = state.count) {
   if (state.result && state.result.at === state.events.length) return resultPage(count);
   if (winner !== null) return settle(winner, count);
   const turn = turnInfo(), end = draft ? lastTime(state) : Date.now();
-  screen({ title: 'Quem venceu?', mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? 'rodadas' : 'rodada'}` : ''}`,
+  screen({ title: tr`Quem venceu?`, mark: 'flag', note: `${duration(end - began())}${turn ? `, ${turn.round} ${turn.round > 1 ? tr`rodadas` : tr`rodada`}` : ''}`,
     body: `<div class="tiles">${panels.map((_, i) => `<button class="row pick" data-i="${i}" style="--c:${color(i)}"><i class="cut">${name(i)}</i></button>`).join('')}
-    <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1">Empate</button></div>`,
-    foot: `${draft ? '' : '<button class="wide dark" data-act="later">Continuar depois</button>'}<div class="minor"><button data-act="drop" data-sure="Descartar a partida?" data-why="Ela não entra no histórico nem nas estatísticas." data-yes="Descartar">Descartar partida</button></div>` }, b => {
+    <button class="row${panels.length % 2 ? '' : ' full'}" data-i="-1">${tr`Empate`}</button></div>`,
+    foot: `${draft ? '' : `<button class="wide dark" data-act="later">${tr`Continuar depois`}</button>`}<div class="minor"><button data-act="drop" data-sure="${tr`Descartar a partida?`}" data-why="${tr`Ela não entra no histórico nem nas estatísticas.`}" data-yes="${tr`Descartar`}">${tr`Descartar partida`}</button></div>` }, b => {
     if (b.dataset.act === 'later') { keepPaused(snapshot()); return goHome(); }
     if (b.dataset.act === 'drop') { if (!draft) return goHome(); bring(draft); return launch(); }
     settle(+b.dataset.i, count);
@@ -1052,7 +1053,7 @@ function settle(winner, count) {
   state.result = { winner, at: state.events.length, ms: end - began(), rounds: turn ? turn.round : null };
   const tale = Balada.facts(); state.result.song = Balada.write(tale, Grupos.use(matchSpace()).list().slice(-8).map(g => g.song)); save();
   Grupos.use(matchSpace()).save({ t: began(), // salvar de novo a mesma partida substitui
-    ms: end - began(), names: panels.map((_, i) => rawName(i)), colors: panels.map((_, i) => color(i)),
+    ms: end - began(), names: panels.map((_, i) => cfg.players[i].name.trim() || 'Jogador ' + (i + 1)), colors: panels.map((_, i) => color(i)), // sem nome, vai igual em qualquer idioma
     lives: totals().map(p => p.life), winner, starter: state.starter, rounds: turn ? turn.round : null, bracket,
     song: state.result.song, falls: tale.falls.map(x => x.p), ...(winner >= 0 ? { low: tale.low } : {}), ...record(tale), ...(tale.best && tale.best.type !== 'life' ? { blow: { by: tale.best.type === 'cmd' ? tale.best.from : tale.best.p, n: loss(tale.best) } } : {}) });
   if (draft) { bring(draft); return launch(); }
@@ -1061,9 +1062,9 @@ function settle(winner, count) {
 // A mesa voltou a jogar depois do resultado (alguém desfez ou marcou mais): a partida sai do histórico até acabar de novo
 function reopen() { if (!state.result || visiting) return; Grupos.use(matchSpace()).drop('g' + began()); state.result = null; state.finishAsked = false; }
 
-const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+const duration = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + tr` min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
-const toast = (text) => `<div class="toast" role="status"><span>${text}</span><button data-act="restore">Restaurar</button></div>`;
+const toast = (text) => `<div class="toast" role="status"><span>${text}</span><button data-act="restore">${tr`Restaurar`}</button></div>`;
 /* ---------- Jogador recorrente: o retrospecto de cada um ---------- */
 function renameSeats(from, to) { if (Grupo.id !== matchSpace()) return; cfg.players.forEach(q => { if (Grupo.key(q.name) === Grupo.key(from)) q.name = to; }); saveCfg(); update(); }
 
@@ -1071,17 +1072,17 @@ function renameSeats(from, to) { if (Grupo.id !== matchSpace()) return; cfg.play
 function whoPage(done, { typed = '', look = null, msg = '' } = {}) {
   if (Grupos.self) return herePage(done);
   const list = Grupo.roster();
-  const el = screen({ title: 'Quem é você?', upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>Toque no seu nome, se ele já estiver aqui.</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div><h2>Não estou na lista</h2>` : '<p>Seu nome e seu estandarte valem em todos os seus grupos.</p>'}
-    <div class="person"><input maxlength="${NAME}" value="${esc(typed)}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const el = screen({ title: tr`Quem é você?`, upright: true, tint: TINT.paper, exit: done, body: `${list.length ? `<p>${tr`Toque no seu nome, se ele já estiver aqui.`}</p><div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}">${flag(p)}${esc(p.name)}</button>`).join('')}</div><h2>${tr`Não estou na lista`}</h2>` : `<p>${tr`Seu nome e seu estandarte valem em todos os seus grupos.`}</p>`}
+    <div class="person"><input maxlength="${NAME}" value="${esc(typed)}" placeholder="${tr`Seu nome`}" aria-label="${tr`Seu nome`}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}${heraldry()}`,
-    foot: '<button class="wide" data-act="ok">Pronto</button><button class="wide dark" data-act="skip">Agora não</button>' }, b => {
+    foot: `<button class="wide" data-act="ok">${tr`Pronto`}</button><button class="wide dark" data-act="skip">${tr`Agora não`}</button>` }, b => {
     if (pick.tap(b)) return;
     const name = $('input', el).value.trim(), look = pick.now, again = (msg, typed = '') => { whoPage(done, { typed, look, msg }); $('.list', layer).scrollTop = 0; };
     if (b.dataset.act === 'skip') return done();
     if (b.dataset.am) { Grupo.setMe(b.dataset.am); return done(); }
-    if (!name || /^jogador \d$/i.test(name)) return again('Escreva o seu nome.');
+    if (!name || NOBODY.test(name)) return again(tr`Escreva o seu nome.`);
     const same = Grupo.find(name);
-    if (same) return again(`${esc(same.name)} já está na lista. Se é você, toque no nome. Se não, use outro.`, name);
+    if (same) return again(tr`${esc(same.name)} já está na lista. Se é você, toque no nome. Se não, use outro.`, name);
     const g = Grupo; Grupos.setSelf({ name, ...look }); if (!g.me()) g.setMe(g.byName(name, look.color)); done();
   });
   const pick = herald(el, look || newArms());
@@ -1090,10 +1091,10 @@ function whoPage(done, { typed = '', look = null, msg = '' } = {}) {
 // Quem já tem perfil só diz se já está na lista deste grupo, para não perder as partidas que os outros salvaram com o seu nome
 function herePage(done) {
   const s = Grupos.self, list = Grupo.roster(), same = Grupo.find(s.name), short = esc(brief(s.name));
-  screen({ title: 'Você já está aqui?', upright: true, tint: TINT.paper, exit: done, body: `<p>Toque no seu nome, se alguém já colocou você na lista. As partidas salvas com ele passam a ser suas.</p>
-    <div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}" ${Grupo.key(p.name) === Grupo.key(s.name) ? '' : `data-sure="Você é ${esc(p.name)}?" data-yes="Sou eu" data-calm="1"`}>${flag(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>
-    ${same ? `<p>Já existe ${esc(same.name)} neste grupo. Se é outra pessoa, mude antes o seu nome em Ajustes, no seu perfil.</p>` : ''}`,
-    foot: `${same ? '' : `<button class="wide" data-act="new">Não, entrar como ${short}</button>`}<button class="wide dark" data-act="skip">Agora não</button>` }, b => {
+  screen({ title: tr`Você já está aqui?`, upright: true, tint: TINT.paper, exit: done, body: `<p>${tr`Toque no seu nome, se alguém já colocou você na lista. As partidas salvas com ele passam a ser suas.`}</p>
+    <div class="friends">${list.map(p => `<button data-am="${p.id}" style="--c:${p.color}" ${Grupo.key(p.name) === Grupo.key(s.name) ? '' : `data-sure="${tr`Você é ${esc(p.name)}?`}" data-yes="${tr`Sou eu`}" data-calm="1"`}>${flag(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>
+    ${same ? `<p>${tr`Já existe ${esc(same.name)} neste grupo. Se é outra pessoa, mude antes o seu nome em Ajustes, no seu perfil.`}</p>` : ''}`,
+    foot: `${same ? '' : `<button class="wide" data-act="new">${tr`Não, entrar como ${short}`}</button>`}<button class="wide dark" data-act="skip">${tr`Agora não`}</button>` }, b => {
     if (b.dataset.am) Grupo.setMe(b.dataset.am); else if (b.dataset.act === 'new') Grupo.setMe(Grupo.byName(s.name, s.color));
     done();
   });
@@ -1103,10 +1104,10 @@ function herePage(done) {
 const local = f => { const at = Grupo.id; Grupos.use('local'); try { return f(); } finally { Grupos.use(at); } }; // o perfil também é uma ficha em "Sem grupo"
 function profilePage(back, { msg = '' } = {}) {
   const s = Grupos.self, names = Grupos.ids.filter(id => Grupos.all[id].me()).map(id => esc(Grupos.all[id].title()));
-  const el = screen({ title: 'Meu perfil', upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const el = screen({ title: tr`Meu perfil`, upright: true, tint: TINT.paper, back, body: `<div class="person"><input maxlength="${NAME}" value="${esc(s ? s.name : '')}" placeholder="${tr`Seu nome`}" aria-label="${tr`Seu nome`}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
     ${msg ? `<p role="status">${msg}</p>` : ''}
-    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('arms').replace('"ic"', '"ic lead"')}<span>Estandarte</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>Tema</span>${s.tune ? miniTune(s, s.color) : '<em>Compor</em>'}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
-    <p>${!s ? 'Escreva seu nome para criar o perfil.' : names.length ? `Vale em ${names.length > 1 ? `todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + ' e nos próximos grupos em que você entrar'}. As vitórias ficam separadas, em cada grupo.` : 'Vale em todos os grupos em que você entrar.'}</p>` }, b => {
+    ${s ? `<div class="group"><button class="line" data-act="arms">${icon('arms').replace('"ic"', '"ic lead"')}<span>${tr`Estandarte`}</span><em class="mine">${banner({ id: '', ...s })}</em>${icon('go')}</button><button class="line" data-act="tune">${icon('note').replace('"ic"', '"ic lead"')}<span>${tr`Tema`}</span>${s.tune ? miniTune(s, s.color) : `<em>${tr`Compor`}</em>`}${icon('go')}</button>${Grupos.all.local.me() ? local(() => deckRow(Grupo.me().id)) : ''}</div>` : ''}
+    <p>${!s ? tr`Escreva seu nome para criar o perfil.` : names.length ? tr`Vale em ${names.length > 1 ? tr`todos os seus grupos: ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] + tr` e nos próximos grupos em que você entrar`}. As vitórias ficam separadas, em cada grupo.` : tr`Vale em todos os grupos em que você entrar.`}</p>` }, b => {
     if (b.dataset.act === 'arms') return bannerPage(null, () => profilePage(back));
     if (b.dataset.act === 'decks') { const at = Grupo.id; Grupos.use('local'); decksPage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
     if (b.dataset.act === 'tune') { const at = Grupo.id; Grupos.use('local'); themePage(Grupo.me().id, () => { Grupos.use(at); profilePage(back); }); }
@@ -1114,9 +1115,9 @@ function profilePage(back, { msg = '' } = {}) {
   const input = $('input', el);
   input.onchange = () => {
     const to = input.value.trim(), old = Grupos.self; if (old && (!to || to === old.name)) { input.value = old.name; return; }
-    if (!to || /^jogador \d$/i.test(to)) return;
+    if (!to || NOBODY.test(to)) return;
     const kept = Grupos.setSelf({ ...(old ? {} : newArms()), name: to });
-    profilePage(back, { msg: kept.length ? `Em ${kept.map(esc).join(' e ')} já existe outra pessoa com esse nome. Lá, o seu continua como estava.` : old ? '' : 'Perfil criado.' });
+    profilePage(back, { msg: kept.length ? tr`Em ${kept.map(esc).join(tr` e `)} já existe outra pessoa com esse nome. Lá, o seu continua como estava.` : old ? '' : tr`Perfil criado.` });
   };
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
 }
@@ -1126,10 +1127,10 @@ function profilePage(back, { msg = '' } = {}) {
 function mergePage(pick, keep, back, undo = null) {
   const list = Grupo.roster(), names = pick.map(id => esc(Grupo.people[id].name)), clash = pick.length > 1 && Grupo.clash(pick);
   if (!pick.includes(keep)) keep = pick[0];
-  screen({ title: 'Unir jogadores', upright: true, tint: TINT.paper, back, body: `<p>Toque nos nomes que são da mesma pessoa. As partidas e vitórias são somadas.</p>
+  screen({ title: tr`Unir jogadores`, upright: true, tint: TINT.paper, back, body: `<p>${tr`Toque nos nomes que são da mesma pessoa. As partidas e vitórias são somadas.`}</p>
     <div class="friends">${list.map(p => `<button data-pick="${p.id}" style="--c:${p.color}" aria-pressed="${pick.includes(p.id)}">${flag(p)}${esc(p.name)}</button>`).join('')}</div>
-    ${clash ? `<p role="status">${names.slice(0, -1).join(', ')} e ${names[names.length - 1]} já jogaram a mesma partida, então não podem ser a mesma pessoa.</p>` : pick.length > 1 ? `<h2>Qual nome fica?</h2><div class="group" role="radiogroup">${pick.map((id, k) => `<button class="line" role="radio" aria-checked="${id === keep}" data-keep="${id}"><u class="dot" style="background:${Grupo.people[id].color}"></u><span>${names[k]}</span>${id === keep ? icon('check') : ''}</button>`).join('')}</div>` : ''}`,
-    foot: undo ? toast('Jogadores unidos') : `<button class="wide" data-act="merge" ${pick.length < 2 || clash ? 'disabled' : ''}>${pick.length < 2 ? 'Escolha dois ou mais' : `Unir ${pick.length} jogadores`}</button>` }, b => {
+    ${clash ? `<p role="status">${tr`${names.slice(0, -1).join(', ')} e ${names[names.length - 1]} já jogaram a mesma partida, então não podem ser a mesma pessoa.`}</p>` : pick.length > 1 ? `<h2>${tr`Qual nome fica?`}</h2><div class="group" role="radiogroup">${pick.map((id, k) => `<button class="line" role="radio" aria-checked="${id === keep}" data-keep="${id}"><u class="dot" style="background:${Grupo.people[id].color}"></u><span>${names[k]}</span>${id === keep ? icon('check') : ''}</button>`).join('')}</div>` : ''}`,
+    foot: undo ? toast(tr`Jogadores unidos`) : `<button class="wide" data-act="merge" ${pick.length < 2 || clash ? 'disabled' : ''}>${pick.length < 2 ? tr`Escolha dois ou mais` : tr`Unir ${pick.length} jogadores`}</button>` }, b => {
     const d = b.dataset;
     if (d.act === 'restore') { Grupo.undoMerge(undo); return mergePage([], null, back); }
     if (d.pick) return mergePage(pick.includes(d.pick) ? pick.filter(x => x !== d.pick) : [...pick, d.pick], keep, back);
@@ -1142,8 +1143,8 @@ function mergePage(pick, keep, back, undo = null) {
 
 /* ---------- Grupos: os mesmos jogadores e partidas em vários aparelhos ---------- */
 const linkRow = (attr, label, note = '', color = '', end = 'go') => `<button class="line" ${attr}>${color ? color.id ? banner(color) : `<u class="dot" style="background:${color}"></u>` : ''}<span>${label}</span><em>${note}</em>${icon(end)}</button>`;
-const people = n => `${n} ${n === 1 ? 'jogador' : 'jogadores'}`;
-const failed = e => e.status === 404 ? 'Não achei esse grupo. Confira o código.' : e.status ? 'Não deu certo. Tente de novo.' : 'Sem internet agora.';
+const people = n => `${n} ${n === 1 ? tr`jogador` : tr`jogadores`}`;
+const failed = e => e.status === 404 ? tr`Não achei esse grupo. Confira o código.` : e.status ? tr`Não deu certo. Tente de novo.` : tr`Sem internet agora.`;
 // Depois de criar ou entrar: quem é você, e então a página do grupo
 const goUp = () => opening ? openTab() : settings();
 function welcome(id) {
@@ -1154,24 +1155,24 @@ function welcome(id) {
 // Sem nenhum grupo, é a própria aba Grupo. Com algum, a aba já tem a lista no título, e aqui sobra só o código
 function groupsPage({ msg = '', typed = '', busy = false } = {}) {
   const inner = Grupos.ids.length > 0, only = opening && inner;
-  const el = screen({ title: only ? 'Entrar num grupo' : 'Grupos', upright: true, tint: TINT.paper, back: goUp, tab: inner ? null : 'grupo', body: `${only ? '' : inner ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
-      '<p>Com um grupo, jogadores, partidas e vitórias ficam iguais nos celulares de todos. Dá para ter vários: um para cada turma.</p>'}
-      ${only ? '<p>Peça o código a quem já está no grupo.</p>' : '<h2>Entrar num grupo</h2>'}<div class="person"><input maxlength="16" value="${esc(typed)}" placeholder="Código de 12 letras" aria-label="Código do grupo" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true" ${busy ? 'disabled' : ''}>Entrar</button></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
-    foot: only ? '' : '<button class="wide" data-act="create">Criar um grupo</button>' }, async b => {
+  const el = screen({ title: only ? tr`Entrar num grupo` : tr`Grupos`, upright: true, tint: TINT.paper, back: goUp, tab: inner ? null : 'grupo', body: `${only ? '' : inner ? `<div class="group">${Grupos.ids.map(id => linkRow(`data-open="${id}"`, esc(Grupos.all[id].title()), people(Grupos.all[id].roster().length))).join('')}</div>` :
+      `<p>${tr`Com um grupo, jogadores, partidas e vitórias ficam iguais nos celulares de todos. Dá para ter vários: um para cada turma.`}</p>`}
+      ${only ? `<p>${tr`Peça o código a quem já está no grupo.`}</p>` : `<h2>${tr`Entrar num grupo`}</h2>`}<div class="person"><input maxlength="16" value="${esc(typed)}" placeholder="${tr`Código de 12 letras`}" aria-label="${tr`Código do grupo`}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="partner" data-act="join" aria-pressed="true" ${busy ? 'disabled' : ''}>${tr`Entrar`}</button></div>${msg ? `<p role="status">${msg}</p>` : ''}`,
+    foot: only ? '' : `<button class="wide" data-act="create">${tr`Criar um grupo`}</button>` }, async b => {
     if (b.dataset.open) { Grupos.use(b.dataset.open); Grupo.fresh(); return Grupo.me() ? groupPage() : welcome(Grupo.id); }
     if (b.dataset.act === 'create') return createPage();
     const code = $('input', el).value;
-    groupsPage({ typed: code, busy: true, msg: 'Um instante…' });
+    groupsPage({ typed: code, busy: true, msg: tr`Um instante…` });
     try { const g = await Grupos.join(code); welcome(g.id); } catch (e) { groupsPage({ typed: code, msg: failed(e) }); }
   });
   $('input', el).onkeydown = e => { if (e.key === 'Enter') $('[data-act=join]', el).click(); };
 }
 function createPage({ msg = '', typed = '', busy = false } = {}) {
-  const el = screen({ title: 'Novo grupo', upright: true, tint: TINT.paper, back: () => opening ? openTab('grupo') : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(typed)}" placeholder="Nome, como Quinta do Magic" aria-label="Nome do grupo" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>${msg ? `<p role="status">${msg}</p>` : ''}
-      <p>O grupo começa vazio. Depois, envie o código para quem joga com você.</p>`,
-    foot: `<button class="wide" data-act="make" ${busy ? 'disabled' : ''}>${busy ? 'Um instante…' : 'Criar'}</button>` }, async () => {
+  const el = screen({ title: tr`Novo grupo`, upright: true, tint: TINT.paper, back: () => opening ? openTab('grupo') : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(typed)}" placeholder="${tr`Nome, como Quinta do Magic`}" aria-label="${tr`Nome do grupo`}" autocomplete="off" autocorrect="off" enterkeyhint="done"></div>${msg ? `<p role="status">${msg}</p>` : ''}
+      <p>${tr`O grupo começa vazio. Depois, envie o código para quem joga com você.`}</p>`,
+    foot: `<button class="wide" data-act="make" ${busy ? 'disabled' : ''}>${busy ? tr`Um instante…` : tr`Criar`}</button>` }, async () => {
     const title = $('input', el).value.trim();
-    if (!title) return createPage({ msg: 'Dê um nome ao grupo.' });
+    if (!title) return createPage({ msg: tr`Dê um nome ao grupo.` });
     createPage({ typed: title, busy: true });
     try { const g = await Grupos.create(title); welcome(g.id); } catch (e) { createPage({ typed: title, msg: failed(e) }); }
   });
@@ -1182,30 +1183,30 @@ function groupPage(msg = '') {
   if (msg) told = { msg, t: Date.now() }; else if (Date.now() - told.t < 6000) msg = told.msg;
   const g = Grupo, code = g.sync.code; if (!code) return groupsPage();
   const busy = g.status === 'busy', left = Object.keys(g.sync.dirty).length, me = g.me(), list = g.roster(), boss = g.isOwner(), loose = Grupos.all.local.list().length;
-  const now = { ok: 'Tudo sincronizado.', busy: 'Sincronizando…', wait: 'Aguardando.', offline: `Sem internet. ${left ? 'O que falta será enviado depois.' : ''}`, error: 'A sincronização falhou. Tente de novo.' }[g.status];
-  const el = screen({ title: 'Grupo', upright: true, tint: TINT.paper, back: () => opening ? groupTab() : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(g.title())}" aria-label="Nome do grupo" ${boss ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
+  const now = { ok: tr`Tudo sincronizado.`, busy: tr`Sincronizando…`, wait: tr`Aguardando.`, offline: tr`Sem internet. ${left ? tr`O que falta será enviado depois.` : ''}`, error: tr`A sincronização falhou. Tente de novo.` }[g.status];
+  const el = screen({ title: tr`Grupo`, upright: true, tint: TINT.paper, back: () => opening ? groupTab() : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(g.title())}" aria-label="${tr`Nome do grupo`}" ${boss ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
       <div class="code">${g.pretty(code)}</div><p class="turnLine">${msg || now}</p>
-      ${opening ? '' : `${me ? '' : `<div class="group">${linkRow('data-act="who"', 'Dizer quem sou eu')}</div>`}
-      <h2>Jogadores</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? 'você' : '', p.owner ? 'criador' : ''].filter(Boolean).join(', '), p)).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div>`}
-      ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', 'Unir jogadores repetidos')}</div>` : boss ? '' : `<div class="group">${g.hasOwner() ? linkRow('data-act="claim"', 'Tenho o código do dono') : !list.some(p => p.owner) || me && me.owner ? linkRow('data-act="own"', 'Fui eu que criei o grupo') : ''}</div>`.replace('<div class="group"></div>', '')}
-      ${boss && g.sync.key ? `<h2>Código do dono</h2><div class="group">${linkRow('data-act="mykey"', g.pretty(g.sync.key), 'Copiar', '', 'copy')}</div><p>Só para você. Guarde este código: ele devolve o controle do grupo se você trocar de celular.</p>` : ''}
-      ${boss && loose ? `<div class="group">${linkRow('data-act="bring" data-sure="Trazer para o grupo?" data-why="As partidas salvas sem grupo passam a ser deste, e todos do grupo veem." data-yes="Trazer" data-calm="1"', `Trazer ${loose} ${loose > 1 ? 'partidas' : 'partida'} sem grupo`)}</div>` : ''}
-      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, 'Sincronizar agora')}${linkRow('data-act="leave" data-sure="Sair do grupo?" data-why="Ele some deste aparelho. Os dados continuam no grupo, e dá para voltar com o código." data-yes="Sair"', 'Sair do grupo')}</div>
-      <p>Quem tem o código do grupo entra, vê tudo e salva partidas novas. Só o dono edita e apaga.</p>`,
-    foot: `<button class="wide" data-act="share">${navigator.share ? 'Enviar convite' : 'Copiar convite'}</button>` }, async b => {
+      ${opening ? '' : `${me ? '' : `<div class="group">${linkRow('data-act="who"', tr`Dizer quem sou eu`)}</div>`}
+      <h2>${tr`Jogadores`}</h2><div class="group">${list.map(p => linkRow(`data-who="${p.id}"`, esc(p.name), [me && p.id === me.id ? tr`você` : '', p.owner ? tr`criador` : ''].filter(Boolean).join(', '), p)).join('')}${linkRow('data-act="new"', tr`Adicionar jogador`, '', '', 'plus')}</div>`}
+      ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', tr`Unir jogadores repetidos`)}</div>` : boss ? '' : `<div class="group">${g.hasOwner() ? linkRow('data-act="claim"', tr`Tenho o código do dono`) : !list.some(p => p.owner) || me && me.owner ? linkRow('data-act="own"', tr`Fui eu que criei o grupo`) : ''}</div>`.replace('<div class="group"></div>', '')}
+      ${boss && g.sync.key ? `<h2>${tr`Código do dono`}</h2><div class="group">${linkRow('data-act="mykey"', g.pretty(g.sync.key), tr`Copiar`, '', 'copy')}</div><p>${tr`Só para você. Guarde este código: ele devolve o controle do grupo se você trocar de celular.`}</p>` : ''}
+      ${boss && loose ? `<div class="group">${linkRow(`data-act="bring" data-sure="${tr`Trazer para o grupo?`}" data-why="${tr`As partidas salvas sem grupo passam a ser deste, e todos do grupo veem.`}" data-yes="${tr`Trazer`}" data-calm="1"`, tr`Trazer ${loose} ${loose > 1 ? tr`partidas` : tr`partida`} sem grupo`)}</div>` : ''}
+      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, tr`Sincronizar agora`)}${linkRow(`data-act="leave" data-sure="${tr`Sair do grupo?`}" data-why="${tr`Ele some deste aparelho. Os dados continuam no grupo, e dá para voltar com o código.`}" data-yes="${tr`Sair`}"`, tr`Sair do grupo`)}</div>
+      <p>${tr`Quem tem o código do grupo entra, vê tudo e salva partidas novas. Só o dono edita e apaga.`}</p>`,
+    foot: `<button class="wide" data-act="share">${navigator.share ? tr`Enviar convite` : tr`Copiar convite`}</button>` }, async b => {
     const act = b.dataset.act, home = () => { Grupos.use(g.id); groupPage(); };
     if (b.dataset.who) return playerPage(b.dataset.who, home);
     if (act === 'who') return whoPage(home);
     if (act === 'new') return enlist(el, home);
     if (act === 'merge') return mergePage([], null, home);
-    if (act === 'bring') { g.bring(Grupos.all.local); return groupPage('Partidas trazidas para o grupo.'); }
+    if (act === 'bring') { g.bring(Grupos.all.local); return groupPage(tr`Partidas trazidas para o grupo.`); }
     if (act === 'claim') return claimPage(home);
-    if (act === 'mykey') { try { await navigator.clipboard.writeText(g.pretty(g.sync.key)); groupPage('Código do dono copiado.'); } catch (e) { /* segue na tela */ } return; }
+    if (act === 'mykey') { try { await navigator.clipboard.writeText(g.pretty(g.sync.key)); groupPage(tr`Código do dono copiado.`); } catch (e) { /* segue na tela */ } return; }
     if (act === 'own') { g.sync.made = true; if (me) g.setMe(me.id); g.store(); g.run(); return groupPage(); }
-    if (act === 'share') return shareCode(g, () => groupPage('Convite copiado.'));
+    if (act === 'share') return shareCode(g, () => groupPage(tr`Convite copiado.`));
     if (act === 'sync') return g.run();
     if (act === 'leave') {
-      if (Object.keys(g.sync.dirty).length) { await g.run(); if (Object.keys(g.sync.dirty).length) return groupPage('Há dados que ainda não foram enviados. Conecte-se à internet antes de sair.'); }
+      if (Object.keys(g.sync.dirty).length) { await g.run(); if (Object.keys(g.sync.dirty).length) return groupPage(tr`Há dados que ainda não foram enviados. Conecte-se à internet antes de sair.`); }
       Grupos.leave(g.id); save(); return opening ? openTab('grupo') : groupsPage();
     }
   });
@@ -1218,26 +1219,26 @@ function groupPage(msg = '') {
 Space.onChange = (news, g) => {
   const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.veil', layer); // não interrompe quem digita ou confirma
   if (typing) return;
-  if (at === 'Grupos' && news) return groupsPage();
+  if (at === tr`Grupos` && news) return groupsPage();
   if (g !== Grupo) return;
-  if (at === 'Grupo') groupPage();
+  if (at === tr`Grupo`) groupPage();
   else if (at === 'aba-lista') groupMenu();
   else if (at === 'aba-grupo') groupTab();
   else if (news && (at === 'Histórico' || at === 'Estatísticas')) historyPage();
-  else if (news && at === 'Partida' && Grupo.games[seen.id]) matchPage(seen.id, seen.back);
+  else if (news && at === tr`Partida` && Grupo.games[seen.id]) matchPage(seen.id, seen.back);
   else if (news && at === 'Bardo') homePage();
-  else if (news && at === 'Jogadores') settings('nomes');
+  else if (news && at === tr`Jogadores`) settings('nomes');
 };
 
 /* ---------- Sentar jogadores: um toque ocupa o primeiro lugar sem nome, outro toque libera ---------- */
 const seatOf = p => cfg.players.findIndex((q, i) => i < state.count && Grupo.key(q.name) === Grupo.key(p.name));
 const freeSeat = () => cfg.players.findIndex((q, i) => i < state.count && !q.name.trim());
-const spaceChips = () => !Grupos.ids.length ? '' : `<div class="friends" role="group" aria-label="Grupo da partida">${[...Grupos.ids, 'local'].map(id => `<button class="plain" data-space="${id}" aria-pressed="${id === matchSpace()}">${esc(Grupos.all[id].title())}</button>`).join('')}</div>`;
+const spaceChips = () => !Grupos.ids.length ? '' : `<div class="friends" role="group" aria-label="${tr`Grupo da partida`}">${[...Grupos.ids, 'local'].map(id => `<button class="plain" data-space="${id}" aria-pressed="${id === matchSpace()}">${esc(Grupos.all[id].title())}</button>`).join('')}</div>`;
 // Quem está em cada lugar, com a partida em andamento: a mesma escolha da tela inicial. A vida fica no lugar; mudam a pessoa, a cor e o comandante
 function placePage(i) {
   Grupos.use(matchSpace());
   const again = () => { saveCfg(); save(); build(); update(); placePage(i); };
-  const el = screen({ title: name(i), key: 'Lugar', upright: true, tint: color(i), back: () => settings('nomes'), body: `${DRAWERS.place(i)}<p>A vida continua no lugar. Mudam a pessoa, a cor e o comandante.</p>` }, b => {
+  const el = screen({ title: name(i), key: 'Lugar', upright: true, tint: color(i), back: () => settings('nomes'), body: `${DRAWERS.place(i)}<p>${tr`A vida continua no lugar. Mudam a pessoa, a cor e o comandante.`}</p>` }, b => {
     const d = b.dataset;
     if (d.act === 'deck') return commanderPage({ who: name(i), tint: color(i), now: seatCards(i), decks: () => { const p = Grupo.find(cfg.players[i].name); return p ? Decks.ready(p.id) : []; } }, list => { state.cmds = { ...state.cmds, [i]: list }; again(); });
     if (d.act === 'new') return newcomer(el, i, again);
@@ -1270,12 +1271,12 @@ function skipIdle() { // o tempo parado não conta como tempo de jogo
 function resume() {
   bring(paused); skipIdle(); keepPaused(null); opening = false; toTable();
 }
-const whenLeft = t => { const day = d => new Date(d).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return `${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
-const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : ''}<small>${whenLeft(lastTime(paused.state))}, ${duration(paused.ms)} de jogo</small><div class="legend">${paused.lives.map((v, i) => `<span style="--c:${paused.players[i].color}">${esc(brief(paused.players[i].name.trim()) || 'Jogador ' + (i + 1))} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div></div>`;
+const whenLeft = t => { const day = d => new Date(d).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return `${n === 0 ? tr`Hoje` : n === 1 ? tr`Ontem` : new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}, ${new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}`; };
+const pausedCard = title => `<div class="paused">${title ? `<b>${title}</b>` : ''}<small>${tr`${whenLeft(lastTime(paused.state))}, ${duration(paused.ms)} de jogo`}</small><div class="legend">${paused.lives.map((v, i) => `<span style="--c:${paused.players[i].color}">${esc(brief(paused.players[i].name.trim()) || tr`Jogador ` + (i + 1))} <b>${String(v).replace('-', '−')}</b></span>`).join('')}</div></div>`;
 function launch() { opening = false; state.live = true; state.waiting = cfg.draw; state.startedAt = Date.now(); save(); toTable(); if (cfg.sound) { tune(); greet(); mood(situation()); } }
 function askPaused() {
-  screen({ title: 'Partida em aberto', upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>Antes de começar outra, salve o resultado desta ou descarte.</p>`,
-    foot: `<button class="wide" data-act="save">Salvar o resultado</button><button class="wide dark" data-act="drop" data-sure="Descartar a partida em aberto?" data-why="Ela não entra no histórico, e a nova começa em seguida.">Descartar</button>` }, b => {
+  screen({ title: tr`Partida em aberto`, upright: true, tint: TINT.dice, back: homePage, body: `${pausedCard()}<p>${tr`Antes de começar outra, salve o resultado desta ou descarte.`}</p>`,
+    foot: `<button class="wide" data-act="save">${tr`Salvar o resultado`}</button><button class="wide dark" data-act="drop" data-sure="${tr`Descartar a partida em aberto?`}" data-why="${tr`Ela não entra no histórico, e a nova começa em seguida.`}">${tr`Descartar`}</button>` }, b => {
     if (b.dataset.act === 'drop') { keepPaused(null); return launch(); }
     const next = snapshot(); bring(paused); keepPaused(null); opening = false;
     draft = next; finishPage(alive().length === 1 ? alive()[0] : null);
@@ -1308,24 +1309,25 @@ async function keepCopy() {
 function readCopy(tell) {
   const box = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
   box.onchange = async () => {
-    const f = box.files[0]; if (!f) return; const n = f.size < 3e7 ? Grupos.unpack(await f.text()) : null; if (!n) return tell('Este arquivo não é uma cópia do Bardo.');
-    const say = (k, one, many) => `${k} ${k === 1 ? one : many}`; tell(n.games || n.people ? `Pronto: ${say(n.games, 'partida', 'partidas')} e ${say(n.people, 'jogador', 'jogadores')} a mais, em Sem grupo.` : 'Tudo o que há neste arquivo já estava aqui.');
+    const f = box.files[0]; if (!f) return; const n = f.size < 3e7 ? Grupos.unpack(await f.text()) : null; if (!n) return tell(tr`Este arquivo não é uma cópia do Bardo.`);
+    const say = (k, one, many) => `${k} ${k === 1 ? one : many}`; tell(n.games || n.people ? tr`Pronto: ${say(n.games, tr`partida`, tr`partidas`)} e ${say(n.people, tr`jogador`, tr`jogadores`)} a mais, em Sem grupo.` : tr`Tudo o que há neste arquivo já estava aqui.`);
   };
   box.click();
 }
 
 /* ---------- Ajustes ---------- */
-const HOLD = [[0, 'Nada', ''], [5, 'De 5 em 5', ''], [10, 'De 10 em 10', '']];
-const ZEROS = [['dim', 'Discretos', 'Só um ponto na cor do oponente'], ['show', 'Com número', 'Todos os zeros à vista'], ['hide', 'Ocultos', 'Aparecem quando saem do zero']];
-const TURNS = [['off', 'Desligado', 'Ninguém precisa passar a vez'], ['count', 'Só passar', 'Conta as rodadas, sem relógio'], ['up', 'Cronômetro', 'Tempo do turno atual'], ['down', 'Regressivo', 'Limite de tempo por turno'], ['total', 'Tempo total', 'Soma de cada jogador na partida']];
+const HOLD = [[0, tr`Nada`, ''], [5, tr`De 5 em 5`, ''], [10, tr`De 10 em 10`, '']];
+const ZEROS = [['dim', tr`Discretos`, tr`Só um ponto na cor do oponente`], ['show', tr`Com número`, tr`Todos os zeros à vista`], ['hide', tr`Ocultos`, tr`Aparecem quando saem do zero`]];
+const TURNS = [['off', tr`Desligado`, tr`Ninguém precisa passar a vez`], ['count', tr`Só passar`, tr`Conta as rodadas, sem relógio`], ['up', tr`Cronômetro`, tr`Tempo do turno atual`], ['down', tr`Regressivo`, tr`Limite de tempo por turno`], ['total', tr`Tempo total`, tr`Soma de cada jogador na partida`]];
+const LANGS = [['', tr`O do aparelho`], ['pt', 'Português'], ['en', 'English']]; // cada idioma no próprio idioma, para quem precisa achar o seu
 const titleOf = (list, v) => list.find(o => o[0] === v)[1];
 
 const goRow = (to, label, value, ic) => `<button class="line" data-to="${to}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}</span><em>${value}</em>${icon('go')}</button>`;
 const switchRow = (key, label, note, ic) => `<button class="line" role="switch" aria-checked="${cfg[key]}" data-toggle="${key}">${ic ? icon(ic).replace('"ic"', '"ic lead"') : ''}<span>${label}${note ? `<small>${note}</small>` : ''}</span><i class="switch"></i></button>`;
 function moreRows() {
   const n = Grupo.list().length;
-  return goRow('grupos', 'Grupos', Grupos.ids.length > 1 ? `${Grupos.ids.length} grupos` : Grupos.ids.length ? esc(Grupos.all[Grupos.ids[0]].title()) : 'Nenhum', 'people')
-    + goRow('estatisticas', 'Estatísticas', '', 'stats') + goRow('historico', 'Histórico', n ? `${n} ${n > 1 ? 'partidas' : 'partida'}` : 'Vazio', 'hist');
+  return goRow('grupos', tr`Grupos`, Grupos.ids.length > 1 ? tr`${Grupos.ids.length} grupos` : Grupos.ids.length ? esc(Grupos.all[Grupos.ids[0]].title()) : tr`Nenhum`, 'people')
+    + goRow('estatisticas', tr`Estatísticas`, '', 'stats') + goRow('historico', tr`Histórico`, n ? `${n} ${n > 1 ? tr`partidas` : tr`partida`}` : tr`Vazio`, 'hist');
 }
 function goTo(to) {
   if (to === 'ajuda') return Ajuda.open();
@@ -1343,31 +1345,33 @@ function settings(where = 'lista') {
   const seg = (attr, list, on) => `<div class="seg" style="--n:${list.length}">${list.map(n => `<button ${attr} data-v="${n}" aria-pressed="${n === on}">${n}</button>`).join('')}</div>`;
   const dots = cfg.players.slice(0, state.count).map(p => `<u style="background:${p.color}"></u>`).join('');
 
-  const facing = [[-1, 'Não girar', ''], ...panels.map((_, i) => [i, name(i), ''])];
+  const facing = [[-1, tr`Não girar`, ''], ...panels.map((_, i) => [i, name(i), ''])];
   const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
-    menu: () => ['Menu virado para', '<p>A lira e as telas do menu abrem viradas para o lugar escolhido.</p>' + choose('menuTo', facing)],
-    lista: () => ['Ajustes', `<div class="group"><button class="line match" data-to="perfil">${Grupos.self ? `${banner({ id: '', ...Grupos.self })}<span>${esc(Grupos.self.name)}<small>Meu perfil, em todos os grupos</small></span>` : `${icon('person').replace('"ic"', '"ic lead"')}<span>Criar meu perfil<small>Nome, estandarte e tema</small></span>`}${icon('go')}</button></div>` + [
-      ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people')]]),
-      ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
-      ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + (opening ? go('copia', 'Cópia de segurança', '', 'copy') : '') + go('ajuda', 'Como usar', '', 'help')]
-    ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
-    mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
-    nomes: () => ['Jogadores', `${Grupos.ids.length ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<div class="group">${panels.map((_, i) => { const p = Grupo.find(cfg.players[i].name);
-      return `<button class="line match" data-place="${i}">${p ? banner({ ...p, color: color(i), two: color(i) === arms(p).color ? arms(p).two : arms(p).color, ins: arms(p).ins }) : `<u class="dot" style="background:${color(i)}"></u>`}<span>${name(i)}<small>${seatCards(i).length ? esc(Cartas.named(seatCards(i))) : 'Sem comandante'}</small></span>${icon('go')}</button>`; }).join('')}</div>`],
-    turnos: () => ['Turnos e tempo', choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>Minutos por turno</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
-    som: () => ['Trilha sonora', `<p>A orquestra responde a cada jogada e compõe uma música única no fim da partida.</p><h2>Volume</h2>${choose('sound', [[0, 'Desligada', ''], [1, 'Baixa', ''], [2, 'Normal', '']])}
-      ${navigator.audioSession ? `<div class="group">${toggle('loud', 'Tocar no modo silencioso', 'Pausa a música de outros apps')}</div>` : '<p>No iPhone, a chave de silencioso também corta este som.</p>'}`],
-    copia: () => ['Cópia de segurança', `<p>${Grupos.ids.length ? 'Os grupos já ficam guardados na internet. A cópia leva o que só existe neste aparelho: o seu perfil, os jogadores e as partidas sem grupo.' : 'Sem grupo, tudo fica só neste aparelho. Guarde um arquivo com o seu perfil, os jogadores e as partidas para não perder nada ao trocar de celular.'}</p><div class="group">${linkRow('data-act="export"', 'Guardar uma cópia', '', '', 'share')}${linkRow('data-act="import"', 'Restaurar de um arquivo', '', '', 'down')}</div><p class="copied" role="status"></p>`],
-    segurar: () => ['Segurar + ou −', choose('hold', HOLD)],
-    zeros: () => ['Contadores zerados', choose('zeros', ZEROS)]
+    menu: () => [tr`Menu virado para`, `<p>${tr`A lira e as telas do menu abrem viradas para o lugar escolhido.`}</p>` + choose('menuTo', facing)],
+    lista: () => [tr`Ajustes`, `<div class="group"><button class="line match" data-to="perfil">${Grupos.self ? `${banner({ id: '', ...Grupos.self })}<span>${esc(Grupos.self.name)}<small>${tr`Meu perfil, em todos os grupos`}</small></span>` : `${icon('person').replace('"ic"', '"ic lead"')}<span>${tr`Criar meu perfil`}<small>${tr`Nome, estandarte e tema`}</small></span>`}${icon('go')}</button></div>` + [
+      ...(opening ? [] : [[tr`Esta partida`, 'dice', go('mesa', tr`Formato da mesa`, currentLayout().name, 'table') + go('nomes', tr`Jogadores`, dots, 'people')]]),
+      ...(opening ? [] : [[tr`Grupos e histórico`, 'paper', moreRows()]]), // sem partida, são abas
+      [tr`Na mesa`, 'start', go('turnos', tr`Turnos e tempo`, titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', tr`Pauta`, tr`Uma corda por jogador, com cada jogada`, 'staff') + toggle('askOut', tr`Perguntar ao eliminar`, tr`Vida, veneno ou 21 de comandante`, 'skull') + go('segurar', tr`Segurar + ou −`, titleOf(HOLD, cfg.hold), 'finger') + go('zeros', tr`Contadores zerados`, titleOf(ZEROS, cfg.zeros), 'zeros')],
+      [tr`Aplicativo`, 'time', go('som', tr`Trilha sonora`, [tr`Desligada`, tr`Baixa`, tr`Normal`][cfg.sound], 'note') + go('menu', tr`Menu virado para`, faced[1], 'turn') + go('idioma', tr`Idioma`, LANGS.find(l => l[0] === langChoice())[1], 'globe') + (opening ? go('copia', tr`Cópia de segurança`, '', 'copy') : '') + go('ajuda', tr`Como usar`, '', 'help')]
+    ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">${tr`Bardo, versão ${VERSION}`}</p>`],
+    mesa: () => [tr`Formato da mesa`, `${tableList()}<p>${tr`Para mudar o número de jogadores ou a vida inicial, comece outra partida.`}</p>`],
+    nomes: () => [tr`Jogadores`, `${Grupos.ids.length ? `<h2>${tr`Grupo da partida`}</h2>${spaceChips()}<h2>${tr`Lugares`}</h2>` : ''}<div class="group">${panels.map((_, i) => { const p = Grupo.find(cfg.players[i].name);
+      return `<button class="line match" data-place="${i}">${p ? banner({ ...p, color: color(i), two: color(i) === arms(p).color ? arms(p).two : arms(p).color, ins: arms(p).ins }) : `<u class="dot" style="background:${color(i)}"></u>`}<span>${name(i)}<small>${seatCards(i).length ? esc(Cartas.named(seatCards(i))) : tr`Sem comandante`}</small></span>${icon('go')}</button>`; }).join('')}</div>`],
+    turnos: () => [tr`Turnos e tempo`, choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>${tr`Minutos por turno`}</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
+    som: () => [tr`Trilha sonora`, `<p>${tr`A orquestra responde a cada jogada e compõe uma música única no fim da partida.`}</p><h2>${tr`Volume`}</h2>${choose('sound', [[0, tr`Desligada`, ''], [1, tr`Baixa`, ''], [2, tr`Normal`, '']])}
+      ${navigator.audioSession ? `<div class="group">${toggle('loud', tr`Tocar no modo silencioso`, tr`Pausa a música de outros apps`)}</div>` : `<p>${tr`No iPhone, a chave de silencioso também corta este som.`}</p>`}`],
+    copia: () => [tr`Cópia de segurança`, `<p>${Grupos.ids.length ? tr`Os grupos já ficam guardados na internet. A cópia leva o que só existe neste aparelho: o seu perfil, os jogadores e as partidas sem grupo.` : tr`Sem grupo, tudo fica só neste aparelho. Guarde um arquivo com o seu perfil, os jogadores e as partidas para não perder nada ao trocar de celular.`}</p><div class="group">${linkRow('data-act="export"', tr`Guardar uma cópia`, '', '', 'share')}${linkRow('data-act="import"', tr`Restaurar de um arquivo`, '', '', 'down')}</div><p class="copied" role="status"></p>`],
+    idioma: () => [tr`Idioma`, `<div class="group" role="radiogroup">${LANGS.map(([v, t]) => `<button class="line" role="radio" aria-checked="${v === langChoice()}" data-lang="${v}"><span>${t}</span>${v === langChoice() ? icon('check') : ''}</button>`).join('')}</div>`],
+    segurar: () => [tr`Segurar + ou −`, choose('hold', HOLD)],
+    zeros: () => [tr`Contadores zerados`, choose('zeros', ZEROS)]
   };
   const [title, body] = pages[where](), root = where === 'lista';
-  const area = { mesa: 'dice', nomes: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time', copia: 'time' }[where]; // a cor da seção de onde veio
+  const area = { mesa: 'dice', nomes: 'dice', turnos: 'start', som: 'time', segurar: 'start', zeros: 'start', menu: 'time', idioma: 'time', copia: 'time' }[where]; // a cor da seção de onde veio
   const el = screen({ title, body, upright: where === 'nomes', mark: 'gear', tint: TINT[area || 'gear'], back: root ? opening ? () => openTab() : null : () => { settings(); }, exit: () => { toTable(); } }, b => {
     const d = b.dataset;
     if (d.to) return goTo(d.to);
+    if (d.lang !== undefined) return d.lang === langChoice() ? null : setLang(d.lang);
     if (d.act === 'export') return keepCopy();
     if (d.act === 'import') return readCopy(msg => { if (el.isConnected) $('.copied', el).textContent = msg; });
     if (d.place) return placePage(+d.place);
@@ -1434,7 +1438,7 @@ function announce(i) {
   panels.forEach((p, j) => p.classList.toggle('lit', i === j));
   const el = panels[i];
   el.classList.add('winner');
-  $('.inner', el).insertAdjacentHTML('beforeend', `<div class="starts" role="status"><span>${name(i)}</span><b>${first ? 'COMEÇA' : 'SORTEADO'}</b><small>${first ? 'Toque para jogar' : 'Toque para voltar'}</small></div>`);
+  $('.inner', el).insertAdjacentHTML('beforeend', `<div class="starts" role="status"><span>${name(i)}</span><b>${first ? tr`COMEÇA` : tr`SORTEADO`}</b><small>${first ? tr`Toque para jogar` : tr`Toque para voltar`}</small></div>`);
   fitBanner(el);
   const shownAt = Date.now();
   layer.onclick = () => {
@@ -1448,9 +1452,9 @@ function announce(i) {
 
 let rolls = [], sidesNow = 20; // as rolagens ficam enquanto o app estiver aberto
 function dice() {
-  const label = n => n === 2 ? 'Moeda' : 'd' + n, say = r => r.sides === 2 ? ['Cara', 'Coroa'][r.v - 1] : r.v, all = [4, 6, 8, 10, 12, 20, 100, 2];
-  const el = screen({ title: 'Dados', mark: 'dice', body: `<button class="result" data-act="roll"><canvas></canvas></button><p class="say" role="status"></p><div class="rolls" aria-label="Rolagens anteriores"></div>`,
-    foot: `<div class="seg" style="--n:4">${all.map(n => `<button data-sides="${n}">${label(n)}</button>`).join('')}</div><button class="wide dark" data-act="draw">${canPick() ? 'Rolar para ver quem começa' : 'Sortear um jogador'}</button>` }, b => {
+  const label = n => n === 2 ? tr`Moeda` : 'd' + n, say = r => r.sides === 2 ? [tr`Cara`, tr`Coroa`][r.v - 1] : r.v, all = [4, 6, 8, 10, 12, 20, 100, 2];
+  const el = screen({ title: tr`Dados`, mark: 'dice', body: `<button class="result" data-act="roll"><canvas></canvas></button><p class="say" role="status"></p><div class="rolls" aria-label="${tr`Rolagens anteriores`}"></div>`,
+    foot: `<div class="seg" style="--n:4">${all.map(n => `<button data-sides="${n}">${label(n)}</button>`).join('')}</div><button class="wide dark" data-act="draw">${canPick() ? tr`Rolar para ver quem começa` : tr`Sortear um jogador`}</button>` }, b => {
     if (b.dataset.act === 'draw') {
       if (!canPick()) { close(); return drawStarter(); }
       state.waiting = true; state.starter = null; save(); update(); return toTable();
@@ -1461,7 +1465,7 @@ function dice() {
   const canvas = $('canvas', el), text = $('.say', el);
   const show = past => {
     el.querySelectorAll('[data-sides]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sides === sidesNow));
-    $('.result', el).setAttribute('aria-label', `Rolar ${label(sidesNow)}`);
+    $('.result', el).setAttribute('aria-label', tr`Rolar ${label(sidesNow)}`);
     $('.rolls', el).innerHTML = past.slice(0, 6).map(r => `<span style="--c:${Dados.COLOR[r.sides]}"><b>${say(r)}</b>${r.sides === 2 ? '' : `<small>${label(r.sides)}</small>`}</span>`).join('');
   };
   const roll = () => {
@@ -1471,8 +1475,8 @@ function dice() {
     Dados.play(canvas, now.sides, now.v, { done: () => { text.textContent = now.sides === 2 ? say(now) : `${label(now.sides)}: ${now.v}`; } });
   };
   show(rolls);
-  text.textContent = 'Toque no dado para rolar';
-  document.fonts.load('900 40px Numeros', '0123456789').then(() => { if (text.textContent.startsWith('Toque')) Dados.play(canvas, sidesNow, sidesNow === 2 ? 1 : sidesNow, { still: true }); });
+  const hint = text.textContent = tr`Toque no dado para rolar`;
+  document.fonts.load('900 40px Numeros', '0123456789').then(() => { if (text.textContent === hint) Dados.play(canvas, sidesNow, sidesNow === 2 ? 1 : sidesNow, { still: true }); });
   new ResizeObserver(() => Dados.redraw(canvas)).observe(canvas);
 }
 
@@ -1480,20 +1484,20 @@ function describe(e) {
   const sign = e.n > 0 ? '+' : '−', abs = Math.abs(e.n), who = e.p === null || e.p === undefined ? '' : name(e.p);
   const ab = e.type === 'cmd' && hasTwo(e.from) || e.type === 'tax' && hasTwo(e.p) ? ' ' + 'AB'[e.k || 0] : '';
   switch (e.type) {
-    case 'life': return { badge: sign + abs, title: `${who} ${e.n > 0 ? 'ganhou' : 'perdeu'} ${abs} de vida` };
-    case 'cmd': return { badge: (e.n > 0 ? '−' : '+') + abs, title: e.n > 0 ? `${name(e.from)} atacou ${who}` : `Correção de dano em ${who}`, kind: 'Dano de comandante' + ab };
-    case 'tax': return { badge: sign + abs, title: `${who}: ${sign}${abs} de taxa${ab}` };
-    case 'group': return { badge: '−' + abs, title: e.targets.includes(e.p) ? `Todos perderam ${abs}` : `Oponentes de ${who} perderam ${abs}`, kind: e.gain ? `${who} ganhou ${e.gain}` : '' };
-    case 'mark': return { badge: glyph(e.mark), title: e.p === null ? `Ninguém com ${e.mark === 'monarch' ? 'a coroa' : 'a iniciativa'}` : `${who} ${e.mark === 'monarch' ? 'virou monarca' : 'tomou a iniciativa'}` };
-    case 'day': return { badge: e.v ? glyph(e.v === 'night' ? 'moon' : 'sun') : '–', title: { day: 'Virou dia', night: 'Virou noite' }[e.v] || 'Ciclo de dia e noite encerrado' };
-    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? 'caiu' : 'voltou ao jogo'}` };
-    case 'turn': return { badge: e.round, title: `Vez de ${who}`, kind: 'Rodada ' + e.round };
-    case 'reset': return { badge: '0', title: `${who} zerou storm e mana` };
-    case 'blessing': return { badge: sign, title: `${who} ${e.n > 0 ? 'recebeu' : 'perdeu'} a bênção da cidade` };
-    default: return { badge: sign + abs, title: `${who}: ${sign}${abs} de ${COUNTERS[e.type].name.toLowerCase()}` };
+    case 'life': return { badge: sign + abs, title: tr`${who} ${e.n > 0 ? tr`ganhou` : tr`perdeu`} ${abs} de vida` };
+    case 'cmd': return { badge: (e.n > 0 ? '−' : '+') + abs, title: e.n > 0 ? tr`${name(e.from)} atacou ${who}` : tr`Correção de dano em ${who}`, kind: tr`Dano de comandante` + ab };
+    case 'tax': return { badge: sign + abs, title: tr`${who}: ${sign}${abs} de taxa${ab}` };
+    case 'group': return { badge: '−' + abs, title: e.targets.includes(e.p) ? tr`Todos perderam ${abs}` : tr`Oponentes de ${who} perderam ${abs}`, kind: e.gain ? tr`${who} ganhou ${e.gain}` : '' };
+    case 'mark': return { badge: glyph(e.mark), title: e.p === null ? tr`Ninguém com ${e.mark === 'monarch' ? tr`a coroa` : tr`a iniciativa`}` : `${who} ${e.mark === 'monarch' ? tr`virou monarca` : tr`tomou a iniciativa`}` };
+    case 'day': return { badge: e.v ? glyph(e.v === 'night' ? 'moon' : 'sun') : '–', title: { day: tr`Virou dia`, night: tr`Virou noite` }[e.v] || tr`Ciclo de dia e noite encerrado` };
+    case 'out': return { badge: e.v ? glyph('skull') : '↩', title: `${who} ${e.v ? tr`caiu` : tr`voltou ao jogo`}` };
+    case 'turn': return { badge: e.round, title: tr`Vez de ${who}`, kind: tr`Rodada ` + e.round };
+    case 'reset': return { badge: '0', title: tr`${who} zerou storm e mana` };
+    case 'blessing': return { badge: sign, title: tr`${who} ${e.n > 0 ? tr`recebeu` : tr`perdeu`} a bênção da cidade` };
+    default: return { badge: sign + abs, title: tr`${who}: ${sign}${abs} de ${COUNTERS[e.type].name.toLowerCase()}` };
   }
 }
-const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`; };
+const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? tr`agora` : m < 60 ? tr`há ${m} min` : tr`há ${Math.floor(m / 60)} h`; };
 
 /* ---------- Pauta: a partida entre os painéis ----------
    Uma corda por jogador, do lado em que ele está sentado. Cada nota é uma mudança de vida; os momentos
@@ -1625,14 +1629,14 @@ function drawCord() {
   cord.className = y ? '' : 'flat';
   cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${measure}${strings}${loose ? `<svg class="loose">${loose}</svg>` : ''}${notes}`;
   cordSize = list.length;
-  cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? 'jogadas' : 'jogada'}` : 'Nenhuma jogada');
+  cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? tr`jogadas` : tr`jogada`}` : tr`Nenhuma jogada`);
 }
 
 /* scrub: { pos: índice em cordEvents, drag, hold: ponto do toque na lupa, removed: lista antes de remover } */
 function lensRange(n) { const size = Math.min(scrub.size || 7, n); return { size, start: Math.max(0, Math.min(n - size, scrub.pos - 3)) }; }
 function showReplay() {
   if (!$('.replay', layer)) {
-    open('<div class="replay"><div class="lens"></div><div class="card" role="dialog" aria-label="Jogada"></div></div>');
+    open(`<div class="replay"><div class="lens"></div><div class="card" role="dialog" aria-label="${tr`Jogada`}"></div></div>`);
     bindScrub($('.replay', layer));
   }
   const root = $('.replay', layer), box = $('.card', root), glass = $('.lens', root), { list, marks } = cordMarks(), ev = state.events, u = unit, a = area(), rot = menuRot();
@@ -1642,8 +1646,8 @@ function showReplay() {
     panels.forEach(p => p.classList.remove('dimmed'));
     glass.hidden = true;
     box.style.setProperty('--c', '#fff');
-    box.innerHTML = `<div class="top"><div><b>Jogada removida</b><small>A mesa já foi recalculada</small></div></div>
-      <div class="acts"><button data-act="restore">Restaurar</button><button class="main" data-nav="exit">Voltar à mesa</button></div>`;
+    box.innerHTML = `<div class="top"><div><b>${tr`Jogada removida`}</b><small>${tr`A mesa já foi recalculada`}</small></div></div>
+      <div class="acts"><button data-act="restore">${tr`Restaurar`}</button><button class="main" data-nav="exit">${tr`Voltar à mesa`}</button></div>`;
     return;
   }
   const k = list[scrub.pos], e = ev[k], d = describe(e);
@@ -1674,13 +1678,13 @@ function showReplay() {
   const later = ev.some((x, n) => n > k && !x.undone), n = Math.abs(e.n || 0);
   box.style.setProperty('--c', isOut(e) ? '#fff' : hue(e));
   box.innerHTML = `<div class="top"><span class="badge">${d.badge}</span>
-      <div><b${e.undone ? ' class="struck"' : ''}>${d.title}</b><small>${[e.type === 'cmd' ? 'Comandante' : '', e.undone ? 'desfeito' : before !== after ? `vida ${before} → ${after}`.replace(/-/g, '−') : '', ago(e.t)].filter(Boolean).join(', ')}</small></div>
-      <button class="round" data-nav="exit" aria-label="Voltar à mesa">${icon('x')}</button></div>
-    <div class="edit"><button data-act="prev" aria-label="Jogada anterior" ${scrub.pos ? '' : 'disabled'}>${icon('back')}</button>
-      ${e.type === 'out' ? '<div class="none">Sem valor para corrigir</div>' : `<div><button data-act="less" aria-label="Diminuir o valor" ${n > 1 ? '' : 'disabled'}>−</button><b>${n}</b><button data-act="more" aria-label="Aumentar o valor">+</button></div>`}
-      <button data-act="next" aria-label="Próxima jogada" ${scrub.pos < list.length - 1 ? '' : 'disabled'}>${icon('go')}</button></div>
-    <div class="acts"><button data-act="remove">Remover</button>
-      ${e.undone ? '<button class="main" data-act="redo">Refazer até aqui</button>' : `<button class="main" data-act="rewind" ${later ? '' : 'disabled'}>Voltar até aqui</button>`}</div>`;
+      <div><b${e.undone ? ' class="struck"' : ''}>${d.title}</b><small>${[e.type === 'cmd' ? tr`Comandante` : '', e.undone ? tr`desfeito` : before !== after ? tr`vida ${before} → ${after}`.replace(/-/g, '−') : '', ago(e.t)].filter(Boolean).join(', ')}</small></div>
+      <button class="round" data-nav="exit" aria-label="${tr`Voltar à mesa`}">${icon('x')}</button></div>
+    <div class="edit"><button data-act="prev" aria-label="${tr`Jogada anterior`}" ${scrub.pos ? '' : 'disabled'}>${icon('back')}</button>
+      ${e.type === 'out' ? `<div class="none">${tr`Sem valor para corrigir`}</div>` : `<div><button data-act="less" aria-label="${tr`Diminuir o valor`}" ${n > 1 ? '' : 'disabled'}>−</button><b>${n}</b><button data-act="more" aria-label="${tr`Aumentar o valor`}">+</button></div>`}
+      <button data-act="next" aria-label="${tr`Próxima jogada`}" ${scrub.pos < list.length - 1 ? '' : 'disabled'}>${icon('go')}</button></div>
+    <div class="acts"><button data-act="remove">${tr`Remover`}</button>
+      ${e.undone ? `<button class="main" data-act="redo">${tr`Refazer até aqui`}</button>` : `<button class="main" data-act="rewind" ${later ? '' : 'disabled'}>${tr`Voltar até aqui`}</button>`}</div>`;
   // Lugar: a lupa acompanha o dedo e o cartão fica na outra metade da mesa
   const len = (size * 34 + 10) * u, slot = flip ? size - 1 - (scrub.pos - start) : scrub.pos - start;
   let l0 = mark - (22 + slot * 34) * u;
@@ -1796,13 +1800,13 @@ function score(back) {
       const end = row.find(([k]) => state.events[k].p === p && isOut(state.events[k])); if (end) gone[p] = true;
       return `${end && W - 4 - end[1] > 22 ? `<path class="cord loose" transform="translate(${end[1] + 12} ${y(p)})" stroke="${color(p)}" d="M${curl(Math.min(26, W - 16 - end[1]), 3.6).map(q => q.map(v => v.toFixed(1)).join(' ')).join('L')}"/>` : ''}<path class="cord" data-p="${p}" d="M${x0 - 6} ${y(p)}H${end ? end[1] : W - 4}" stroke="${color(p)}"/>`;
     }).join('');
-    return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + ' min' : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
+    return `<svg class="system" viewBox="0 0 ${W} ${H}"><text x="${x0 - 6}" y="9">${row.length ? Math.max(0, Math.round((state.events[row[0][0]].t - start) / 60000)) + tr` min` : ''}${measures[line].filter(([b, bx]) => b.strong && bx <= x0 + 40).slice(-1).map(([b]) => `, R${b.round}`).join('')}</text>
       <svg x="0" y="${24 + (n - 1) * gapY / 2 - size / 2}" width="${size * .8}" height="${size}" viewBox="0 0 100 100" color="#FEC93C">${clef}</svg>${measure}${strings}${notes}</svg>`;
   }).join('');
   let at = 0, on = true, timer = null; const id = ++concert, song = songOf(48); let show = null, from = 0;
-  const el = screen({ title: 'Partitura', mark: 'time', note: song.recorded ? `${song.style} em ${song.tone}: ${song.why}` : 'Na lira, enquanto a orquestra não chega', back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
+  const el = screen({ title: tr`Partitura`, mark: 'time', note: song.recorded ? tr`${song.style} em ${song.tone}: ${song.why}` : tr`Na lira, enquanto a orquestra não chega`, back: () => { hush(); back(); }, exit: () => { hush(); toTable(); }, body: `<div class="score">${systems}</div>`,
     foot: `<div class="now" aria-live="off"><span class="badge"></span><div><b></b><small></small></div><button class="round play" data-act="play"></button></div>` }, () => { on = !on; if (on && at >= list.length) { at = 0; el.querySelectorAll('.played').forEach(q => q.classList.remove('played')); } tell(); if (on) play(); else rest(); });
-  const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); };
+  const now = $('.now', el), tell = () => { $('.play', now).innerHTML = icon(on ? 'pause' : 'play'); $('.play', now).setAttribute('aria-label', on ? tr`Pausar` : tr`Tocar`); };
   // O relógio é o do áudio: cada nota da partitura acende na hora em que a jogada soa
   const rest = () => { clearInterval(timer); if (show) show.stop(); show = null; }, hush = () => { concert++; rest(); };
   const play = () => {
@@ -1823,7 +1827,7 @@ function score(back) {
       if (row !== mark.row) { mark.row = row; const r = [...row.parentNode.children].indexOf(row), hgt = row.clientHeight || row.getBoundingClientRect().height / unit; box.scrollTo({ top: Math.max(0, r * (row.parentNode.scrollHeight / row.parentNode.children.length) - box.clientHeight / 2 + hgt / 2), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
     }
     $('.badge', now).style.setProperty('--c', isOut(e) ? '#fff' : hue(e)); $('.badge', now).innerHTML = d.badge;
-    $('b', now).innerHTML = d.title; $('small', now).textContent = `${at + 1} de ${list.length}`;
+    $('b', now).innerHTML = d.title; $('small', now).textContent = tr`${at + 1} de ${list.length}`;
     at++;
   };
   $('.score', el).onclick = e => { const z = e.target.closest('.note'); if (!z) return; at = list.indexOf(+z.dataset.k); el.querySelectorAll('.played').forEach(q => { if (list.indexOf(+q.dataset.k) >= at) q.classList.remove('played'); }); on = true; tell(); play(); };

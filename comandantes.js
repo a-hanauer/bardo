@@ -30,7 +30,7 @@ const Cartas = (() => {
     if (list.join('').length < 3) return show('short'); show('busy');
     await new Promise(ok => setTimeout(ok, 350)); if (mine !== turn) return;
     let fail = false;
-    for (const q of [`is:commander lang:pt ${list.map(w => `name:/${loose(w)}/`).join(' ')}`, `is:commander lang:en ${list.map(w => `name:${w}`).join(' ')}`]) {
+    for (const q of [`is:commander lang:pt ${list.map(w => `name:/${loose(w)}/`).join(' ')}`, `is:commander lang:en ${list.map(w => `name:${w}`).join(' ')}`].slice(LANG === 'en' ? 1 : 0)) {
       try { const got = await ask(q); if (mine !== turn) return; got.forEach(c => { const old = found[c.n]; found[c.n] = { ...c, p: c.p || (old || {}).p || (known[c.n] || {}).p }; }); } catch (e) { fail = true; }
       if (mine !== turn) return; if (Object.keys(found).length) show('busy');
     }
@@ -91,7 +91,7 @@ const Decks = {
   },
   ready(id) { return this.sort(this.of(id).filter(d => !d.off)).map(d => d.c); },
   /* ---- a ordem das listas ---- */
-  ORDERS: { t: 'Recentes', n: 'Nome', c: 'Cor', w: 'Vitórias' },
+  ORDERS: { t: tr`Recentes`, n: tr`Nome`, c: tr`Cor`, w: tr`Vitórias` },
   order() { return this.ORDERS[cfg.deckSort] ? cfg.deckSort : 't'; },
   turn() { const all = Object.keys(this.ORDERS); cfg.deckSort = all[(all.indexOf(this.order()) + 1) % all.length]; saveCfg(); },
   // Cor: primeiro as de uma cor, na ordem do Magic, depois as de duas, e assim por diante; incolores e desconhecidas no fim

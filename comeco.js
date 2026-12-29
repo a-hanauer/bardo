@@ -1,7 +1,7 @@
 /* O começo da partida: a mesa fica apagada, com um d20 na frente de cada um, enquanto o pessoal se arruma.
    Cada jogador toca no seu painel e rola quando estiver pronto. O maior começa, e as luzes se acendem a partir dele. */
 let fate = null; // { n, rolls, landed, still in, over }
-const fateHint = i => fate.rolls[i] !== null ? (fate.landed.has(i) && fate.rolls[i] === 20 ? '20 natural!' : '') : !fate.in.includes(i) ? '' : fate.in.length < fate.n ? 'Empate! Role de novo' : 'Pronto? Toque para rolar';
+const fateHint = i => fate.rolls[i] !== null ? (fate.landed.has(i) && fate.rolls[i] === 20 ? tr`20 natural!` : '') : !fate.in.includes(i) ? '' : fate.in.length < fate.n ? tr`Empate! Role de novo` : tr`Pronto? Toque para rolar`;
 
 function prelude() {
   if (!state.waiting || opening || $('.fate', table)) return;
@@ -29,7 +29,7 @@ function fateText() {
     const b = $('.fate', p); if (!b) return;
     if ($('b', b).textContent !== tableName(i)) $('b', b).textContent = tableName(i);
     $('small', b).textContent = fateHint(i);
-    b.setAttribute('aria-label', fate.rolls[i] === null ? `${rawName(i)}: rolar o d20` : `${rawName(i)} tirou ${fate.rolls[i]}`);
+    b.setAttribute('aria-label', fate.rolls[i] === null ? tr`${rawName(i)}: rolar o d20` : tr`${rawName(i)} tirou ${fate.rolls[i]}`);
     b.classList.toggle('idle', fate.rolls[i] === null && fate.in.includes(i));
     p.classList.toggle('beaten', !fate.in.includes(i));
   });
@@ -61,7 +61,7 @@ function crown(w) {
   fate.in = [w]; fateText();
   const p = panels[w], b = $('.fate', p);
   p.classList.add('chosen');
-  b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>COMEÇA</b><small><s>com </s><i>${fate.rolls[w]}</i> no ${fate.tied ? 'desempate' : 'dado'}</small></div>`;
+  b.innerHTML = `<div class="starts" role="status"><span>${name(w)}</span><b>${tr`COMEÇA`}</b><small><s>${tr`com`} </s><i>${fate.rolls[w]}</i> ${tr`no ${fate.tied ? tr`desempate` : tr`dado`}`}</small></div>`;
   fitBanner(p);
   Som.dark = false; Som.open();
   const next = setTimeout(() => lights(w), 2000), at = Date.now();

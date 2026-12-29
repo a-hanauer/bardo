@@ -1,8 +1,8 @@
 /* As quatro abas do app fora da partida: Jogar, Estatísticas, Histórico e Grupo. Ajustes fica na engrenagem.
    Com a partida na mesa não há abas: tudo passa pela lira. */
 let tabNow = 'jogar';
-const TABS = [['jogar', 'Jogar', 'cards'], ['estatisticas', 'Estatísticas', 'stats'], ['historico', 'Histórico', 'hist'], ['grupo', 'Grupo', 'people']];
-const navBar = on => `<nav class="nave" aria-label="Seções">${TABS.map(([k, t, i]) => `<button data-tab-to="${k}" ${k === on ? 'aria-current="page"' : ''} aria-label="${t}">${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
+const TABS = [['jogar', tr`Jogar`, 'cards'], ['estatisticas', tr`Estatísticas`, 'stats'], ['historico', tr`Histórico`, 'hist'], ['grupo', tr`Grupo`, 'people']];
+const navBar = on => `<nav class="nave" aria-label="${tr`Seções`}">${TABS.map(([k, t, i]) => `<button data-tab-to="${k}" ${k === on ? 'aria-current="page"' : ''} aria-label="${t}">${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
 function openTab(k = tabNow) {
   tabNow = k; choosing = false; drawer = null; hist.erased = null;
   if (k === 'jogar') return homePage();
@@ -13,13 +13,13 @@ function openTab(k = tabNow) {
    Tocado, a lista toma o lugar do conteúdo; escolhido o grupo, a aba em que a pessoa estava volta com ele. */
 let choosing = false;
 function titlePicker(el) {
-  const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${esc(Grupo.title())}: trocar de grupo"><span>${h.innerHTML}</span>${icon('down')}</button>`;
+  const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${tr`${esc(Grupo.title())}: trocar de grupo`}"><span>${h.innerHTML}</span>${icon('down')}</button>`;
 }
 function groupMenu() {
   choosing = true; drawer = null; Grupos.use(matchSpace());
-  const row = id => `<button class="line" role="radio" aria-checked="${id === Grupo.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${id === 'local' ? 'Só neste aparelho' : people(Grupos.all[id].roster().length)}</small></span>${id === Grupo.id ? icon('check') : ''}</button>`;
-  screen({ title: 'Grupos', key: 'aba-lista', tab: tabNow, upright: true, tint: TINT.paper, body: `<div class="group" role="radiogroup" aria-label="Grupo">${[...Grupos.ids, 'local'].map(row).join('')}</div>
-      <div class="group">${linkRow('data-act="create"', 'Criar um grupo', '', '', 'plus')}${linkRow('data-act="join"', 'Entrar com um código')}</div>` }, b => {
+  const row = id => `<button class="line" role="radio" aria-checked="${id === Grupo.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${id === 'local' ? tr`Só neste aparelho` : people(Grupos.all[id].roster().length)}</small></span>${id === Grupo.id ? icon('check') : ''}</button>`;
+  screen({ title: tr`Grupos`, key: 'aba-lista', tab: tabNow, upright: true, tint: TINT.paper, body: `<div class="group" role="radiogroup" aria-label="${tr`Grupo`}">${[...Grupos.ids, 'local'].map(row).join('')}</div>
+      <div class="group">${linkRow('data-act="create"', tr`Criar um grupo`, '', '', 'plus')}${linkRow('data-act="join"', tr`Entrar com um código`)}</div>` }, b => {
     choosing = false;
     if (b.dataset.open) { chooseSpace(b.dataset.open); hist.span = hist.who = ''; return openTab(); }
     return b.dataset.act === 'create' ? createPage() : groupsPage();
@@ -28,14 +28,14 @@ function groupMenu() {
 function groupTab() {
   if (!Grupos.ids.length) return groupsPage();
   const g = Grupo, shared = !!g.sync.code; g.fresh(); const me = g.me(), list = g.roster();
-  const row = p => `<button class="line match" data-who="${p.id}">${banner(p)}<span>${esc(p.name)}<small>${[me && p.id === me.id ? 'você' : '', p.owner ? 'dono' : '', p.games ? `${p.wins} ${p.wins === 1 ? 'vitória' : 'vitórias'} em ${p.games}` : 'ainda sem partidas'].filter(Boolean).join(', ')}</small></span>${icon('go')}</button>`;
-  const lost = { offline: 'Sem internet. O que mudar aqui será enviado depois.', error: 'A sincronização falhou.' }[g.status];
-  const el = screen({ title: 'Grupo', key: 'aba-grupo', tab: 'grupo', upright: true, tint: TINT.paper,
-    body: `${shared ? me ? '' : `<div class="group">${linkRow('data-act="who"', 'Dizer quem sou eu')}</div>` : '<p>Sem grupo, jogadores e partidas ficam só neste aparelho.</p>'}
-      <h2 class="split">Jogadores${shared ? `<button class="nav invite" data-act="share" aria-label="Convidar para o grupo">${icon('share')}</button>` : ''}</h2><div class="group">${list.map(row).join('')}${linkRow('data-act="new"', 'Adicionar jogador', '', '', 'plus')}</div><p class="copied" role="status"></p>
-      ${shared ? `<div class="group">${linkRow('data-act="info"', 'Detalhes do grupo', g.isOwner() ? 'Você é o dono' : '')}</div>` : ''}${lost ? `<p>${lost}</p>` : ''}` }, b => {
+  const row = p => `<button class="line match" data-who="${p.id}">${banner(p)}<span>${esc(p.name)}<small>${[me && p.id === me.id ? tr`você` : '', p.owner ? tr`dono` : '', p.games ? tr`${p.wins} ${p.wins === 1 ? tr`vitória` : tr`vitórias`} em ${p.games}` : tr`ainda sem partidas`].filter(Boolean).join(', ')}</small></span>${icon('go')}</button>`;
+  const lost = { offline: tr`Sem internet. O que mudar aqui será enviado depois.`, error: tr`A sincronização falhou.` }[g.status];
+  const el = screen({ title: tr`Grupo`, key: 'aba-grupo', tab: 'grupo', upright: true, tint: TINT.paper,
+    body: `${shared ? me ? '' : `<div class="group">${linkRow('data-act="who"', tr`Dizer quem sou eu`)}</div>` : `<p>${tr`Sem grupo, jogadores e partidas ficam só neste aparelho.`}</p>`}
+      <h2 class="split">${tr`Jogadores`}${shared ? `<button class="nav invite" data-act="share" aria-label="${tr`Convidar para o grupo`}">${icon('share')}</button>` : ''}</h2><div class="group">${list.map(row).join('')}${linkRow('data-act="new"', tr`Adicionar jogador`, '', '', 'plus')}</div><p class="copied" role="status"></p>
+      ${shared ? `<div class="group">${linkRow('data-act="info"', tr`Detalhes do grupo`, g.isOwner() ? tr`Você é o dono` : '')}</div>` : ''}${lost ? `<p>${lost}</p>` : ''}` }, b => {
     const d = b.dataset, act = d.act, home = () => { Grupos.use(g.id); groupTab(); };
-    if (act === 'share') return shareCode(g, () => { $('.copied', el).textContent = 'Convite copiado, com o link e o código'; });
+    if (act === 'share') return shareCode(g, () => { $('.copied', el).textContent = tr`Convite copiado, com o link e o código`; });
     if (d.who) return playerPage(d.who, home);
     if (act === 'who') return whoPage(home);
     if (act === 'new') return enlist(el, home);
@@ -43,7 +43,7 @@ function groupTab() {
   });
 }
 // O convite leva o link do app e o código, num texto só: há aplicativos que descartam o texto quando o link vai separado
-const invite = g => `Entre no grupo ${g.title()} no Bardo:\n${Nativo.site}\n\nCódigo: ${g.pretty(g.sync.code)}`;
+const invite = g => tr`Entre no grupo ${g.title()} no Bardo:\n${Nativo.site}\n\nCódigo: ${g.pretty(g.sync.code)}`;
 async function shareCode(g, copied) {
   const text = invite(g);
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); copied(); } } catch (e) { /* a pessoa desistiu */ }

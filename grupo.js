@@ -29,7 +29,7 @@ const Space = {
     if (this.closed) return; // saiu do grupo enquanto sincronizava
     try { localStorage.setItem('bardo.s.' + this.id, JSON.stringify({ people: this.people, games: Object.values(this.games), sync: this.sync })); } catch (e) { /* aparelho sem espaço: segue em memória */ }
   },
-  title() { return (this.games.info || {}).title || (this.sync.code ? 'Grupo ' + this.sync.code.slice(0, 4) : 'Sem grupo'); },
+  title() { return (this.games.info || {}).title || (this.sync.code ? tr`Grupo ` + this.sync.code.slice(0, 4) : tr`Sem grupo`); },
   rename(title) { this.touch('games', { ...this.games.info, id: 'info', title: title.trim().slice(0, 20) }); }, // o nome do grupo viaja junto com as partidas
   mark(kind, id) { if (this.sync.code) this.sync.dirty[kind + '/' + id] = 1; },
   touch(kind, item) { item.u = Date.now(); this[kind === 'players' ? 'people' : 'games'][item.id] = item; this.mark(kind, item.id); this.store(); this.soon(); return item; },
@@ -39,7 +39,7 @@ const Space = {
   find(name) { const k = this.key(name); return Object.values(this.people).find(p => !p.gone && this.key(p.name) === k); },
   // "Jogador 3" é um lugar sem nome, não uma pessoa
   byName(name, color, when) {
-    if (!name.trim() || /^jogador \d$/i.test(name.trim())) return null;
+    if (!name.trim() || NOBODY.test(name.trim())) return null;
     const p = this.find(name), old = !p && Object.values(this.people).find(q => q.gone && this.key(q.name) === this.key(name));
     if (p) return p.id;
     if (old && old.into) return this.real(old.id).id; // nome de alguém que foi unido a outro jogador

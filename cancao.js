@@ -88,20 +88,20 @@ function bindSong() { // chamada pelo app quando a mesa já existe
 
 /* ---------- Compor o próprio tema: uma pauta de quatro batidas, com contratempo e até duas notas juntas ---------- */
 const miniTune = (p, c) => `<svg class="miniTune" viewBox="0 0 52 24" aria-hidden="true">${Trilha.score(withBeat(p)).map(([at, d]) => `<circle cx="${4 + at * 6.2}" cy="${21 - d * 1.500}" r="2.700" fill="${c}"/>`).join('')}</svg>`;
-const SINGER = { violino: 'o violino', trompas: 'a trompa', cellos: 'o violoncelo', oboe: 'o oboé', flauta: 'a flauta', alaude: 'o alaúde', clarineta: 'a clarineta', trompete: 'o trompete' };
+const SINGER = { violino: tr`o violino`, trompas: tr`a trompa`, cellos: tr`o violoncelo`, oboe: tr`o oboé`, flauta: tr`a flauta`, alaude: tr`o alaúde`, clarineta: tr`a clarineta`, trompete: tr`o trompete` };
 function themePage(id, back) {
   const p = Grupo.real(id), me = (Grupo.me() || {}).id === p.id, W = 340, H = 304, X = c => 40 + c * 37, Y = d => H - 36 - d * 19, NOTES = ['1', 'e', '2', 'e', '3', 'e', '4', 'e'];
   const hold = to => me ? Grupos.setSelf(to) : Grupo.edit(p.id, to); // o tema de quem usa o aparelho é parte do perfil
   const deck = Decks.of(p.id).filter(d => d.c && d.c.some(t => Cartas.read(t).c)).sort((a, b) => b.games - a.games)[0], voice = Trilha.cast([deck ? deck.c.map(t => Cartas.read(t).c || '').join('') : ''], 1)[0].voice;
   let notes = p.tune ? Trilha.score(withBeat(p)).map(x => [x[0], x[1]]) : [], timers = [], cursor = null;
-  const el = screen({ title: me ? 'Meu tema' : `Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>Toque na pauta para pôr uma nota, arraste para mudar e toque nela para tirar. Cabem duas ao mesmo tempo.</p>
-    <svg class="loom" viewBox="0 0 ${W} ${H}" role="application" tabindex="0" aria-label="Pauta do tema. Setas movem, Enter põe ou tira a nota">
+  const el = screen({ title: me ? tr`Meu tema` : tr`Tema de ${esc(p.name)}`, tint: p.color, upright: true, back: () => { timers.forEach(clearTimeout); back(); }, body: `<p>${tr`Toque na pauta para pôr uma nota, arraste para mudar e toque nela para tirar. Cabem duas ao mesmo tempo.`}</p>
+    <svg class="loom" viewBox="0 0 ${W} ${H}" role="application" tabindex="0" aria-label="${tr`Pauta do tema. Setas movem, Enter põe ou tira a nota`}">
       ${NOTES.map((n, c) => `${c % 2 ? '' : `<rect class="beat" x="${X(c) - 18}" y="22" width="37" height="${H - 44}" rx="8"/>`}<text class="count${c % 2 ? ' off' : ''}" x="${X(c)}" y="16">${n}</text>`).join('')}<rect class="head" x="0" y="22" width="37" height="${H - 44}" rx="8"/>
       ${[2, 4, 6, 8, 10].map(d => `<path class="staff" d="M14 ${Y(d)}H${W - 10}"/>`).join('')}<g class="notes"></g></svg>
-    ${cfg.sound ? '' : '<p role="status">A trilha sonora está desligada. Ligue em Ajustes para ouvir.</p>'}
-    <div class="pairBtns trio"><button class="sweep" data-act="play">${icon('play')}Ouvir</button><button class="sweep" data-act="win">${icon('flag')}Vitória</button><button class="sweep" data-act="dice">${icon('dice')}Sortear</button></div>
-    <p>Na orquestra, o tema marca ${me ? 'a sua vida, abre a sua vez e se despede se você cai' : 'a vida, abre a vez e se despede de quem cai'}. Na vitória, todos os instrumentos o tocam.${deck ? ` Com ${esc(Cartas.named(deck.c))}, quem costuma cantar é ${SINGER[voice]}.` : ' As cores do comandante escolhem quem canta.'}</p>`,
-    foot: `<button class="wide" data-act="done">Pronto</button><div class="minor"><button data-act="none" data-sure="Apagar o tema?" data-why="Volta a valer a frase sorteada pelo Bardo." data-yes="Apagar">Apagar o tema</button></div>` }, b => {
+    ${cfg.sound ? '' : `<p role="status">${tr`A trilha sonora está desligada. Ligue em Ajustes para ouvir.`}</p>`}
+    <div class="pairBtns trio"><button class="sweep" data-act="play">${icon('play')}${tr`Ouvir`}</button><button class="sweep" data-act="win">${icon('flag')}${tr`Vitória`}</button><button class="sweep" data-act="dice">${icon('dice')}${tr`Sortear`}</button></div>
+    <p>${tr`Na orquestra, o tema marca ${me ? tr`a sua vida, abre a sua vez e se despede se você cai` : tr`a vida, abre a vez e se despede de quem cai`}. Na vitória, todos os instrumentos o tocam.${deck ? tr` Com ${esc(Cartas.named(deck.c))}, quem costuma cantar é ${SINGER[voice]}.` : tr` As cores do comandante escolhem quem canta.`}`}</p>`,
+    foot: `<button class="wide" data-act="done">${tr`Pronto`}</button><div class="minor"><button data-act="none" data-sure="${tr`Apagar o tema?`}" data-why="${tr`Volta a valer a frase sorteada pelo Bardo.`}" data-yes="${tr`Apagar`}">${tr`Apagar o tema`}</button></div>` }, b => {
     const act = b.dataset.act;
     if (act === 'dice') { if (!Som.wake()) { /* sem som, só escreve */ } chance(); keepIt(); draw(); return listen(); }
     if (act === 'play') return notes.length ? listen() : undefined;
@@ -125,7 +125,7 @@ function themePage(id, back) {
       out += `<g data-c="${c}">${[0, 12].filter(d => ds.includes(d)).map(d => `<path class="staff" d="M${x - 17} ${Y(d)}H${x + 17}"/>`).join('')}${l < 8 ? `<path class="stem" d="M${sx} ${up ? Y(lo) : Y(hi)}V${end}"/>` : ''}${l === 1 ? `<path class="stem" d="M${sx} ${end}c1 ${up ? 9 : -9} 12 ${up ? 11 : -11} 9 ${up ? 23 : -23}"/>` : ''}${ds.map(d => { const nx = x + (close && d === (up ? hi : lo) ? (up ? 19 : -19) : 0); return `<ellipse class="note${l >= 4 ? ' open' : ''}" cx="${nx}" cy="${Y(d)}" rx="${l >= 4 ? 9.4 : 10.6}" ry="${l >= 4 ? 6.8 : 8}" transform="rotate(-20 ${nx} ${Y(d)})"/>${[3, 6, 7].includes(l) ? `<circle class="dotted" cx="${nx + 16}" cy="${Y(d) - (d % 2 ? 0 : 6)}" r="2.600"/>` : ''}`; }).join('')}</g>`;
     }
     if (cursor) out += `<ellipse class="cursor" cx="${X(cursor[0])}" cy="${Y(cursor[1])}" rx="14" ry="11"/>`;
-    if (!notes.length) out += `<text class="hint" x="${W / 2 + 4}" y="${Y(6) + 6}">Toque para começar</text>`;
+    if (!notes.length) out += `<text class="hint" x="${W / 2 + 4}" y="${Y(6) + 6}">${tr`Toque para começar`}</text>`;
     box.innerHTML = out; $('.minor', el).hidden = !notes.length;
   };
   const sound = c => { Som.dark = false; notes.filter(n => n[0] === c).forEach(n => Som.pluck(n[1], 0, .7)); };
@@ -170,7 +170,7 @@ function filmPage(back) {
   const W = 720, H = 1280, n = state.count, list = cordEvents().filter(k => !state.events[k].undone), w = champion(), order = path ? path.order : panels.map((_, i) => i);
   let job = null;
   const quit = () => { if (job) job.stop(true); update(); back(); };
-  const el = screen({ title: 'Canção', mark: 'sound', upright: true, back: quit, exit: quit, body: `<canvas class="film" width="${W}" height="${H}"></canvas>`, foot: '<button class="wide" data-act="send" disabled>Gravando</button>' }, () => { if (job && job.file) deliver(job.file); });
+  const el = screen({ title: tr`Canção`, mark: 'sound', upright: true, back: quit, exit: quit, body: `<canvas class="film" width="${W}" height="${H}"></canvas>`, foot: `<button class="wide" data-act="send" disabled>${tr`Gravando`}</button>` }, () => { if (job && job.file) deliver(job.file); });
   const cv = $('.film', el), g = cv.getContext('2d'), btn = $('[data-act=send]', el);
   // Linha do tempo: cada jogada tem a sua hora e o seu lugar na partitura
   const LEAD = 1.1, song = songOf(24);
@@ -187,7 +187,7 @@ function filmPage(back) {
     g.globalAlpha = 1; g.fillStyle = '#17141F'; g.fillRect(0, 0, W, H);
     g.save(); g.translate(48, 72); g.scale(.72, .72); lyre.forEach(q => { if (q.stroke) { g.strokeStyle = '#FEC93C'; g.lineWidth = 4.5; g.stroke(q.d); } else { g.fillStyle = '#FEC93C'; g.fill(q.d); } }); g.restore();
     say('Bardo', 134, 128, '900 56px Titulo,serif', '#EDEFD6');
-    say(new Date(began()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }), 48, 200, '600 28px Bricolage,sans-serif', '#B4AFC2');
+    say(new Date(began()).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }), 48, 200, '600 28px Bricolage,sans-serif', '#B4AFC2');
     // Partitura
     if (end < 1) {
       g.globalAlpha = 1 - end; g.fillStyle = '#221D2E'; g.beginPath(); g.roundRect(48, 360, W - 96, 580, 44); g.fill();
@@ -213,7 +213,7 @@ function filmPage(back) {
     }
     // Fim: quem venceu e as duas últimas quadras
     if (end > 0) {
-      g.globalAlpha = end; const title = w >= 0 ? `${rawName(w)} venceu` : state.result ? 'Empate' : 'A partida continua';
+      g.globalAlpha = end; const title = w >= 0 ? tr`${rawName(w)} venceu` : state.result ? tr`Empate` : tr`A partida continua`;
       say(title, 48, 330, fitText(title, W - 96, 96, '900 Titulo,serif'), w >= 0 ? color(w) : '#EDEFD6');
       if (state.result || w >= 0) versesOn(g, tale.slice(-2), 48, 430, W - 96, 40, 56, 32);
     }
@@ -242,18 +242,18 @@ function filmPage(back) {
     if (!cv.isConnected) return;
     paint(0);
     let rec; const kind = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)), parts = [];
-    try { const film = cv.captureStream(30); tap.stream.getAudioTracks().forEach(a => film.addTrack(a)); rec = new MediaRecorder(film, { ...(kind ? { mimeType: kind } : {}), videoBitsPerSecond: 5e6, audioBitsPerSecond: 160000 }); } catch (e) { tidy(); return fail('Este aparelho não grava vídeo'); }
+    try { const film = cv.captureStream(30); tap.stream.getAudioTracks().forEach(a => film.addTrack(a)); rec = new MediaRecorder(film, { ...(kind ? { mimeType: kind } : {}), videoBitsPerSecond: 5e6, audioBitsPerSecond: 160000 }); } catch (e) { tidy(); return fail(tr`Este aparelho não grava vídeo`); }
     let over = false, raf = 0;
     const stop = gone => { if (over) return; over = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', away); job.dead = !!gone; if (rec.state !== 'inactive') rec.stop(); tidy(); };
-    const away = () => { if (document.visibilityState === 'hidden') { stop(true); fail('Gravação interrompida'); } };
+    const away = () => { if (document.visibilityState === 'hidden') { stop(true); fail(tr`Gravação interrompida`); } };
     document.addEventListener('visibilitychange', away);
     rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
-    rec.onstop = () => { if (job.dead) return; const type = (rec.mimeType || kind || 'video/mp4').split(';')[0]; job.file = new File([new Blob(parts, { type })], 'bardo-cancao.' + (type.includes('webm') ? 'webm' : 'mp4'), { type }); btn.disabled = false; btn.textContent = navigator.canShare && navigator.canShare({ files: [job.file] }) ? 'Enviar' : 'Baixar'; };
+    rec.onstop = () => { if (job.dead) return; const type = (rec.mimeType || kind || 'video/mp4').split(';')[0]; job.file = new File([new Blob(parts, { type })], 'bardo-cancao.' + (type.includes('webm') ? 'webm' : 'mp4'), { type }); btn.disabled = false; btn.textContent = navigator.canShare && navigator.canShare({ files: [job.file] }) ? tr`Enviar` : tr`Baixar`; };
     job.stop = stop; rec.start(1000); show = Som.perform(song, 0, LEAD); const t0 = performance.now();
     const loop = now => {
       if (over) return; if (!cv.isConnected) return stop(true);
       const s = (now - t0) / 1000;
-      paint(s); btn.textContent = `Gravando, faltam ${Math.max(1, Math.ceil(total - s))} s`;
+      paint(s); btn.textContent = tr`Gravando, faltam ${Math.max(1, Math.ceil(total - s))} s`;
       if (s >= total) return stop();
       raf = requestAnimationFrame(loop);
     };

@@ -5,7 +5,15 @@ const Balada = (() => {
   const ONES = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'catorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
   const TENS = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
   const HUNDREDS = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+  const EN_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  function english(n) {
+    if (n < 20) return EN_ONES[n];
+    if (n < 100) return EN_TENS[Math.floor(n / 10)] + (n % 10 ? '-' + EN_ONES[n % 10] : '');
+    return n < 1000 ? EN_ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + english(n % 100) : '') : String(n);
+  }
   function words(n) {
+    if (LANG === 'en') return english(n);
     if (n < 20) return ONES[n];
     if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' e ' + ONES[n % 10] : '');
     if (n === 100) return 'cem';
@@ -13,7 +21,7 @@ const Balada = (() => {
   }
 
   // Cada quadra: [rima, versos]. Duas quadras da mesma balada nunca repetem a rima
-  const V = {
+  const PT = {
     vinte: [
       ['eu', 'Vinte cravado no dado,\na mesa inteira gemeu:\n{s} abriu a partida\ncom a sorte que o dado deu.'],
       ['ao', 'Rolou o dado, e foi vinte:\nninguém pôde dizer não.\n{s} largou na frente\ncom o destino na mão.'],
@@ -223,6 +231,8 @@ const Balada = (() => {
       ['ou', '{v} esperou o instante,\ne o instante enfim chegou:\n{n} em cima de {g},\ne a lira silenciou.']]
   };
 
+  const V = LANG === 'en' ? BALLAD : PT; // as duas têm as mesmas quadras nas mesmas posições: ver ballad.js
+
   /* Os fatos, tirados da partida que está na mesa */
   function facts() {
     const live = state.events.map((e, k) => k).filter(k => !state.events[k].undone && ON_CORD.includes(state.events[k].type));
@@ -269,7 +279,7 @@ const Balada = (() => {
       const free = all.filter(x => !used.has(x.rhyme)), pool = free.length ? free : all, fresh = pool.filter(x => !x.old);
       const rank = fresh.length ? Math.min(...fresh.map(x => x.rank)) : 0, old = Math.min(...pool.map(x => x.old)), list = fresh.length ? fresh.filter(x => x.rank === rank) : pool.filter(x => x.old === old), x = list[dice(list.length)];
       used.add(x.rhyme);
-      const needs = new Set([...V[x.kind][x.k][1].matchAll(/\{(\w)\}/g)].map(m => m[1]));
+      const needs = new Set([...PT[x.kind][x.k][1].matchAll(/\{(\w)\}/g)].map(m => m[1]));
       out.push([x.kind, x.k, ...Object.entries(fill).filter(([z]) => needs.has(z)).map(([z, v]) => z + v)].join('.'));
     };
     // Abertura
@@ -328,7 +338,7 @@ const Balada = (() => {
   }
   // Na tela, cada nome na cor de quem é (nomes já escapados)
   const html = (code, names, colors) => `<div class="ballad">${read(code).map(s => `<p>${s.map(l => l.map(x => x.i === undefined ? x : `<b style="color:${colors[x.i]}">${names[x.i] || "?"}</b>`).join('')).join('<br>')}</p>`).join('')}</div>`;
-  return { facts, write, read, html, words, V };
+  return { facts, write, read, html, words, V, PT };
 })();
 
 /* Epítetos: um título por jogador, tirado do histórico do grupo. Muda quando a história muda */
@@ -350,15 +360,15 @@ const epithets = space => {
   const most = Math.max(0, ...Object.values(all).map(r => r.games)), busy = Object.values(all).filter(r => r.games === most), out = {};
   // Cada título é de uma pessoa só: fica com quem mais merece, e quem perde a disputa concorre ao próximo
   const free = Object.values(all).filter(r => r.games >= 3), share = (n, r) => n / r.games;
-  [['Mão de Ferro', r => r.streak >= 3 && r.streak, r => `${r.streak} vitórias seguidas`],
-    ['Sete Vidas', r => r.lives >= 2 && r.lives, r => `venceu ${r.lives} vezes depois de chegar a 5 de vida ou menos`],
-    ['Coroa Pesada', r => r.games >= 5 && share(r.wins, r) >= .5 && share(r.wins, r), r => `${r.wins} vitórias em ${r.games} partidas`],
-    ['Corda Fina', r => r.first >= 3 && share(r.first, r) >= .4 && share(r.first, r), r => `primeira corda a arrebentar em ${r.first} partidas`],
-    ['Paciência de Pedra', r => r.dry >= 5 && r.dry, r => `${r.dry} partidas à espera da próxima vitória`],
-    ['Braço de Gigante', r => blow && blow.id === r.id && blow.n >= 10 && blow.n, () => `maior golpe do grupo: ${blow.n}`],
-    ['Sombra do Trono', r => r.last >= 3 && r.last, r => `última corda a cair em ${r.last} partidas`],
-    ['Mimo do Dado', r => r.games >= 4 && share(r.starts, r) >= .5 && share(r.starts, r), r => `começou ${r.starts} de ${r.games} partidas`],
-    ['Alma da Taverna', r => r.games >= 5 && busy.length === 1 && busy[0] === r && r.games, () => 'quem mais aparece para jogar']
+  [[tr`Mão de Ferro`, r => r.streak >= 3 && r.streak, r => tr`${r.streak} vitórias seguidas`],
+    [tr`Sete Vidas`, r => r.lives >= 2 && r.lives, r => tr`venceu ${r.lives} vezes depois de chegar a 5 de vida ou menos`],
+    [tr`Coroa Pesada`, r => r.games >= 5 && share(r.wins, r) >= .5 && share(r.wins, r), r => tr`${r.wins} vitórias em ${r.games} partidas`],
+    [tr`Corda Fina`, r => r.first >= 3 && share(r.first, r) >= .4 && share(r.first, r), r => tr`primeira corda a arrebentar em ${r.first} partidas`],
+    [tr`Paciência de Pedra`, r => r.dry >= 5 && r.dry, r => tr`${r.dry} partidas à espera da próxima vitória`],
+    [tr`Braço de Gigante`, r => blow && blow.id === r.id && blow.n >= 10 && blow.n, () => tr`maior golpe do grupo: ${blow.n}`],
+    [tr`Sombra do Trono`, r => r.last >= 3 && r.last, r => tr`última corda a cair em ${r.last} partidas`],
+    [tr`Mimo do Dado`, r => r.games >= 4 && share(r.starts, r) >= .5 && share(r.starts, r), r => tr`começou ${r.starts} de ${r.games} partidas`],
+    [tr`Alma da Taverna`, r => r.games >= 5 && busy.length === 1 && busy[0] === r && r.games, () => tr`quem mais aparece para jogar`]
   ].forEach(([title, worth, why]) => {
     const best = free.filter(r => !out[r.id] && worth(r)).sort((a, b) => worth(b) - worth(a) || b.wins - a.wins || b.games - a.games || (a.id < b.id ? -1 : 1))[0];
     if (best) out[best.id] = { title, why: why(best) };
