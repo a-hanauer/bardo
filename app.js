@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 92; // a mesma do CACHE em sw.js
+const VERSION = 93; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -317,7 +317,8 @@ function layout(moving) {
     const hy = Math.abs(rot) === 180 ? r.top + r.h : rot === 0 ? r.top : my;
     const tight = h < 176, across = (rot === 90 ? cy - my : rot === -90 ? my - cy : rot === 0 ? cx - mx : mx - cx) / k;
     let gap = Math.hypot(hx - cx, hy - cy) / k, shift = 0;
-    if (gap < 90 && tight && w >= 380) { shift = across > 0 ? across - 115 : across + 115; gap = 115; } // painel comprido: o nome anda para o lado da lira
+    const step = across > 0 ? across - 115 : across + 115;
+    if (gap < 90 && tight && w / 2 - Math.abs(step) >= 75) { shift = step; gap = 115; } // se o nome cabe ao lado da lira, anda para lá e o número fica grande
     const near = gap < 90;
     // Nome e contadores têm a linha central à mesma distância das bordas; o número fica no centro exato do painel
     const pad = tight ? 8 : 12, zone = tight ? 28 : 34, air = tight ? 4 : 8, top = near ? 78 : pad + zone / 2; // com a lira perto, o nome desce e livra a ponta da gota
