@@ -38,6 +38,7 @@ private struct Lugar: View {
     var player: PartidaAttributes.Player
     var active: Bool
     var low: Bool
+    var gone: String
 
     var body: some View {
         let color = Color(hex: player.color), ink = player.out ? color : Tinta.ink
@@ -56,7 +57,7 @@ private struct Lugar: View {
         .overlay { if active { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white, lineWidth: 3) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(player.name)
-        .accessibilityValue(player.out ? "fora" : written(player.life))
+        .accessibilityValue(player.out ? gone : written(player.life))
     }
 }
 
@@ -70,7 +71,7 @@ private struct Lugares: View {
             ForEach(rows, id: \.self) { from in
                 HStack(spacing: 6) {
                     ForEach(from..<min(from + columns, n), id: \.self) { i in
-                        Lugar(player: state.players[i], active: state.turn == i && !state.players[i].out, low: rows.count > 1)
+                        Lugar(player: state.players[i], active: state.turn == i && !state.players[i].out, low: rows.count > 1, gone: state.gone ?? "")
                     }
                 }
             }

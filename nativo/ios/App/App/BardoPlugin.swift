@@ -101,7 +101,7 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
         let players = (call.getArray("players", JSObject.self) ?? []).map {
             PartidaAttributes.Player(name: $0["name"] as? String ?? "", color: $0["color"] as? String ?? "#FFFFFF", life: ($0["life"] as? NSNumber)?.intValue ?? 0, out: $0["out"] as? Bool ?? false)
         }
-        let state = PartidaAttributes.ContentState(title: call.getString("title") ?? "", since: Date(timeIntervalSince1970: (call.getDouble("since") ?? 0) / 1000), turn: call.getInt("turn") ?? -1, players: players)
+        let state = PartidaAttributes.ContentState(title: call.getString("title") ?? "", since: Date(timeIntervalSince1970: (call.getDouble("since") ?? 0) / 1000), turn: call.getInt("turn") ?? -1, players: players, gone: call.getString("gone"))
         Task { await PartidaAoVivo.shared.show(state); call.resolve() }
     }
 

@@ -739,5 +739,8 @@ const EN = {
   'Continuar partida': 'Resume game',
   'Começar outra': 'Start another',
   'Começar partida': 'Start game',
-  'Escolha': 'Choice'
+  'Escolha': 'Choice',
+  'bardo-partida.png': 'bardo-game.png',
+  'bardo-noite.png': 'bardo-night.png',
+  'fora': 'out of the game'
 };

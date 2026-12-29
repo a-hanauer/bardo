@@ -137,7 +137,7 @@ async function saveImage(m) {
   });
   if (song) { const verses = Balada.read(song), room = H - 90 - (oy + tall + 50 + (rows > 1 ? 224 : 170) + 90), lead = Math.min(50, room / (verses.length * 4 + (verses.length - 1) * .6)); versesOn(g, verses, 80, oy + tall + 50 + (rows > 1 ? 224 : 170) + 90, W - 160, Math.min(37, lead * .76), lead, lead * .6); }
   text('Bardo', W - 80, H - 50, '900 40px Titulo,serif', '#FEC93C', 'right');
-  return sharePicture(cv, 'bardo-partida.png');
+  return sharePicture(cv, tr`bardo-partida.png`);
 }
 async function sharePicture(cv, name) {
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')), file = new File([blob], name, { type: 'image/png' });
@@ -162,7 +162,7 @@ async function saveNight(list) {
     text(w < 0 ? tr`Empate` : tr`${plain(m, w)} venceu`, L + 44, y + (deck.length ? 60 : 76), '800 40px Bricolage,sans-serif', '#EDEFD6', 'left', W - 260 - tw); if (deck.length) text(Cartas.named(deck), L + 44, y + 100, '600 30px Bricolage,sans-serif', '#B4AFC2', 'left', W - 260 - tw); text(time, R, y + 76, '800 40px Numeros,serif', '#B4AFC2', 'right');
   });
   if (list.length > shown.length) text(tr`e mais ${list.length - shown.length}`, L, body + shown.length * rh + 46, '600 32px Bricolage,sans-serif', '#B4AFC2');
-  text('Bardo', R, H - 50, '900 40px Titulo,serif', '#FEC93C', 'right'); return sharePicture(cv, 'bardo-noite.png');
+  text('Bardo', R, H - 50, '900 40px Titulo,serif', '#FEC93C', 'right'); return sharePicture(cv, tr`bardo-noite.png`);
 }
 
 /* ---------- Estatísticas e Histórico: a mesma página, com o placar ou com as partidas ---------- */
@@ -394,7 +394,7 @@ function rankPage(list, back) {
 /* Os decks de alguém: adicionar e remover. O removido sai da hora de escolher; as partidas dele ficam */
 function decksPage(id, back) {
   const p = Grupo.real(id), all = Decks.sort(Decks.of(p.id).filter(d => !d.off)), here = () => { const y = $('.list', layer).scrollTop; decksPage(id, back); $('.list', layer).scrollTop = y; };
-  const row = (d, k) => `<div class="line deck"><button class="open" data-file="${k}"><span>${esc(Cartas.named(d.c))}<small>${d.games ? tr`${d.wins} ${d.wins === 1 ? tr`vitória` : tr`vitórias`} em ${d.games} ${d.games === 1 ? tr`partida` : 'partidas'}` : tr`Ainda não jogou`}${manaDots(d.c.map(Cartas.read))}</small></span></button><button class="bin" data-bin="${k}" aria-label="${tr`Remover ${esc(Cartas.named(d.c))}`}">${icon('trash')}</button></div>`;
+  const row = (d, k) => `<div class="line deck"><button class="open" data-file="${k}"><span>${esc(Cartas.named(d.c))}<small>${d.games ? tr`${d.wins} ${d.wins === 1 ? tr`vitória` : tr`vitórias`} em ${d.games} ${d.games === 1 ? tr`partida` : tr`partidas`}` : tr`Ainda não jogou`}${manaDots(d.c.map(Cartas.read))}</small></span></button><button class="bin" data-bin="${k}" aria-label="${tr`Remover ${esc(Cartas.named(d.c))}`}">${icon('trash')}</button></div>`;
   const el = screen({ title: tr`Comandantes`, note: esc(p.name), upright: true, tint: p.color, back,
     body: all.length ? `${sortRow(all.length, all.length > 1)}<div class="group">${all.map(row).join('')}</div>` : `<p>${tr`Nenhum deck por aqui. Os comandantes das próximas partidas salvas aparecem sozinhos.`}</p>`,
     foot: `<button class="wide" data-act="add">${tr`Adicionar comandante`}</button>` }, b => {

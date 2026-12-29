@@ -37,7 +37,7 @@ const Nativo = (() => {
   function scene() {
     if (opening || draft || state.result && state.result.at === state.events.length || !state.live && !state.events.length) return null;
     const turn = turnInfo(), first = state.events[0];
-    return { title: turn ? tr`Rodada ${turn.round}` : tr`Partida`, since: state.began || (first ? first.t : state.startedAt), turn: turn ? turn.p : -1,
+    return { title: turn ? tr`Rodada ${turn.round}` : tr`Partida`, since: state.began || (first ? first.t : state.startedAt), turn: turn ? turn.p : -1, gone: tr`fora`,
       players: totals().map((p, i) => ({ name: tableName(i), color: color(i), life: p.life, out: p.out })) };
   }
   function send() {

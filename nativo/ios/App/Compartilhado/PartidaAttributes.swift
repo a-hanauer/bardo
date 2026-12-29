@@ -16,5 +16,7 @@ struct PartidaAttributes: ActivityAttributes {
         /// Lugar de quem joga agora; -1 sem turnos.
         var turn: Int
         var players: [Player]
+        /// O que o VoiceOver diz de quem já caiu, no idioma do app.
+        var gone: String?
     }
 }

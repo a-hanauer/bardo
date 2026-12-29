@@ -22,6 +22,7 @@ Contador de vida para Magic: The Gathering, com foco em Commander. Web app insta
 - **Estandarte:** cada jogador tem duas cores e um símbolo de batalha, criatura ou magia (desenhos próprios). Na mesa vale a cor principal; se estiver em uso, a reserva; e por fim a primeira livre.
 - **Estatísticas:** placar por período, recordes e retrospecto de cada jogador.
 - **Histórico:** partidas agrupadas por noite, gráfico e classificação de cada uma. Só o dono do grupo edita e apaga; quem salvou corrige por 10 minutos.
+- **Idioma:** o app segue o do aparelho: português, ou inglês nos demais. Em Ajustes, Idioma, dá para fixar um. Os textos em inglês estão em `ingles.js` e a balada em `ballad.js`; `node nativo/idioma.mjs` confere se falta algum.
 - **Comandante:** toque no nome, na área do jogador. A busca aceita português e inglês (dados do Scryfall) e lembra os já usados sem internet.
 - **Orquestra:** o som padrão. `trilha.js` lê a partida como história e escolhe uma de dez linguagens (Saga, Órbita, Fissão, Submundo, Seda, Marcha, Peste, Roda, Vigília, Caçada), o tom, a forma e o fim; `cena.js` cuida das reações ao vivo; `gravados.js` toca as gravações.
 - **Partida em aberto:** em Encerrar, "Continuar depois" guarda a partida e volta à abertura. Se a mesa parar no meio, o app também guarda e pergunta se é para continuar, salvar ou descartar.
