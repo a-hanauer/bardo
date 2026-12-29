@@ -7,7 +7,7 @@ const Ajuda = (() => {
   const txt = (x, y, t, s = 12, c = INK, a = 'middle') => `<text x="${x}" y="${y + s * .36}" font-size="${s}" fill="${c}" text-anchor="${a}">${t}</text>`;
   const sym = (k, x, y, s, c = INK) => `<svg x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" viewBox="0 0 24 24"><path d="${GLYPHS[k]}" fill="${c}" fill-rule="evenodd"/></svg>`;
   const line = (k, x, y, s, c) => `<svg x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
-  const lyre = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="#1F1B29"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><svg x="${x - r * .68}" y="${y - r * .72}" width="${r * 1.36}" height="${r * 1.36}" viewBox="0 0 100 100" color="${INK}">${$('#menuBtn svg').innerHTML}</svg>`;
+  const lyre = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="#1F1B29"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><svg x="${x - r * .68}" y="${y - r * .68}" width="${r * 1.36}" height="${r * 1.36}" viewBox="0 0 100 100" color="${INK}">${$('#menuBtn svg').innerHTML}</svg>`;
   const pill = (x, y, t, w, bg = '#fff', c = INK) => box(x - w / 2, y - 12, w, 24, bg, 12) + txt(x, y, t, 12, c);
   const badge = (k, x, y, bg, r = 13) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${bg}"/>${sym(k, x, y, r * 1.25)}`;
   const three = (x, y) => [-9, 0, 9].map(d => `<circle cx="${x + d}" cy="${y}" r="2.600" fill="${INK}"/>`).join('');
