@@ -67,7 +67,6 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: Vibração
 
-    private lazy var hit = UIImpactFeedbackGenerator(style: .light)
     private lazy var blow = UIImpactFeedbackGenerator(style: .heavy)
     private lazy var snap = UIImpactFeedbackGenerator(style: .rigid)
     private lazy var tick = UISelectionFeedbackGenerator()
@@ -77,8 +76,8 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
         let kind = call.getString("kind"), force = CGFloat(call.getDouble("force") ?? 1)
         DispatchQueue.main.async { [self] in
             switch kind {
-            case "hit": hit.impactOccurred(intensity: force); hit.prepare()
-            case "blow": blow.impactOccurred(intensity: force)
+            case "hit", "blow": blow.impactOccurred(intensity: force); blow.prepare()
+            case "gain": snap.impactOccurred(intensity: force); snap.prepare()
             case "tick": tick.selectionChanged(); tick.prepare()
             case "menu": snap.impactOccurred(intensity: force)
             case "turn": turn.impactOccurred(intensity: force)
