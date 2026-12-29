@@ -23,4 +23,5 @@ Para rodar num iPhone de verdade, escolha o time em Signing & Capabilities nos d
 ## Cuidados
 
 - Não mude o endereço interno `capacitor://localhost`: os dados salvos ficam presos a ele.
+- O nome na tela é Warscore, provisório (29 dez 2026); o site segue Bardo. Para voltar ou trocar: `APP` em `idioma.js`, `capacitor.config.json` e os dois `Info.plist`.
 - Os identificadores são `com.ahanauer.bardo` e `com.ahanauer.bardo.partida`. Dá para trocar só até o app ser criado na App Store.

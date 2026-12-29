@@ -7,8 +7,9 @@ const langChoice = () => { try { const v = localStorage.getItem(LANG_KEY); retur
 const LANG = langChoice() || (/^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en');
 const LOCALE = LANG === 'pt' ? 'pt-BR' : /^en/i.test(navigator.language) ? navigator.language : 'en-US', COMMA = LANG === 'pt' ? ',' : '.';
 /* O nome do app mora aqui. Nos textos ele segue escrito Bardo, e tr troca pelo que estiver nesta linha, nos dois idiomas.
-   Fora do JS, trocar também em index.html, manifest.webmanifest, nativo/capacitor.config.json e nos dois Info.plist (App e Partida). */
-const APP = 'Bardo', named = t => t.replaceAll('Bardo', APP);
+   Warscore é o nome provisório do app nativo; o site continua Bardo. Fora do JS, o nome nativo está em nativo/capacitor.config.json
+   e nos dois Info.plist (App e Partida); o do site, em index.html e manifest.webmanifest. */
+const APP = Nativo.on ? 'Warscore' : 'Bardo', named = t => t.replaceAll('Bardo', APP);
 function tr(parts, ...values) {
   const text = LANG === 'en' && EN[parts.reduce((s, p, i) => s + '{' + (i - 1) + '}' + p)];
   return text !== undefined && text !== false ? named(text).replace(/\{(\d)\}/g, (_, i) => values[i]) : parts.map(named).reduce((s, p, i) => s + values[i - 1] + p);
