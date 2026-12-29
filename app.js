@@ -1381,7 +1381,7 @@ function settings(where = 'lista') {
       cfg[d.set] = ['zeros', 'turnMode'].includes(d.set) ? d.v : +d.v;
       update();
     }
-    if (where === 'som' && d.toggle) { tune(); greet(); }
+    if (where === 'som' && d.toggle) { tune(); greet(); } // vale na hora, não só na próxima partida
     saveCfg(); settings(where);
   });
 }
