@@ -912,3 +912,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .page .prose+h2{margin-top:14px}
 .page .prose.legal{font-size:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
 .whole{font-weight:inherit;white-space:nowrap}
+
+/* Abertura (abertura.js): cobre a tela inicial até a mesa aparecer */
+#abertura{position:fixed;inset:0;width:100%;height:100%;z-index:50;touch-action:none}
+#abertura text{font:900 34px Titulo,serif;fill:var(--paper)}
