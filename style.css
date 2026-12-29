@@ -892,12 +892,12 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}
 .side .flow:has(.hoist):has(.person){display:flex;flex-direction:column;gap:12px}
 /* Quem lidera: o cartão é o estandarte deitado, com a costura a 74% */
-.reign{flex:none;position:relative;overflow:hidden;width:100%;min-height:132px;padding:18px 20px;border-radius:28px;display:flex;align-items:center;text-align:left;color:var(--ink);background:linear-gradient(90deg,var(--b1) 74%,var(--b2) 74%)}
-.reign span{position:relative;max-width:calc(74% - 66px);display:grid;gap:4px}
+.reign{flex:none;position:relative;overflow:hidden;width:100%;min-height:132px;padding:18px 20px;border-radius:28px;display:flex;align-items:center;text-align:left;color:var(--ink);background:linear-gradient(90deg,var(--b1) 80%,var(--b2) 80%)}
+.reign span{position:relative;max-width:calc(80% - 56px);display:grid;gap:4px}
 .reign b{font-family:Titulo,serif;font-weight:900;font-size:var(--t5);line-height:1.15;overflow-wrap:anywhere}
 .reign small{font-size:var(--t1);line-height:1.25}
 .reign .now-line{font-weight:800}
-.reign svg:not(.banner){position:absolute;left:calc(74% - 61px);top:50%;width:122px;height:122px;margin-top:-61px;overflow:visible}
+.reign svg:not(.banner){position:absolute;left:calc(80% - 40px);top:50%;width:80px;height:80px;margin-top:-40px;overflow:visible}
 .reign.tied{background:var(--card);color:var(--paper);justify-content:space-between;gap:16px}
 .reign.tied span{max-width:none;min-width:0}
 .reign.tied small{color:var(--muted)}
