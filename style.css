@@ -906,3 +906,9 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .reign.tied i:has(.banner:nth-child(3)) .banner{width:30px;height:36px}
 .records>*{align-content:start}
 .line.match>span{overflow-wrap:anywhere}
+
+/* Texto corrido: Sobre, política e licenças */
+.page .prose{flex:none;padding:0 4px;line-height:1.4;-webkit-user-select:text;user-select:text}
+.page .prose+h2{margin-top:14px}
+.page .prose.legal{font-size:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
+.whole{font-weight:inherit;white-space:nowrap}

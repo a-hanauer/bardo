@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bardo: suporte</title>
+<meta name="theme-color" content="#0E0C13">
+<link rel="icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="paginas.css">
+</head>
+<body>
+<main><h1>Suporte do Bardo</h1><div id="texto"></div><noscript>Ligue o JavaScript para ler esta página.</noscript></main>
+<script src="sobre.js"></script>
+<script>
+document.getElementById('texto').innerHTML = `${Sobre.CONTATO ? `<p>Escreva para <a href="mailto:${Sobre.CONTATO}">${Sobre.CONTATO}</a>. Diga a versão do app, que fica em Ajustes, Sobre o Bardo.</p>` : ''}${Sobre.texto(Sobre.SUPORTE)}<p class="fim">${Sobre.AVISO}</p><p><a href="privacidade.html">Política de privacidade</a></p>`;
+</script>
+</body>
+</html>

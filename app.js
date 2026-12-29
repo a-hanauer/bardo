@@ -71,7 +71,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const table = $('#table'), layer = $('#layer'), cord = $('#cord'), menuBtn = $('#menuBtn'), arrow = $('#arrow');
 
 /* ---------- Estado: tudo é calculado a partir da lista de acontecimentos ---------- */
-const VERSION = 93; // a mesma do CACHE em sw.js
+const VERSION = 94; // a mesma do CACHE em sw.js
 const DEFAULTS = {
   life: 40, hold: 10, zeros: 'dim', askOut: true, draw: true, cord: true, sound: 2, loud: false, turnMode: 'off', turnMin: 5, menuTo: -1, bracket: 0,
   layout: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -915,6 +915,7 @@ Object.assign(ICONS, {
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 01-1-1.800V6a2 2 0 012-2h7.200A2 2 0 0115 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11.500v5M12 7.800h.01"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
 // Cada área do menu tem a sua cor, e a tela dela segue na mesma cor
@@ -1328,6 +1329,7 @@ function moreRows() {
 }
 function goTo(to) {
   if (to === 'ajuda') return Ajuda.open();
+  if (to === 'sobre') return Sobre.open();
   if (to === 'historico' || to === 'estatisticas') { Object.assign(hist, { tab: to === 'historico' ? 'partidas' : 'placar', span: '', who: '' }); return historyPage(); }
   if (to === 'grupos') return groupsPage();
   if (to === 'perfil') return profilePage(() => settings());
@@ -1350,8 +1352,8 @@ function settings(where = 'lista') {
       ...(opening ? [] : [['Esta partida', 'dice', go('mesa', 'Formato da mesa', currentLayout().name, 'table') + go('nomes', 'Jogadores', dots, 'people')]]),
       ...(opening ? [] : [['Grupos e histórico', 'paper', moreRows()]]), // sem partida, são abas
       ['Na mesa', 'start', go('turnos', 'Turnos e tempo', titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', 'Pauta', 'Uma corda por jogador, com cada jogada', 'staff') + toggle('askOut', 'Perguntar ao eliminar', 'Vida, veneno ou 21 de comandante', 'skull') + go('segurar', 'Segurar + ou −', titleOf(HOLD, cfg.hold), 'finger') + go('zeros', 'Contadores zerados', titleOf(ZEROS, cfg.zeros), 'zeros')],
-      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + (opening ? go('copia', 'Cópia de segurança', '', 'copy') : '') + go('ajuda', 'Como usar', '', 'help')]
-    ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('') + `<p class="turnLine">Bardo, versão ${VERSION}</p>`],
+      ['Aplicativo', 'time', go('som', 'Trilha sonora', ['Desligada', 'Baixa', 'Normal'][cfg.sound], 'note') + go('menu', 'Menu virado para', faced[1], 'turn') + (opening ? go('copia', 'Cópia de segurança', '', 'copy') : '') + go('ajuda', 'Como usar', '', 'help') + go('sobre', 'Sobre o Bardo', `versão ${VERSION}`, 'info')]
+    ].map(([t, c, rows]) => `<h2 style="--a:${TINT[c]}">${t}</h2><div class="group" style="--a:${TINT[c]}">${rows}</div>`).join('')],
     mesa: () => ['Formato da mesa', `${tableList()}<p>Para mudar o número de jogadores ou a vida inicial, comece outra partida.</p>`],
     nomes: () => ['Jogadores', `${Grupos.ids.length ? `<h2>Grupo da partida</h2>${spaceChips()}<h2>Lugares</h2>` : ''}<div class="group">${panels.map((_, i) => { const p = Grupo.find(cfg.players[i].name);
       return `<button class="line match" data-place="${i}">${p ? banner({ ...p, color: color(i), two: color(i) === arms(p).color ? arms(p).two : arms(p).color, ins: arms(p).ins }) : `<u class="dot" style="background:${color(i)}"></u>`}<span>${name(i)}<small>${seatCards(i).length ? esc(Cartas.named(seatCards(i))) : 'Sem comandante'}</small></span>${icon('go')}</button>`; }).join('')}</div>`],
