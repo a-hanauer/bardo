@@ -909,4 +909,3 @@ body:has(.menu) #menuBtn{visibility:hidden}
 
 /* Abertura (abertura.js): cobre a tela inicial até a mesa aparecer */
 #abertura{position:fixed;inset:0;width:100%;height:100%;z-index:50;touch-action:none}
-#abertura text{font:900 34px Titulo,serif;fill:var(--paper)}
