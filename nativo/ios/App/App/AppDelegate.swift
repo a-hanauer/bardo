@@ -7,6 +7,13 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// App fechado pela pessoa: o cartão sai junto. A partida fica salva, e o cartão volta quando ela for retomada.
+    func applicationWillTerminate(_ application: UIApplication) {
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { await PartidaAoVivo.shared.end(); done.signal() }
+        _ = done.wait(timeout: .now() + 2)
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,
