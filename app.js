@@ -1885,3 +1885,4 @@ matchSpace();
 Grupos.each(g => g.fresh());
 moveOn(); // partida que ficou presa na vez de quem já caiu
 begin();
+Abertura.play();
