@@ -32,8 +32,8 @@ jobs:
       - name: Telas
         working-directory: nativo/ios/App
         run: |
-          phone=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
-          pad=$(xcrun simctl list devices available | grep -E "iPad" | head -1 | grep -oE "[0-9A-F-]{36}")
+          phone=$(xcrun simctl list devices available | grep -E "iPhone 17 \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          pad=$(xcrun simctl list devices available | grep -E "iPad Air 11" | head -1 | grep -oE "[0-9A-F-]{36}")
           for d in $phone $pad; do
             xcodebuild test-without-building -project App.xcodeproj -scheme Telas -destination "id=$d" -derivedDataPath /tmp/dd > /tmp/test.txt 2>&1 || true
             grep -E "error:|passed|failed|TELA" /tmp/test.txt | head -40 >> "$GITHUB_WORKSPACE/_telas/log.txt"
