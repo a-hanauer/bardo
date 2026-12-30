@@ -113,7 +113,7 @@ const EN = {
   'Errou?': 'Made a mistake?',
   'Abra o menu na lira e toque em Desfazer. Com os turnos ligados, segure a lira para abrir. Para algo mais antigo, use a Pauta.': 'Open the menu on the lyre and tap Undo. With turns on, hold the lyre to open it. For something further back, use the Staff.',
   'Pauta': 'Staff',
-  'Uma corda por jogador, uma nota por mudança de vida. Deslize o dedo para rever, corrigir, remover ou voltar até uma jogada.': 'One string per player, one note per life change. Slide your finger to review, fix, remove or rewind to any play.',
+  'Uma corda por jogador, uma nota por mudança de vida: o ponto é perda, o + é ganho. Deslize o dedo para rever, corrigir, remover ou voltar até uma jogada.': 'One string per player, one note per life change: a dot is a loss, a + is a gain. Slide your finger to review, fix, remove or rewind to any play.',
   'Perda grande': 'Big loss',
   'Ganho grande': 'Big gain',
   'Eliminação': 'Elimination',
