@@ -29,7 +29,7 @@ const Ajuda = (() => {
     desfazer: () => art(box(16, 8, 140, 63, PAPER, 18) + box(164, 8, 140, 63, CARD, 18) + box(16, 79, 140, 63, CARD, 18) + box(164, 79, 140, 63, CARD, 18) + line('undo', 40, 39, 24, INK) + txt(84, 39, 'Desfazer', 13)
       + line('dice', 238, 39, 28, O).replace('stroke-width="2.6"', 'stroke-width="2"').replace('<text', `<text fill="${O}" stroke="none"`) + line('gear', 82, 111, 26, G) + line('flag', 238, 111, 26, R) + `<circle cx="160" cy="75" r="22" fill="#1F1B29"/><circle cx="160" cy="75" r="17" fill="#fff"/>` + line('x', 160, 75, 16, INK) + tap(128, 31)),
     pauta: () => art(box(16, 14, 288, 120, '#0E0C13', 24) + [[O, 44], [B, 64], [G, 84], [R, 104]].map(([c, y]) => `<path d="M26 ${y}H${y === 84 ? 226 : 294}" stroke="${c}" stroke-width="2.500" stroke-linecap="round"/>`).join('')
-      + [[O, 52, 44], [B, 74, 64], [R, 96, 104], [O, 196, 44], [B, 262, 64]].map(([c, x, y]) => `<circle cx="${x}" cy="${y}" r="4.500" fill="${c}"/>`).join('') + `<rect x="116" y="40" width="7" height="68" rx="3.500" fill="#fff"/>` + badge('sword', 150, 64, B) + badge('heart', 182, 104, R) + badge('skull', 226, 84, '#fff')
+      + [[O, 52, 44], [B, 74, 64, 1], [R, 96, 104], [O, 196, 44, 1], [B, 262, 64]].map(([c, x, y, up]) => up ? `<g transform="translate(${x} ${y})">${plusMark(7, 4.2, 1.8, c, '#0E0C13')}</g>` : `<circle cx="${x}" cy="${y}" r="4.500" fill="${c}"/>`).join('') + `<rect x="116" y="40" width="7" height="68" rx="3.500" fill="#fff"/>` + badge('sword', 150, 64, B) + badge('heart', 182, 104, R) + badge('skull', 226, 84, '#fff')
       + drag(70, 130, 180, 0)),
     primeiro: () => art([[16, O, 'Ana', 17], [164, B, 'Caio', 8]].map(([x, c, who, v]) => box(x, 8, 140, 134, '#0E0C13') + txt(x + 70, 26, who, 13, c) + `<path d="M${x + 70} 42l34 19.500v39L${x + 70} 120l-34-19.500v-39z" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>` + num(x + 70, 81, v, 40)).join('') + tap(286, 112)),
     segundo: () => art(txt(160, 20, '+ 2º comandante', 13, MUTED) + box(16, 40, 288, 70, O, 22) + num(48, 75, '−', 26) + num(272, 75, '+', 26) + num(160, 75, 5, 52) + box(16, 118, 288, 26, PAPER, 13) + txt(160, 131, 'Bia: vida 33 → 28', 12) + tap(236, 24)),
@@ -54,7 +54,7 @@ const Ajuda = (() => {
       ['global', 'Dano na mesa inteira', 'Arraste do seu painel até a lira. Também serve para dreno.'],
       ['extras', 'Taxa e marcadores', 'Toque no centro do painel: no número, no nome ou nos três pontos. Em + Extra há veneno, energia, monarca, Anel e outros.'],
       ['desfazer', 'Errou?', 'Abra o menu na lira e toque em Desfazer. Com os turnos ligados, segure a lira para abrir. Para algo mais antigo, use a Pauta.'],
-      ['pauta', 'Pauta', 'Uma corda por jogador, uma nota por mudança de vida. Deslize o dedo para rever, corrigir, remover ou voltar até uma jogada.',
+      ['pauta', 'Pauta', 'Uma corda por jogador, uma nota por mudança de vida: o ponto é perda, o + é ganho. Deslize o dedo para rever, corrigir, remover ou voltar até uma jogada.',
         () => `<div class="keys">${key('sword', B, 'Dano de comandante')}${key('burst', O, 'Perda grande')}${key('heart', R, 'Ganho grande')}${key('skull', '#fff', 'Eliminação')}<span><i class="bar"></i>Dano na mesa inteira</span></div>`]
     ]],
     ['Na partida', [
