@@ -2,7 +2,7 @@
    o que ela guarda e como se junta ao que já existe está em grupo.js (Grupos.signIn, adopt e publish). */
 const Conta = (() => {
   // O cliente iOS do Google, criado no Firebase ao registrar o app (CLIENT_ID, em GoogleService-Info.plist). É público. Vazio: o botão do Google não aparece
-  const GOOGLE = '';
+  const GOOGLE = '306130311940-2p973ol4r2h44847f1883so8a830kgfc.apps.googleusercontent.com';
   const KINDS = { apple: ['Apple', 'apple.com'], google: ['Google', 'google.com'] };
   // As marcas seguem as regras de cada uma: a da Apple numa cor só, a do Google com as quatro, as duas sobre branco
   const MARK = {
