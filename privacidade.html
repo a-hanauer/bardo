@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bardo: política de privacidade</title>
+<meta name="theme-color" content="#0E0C13">
+<link rel="icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="paginas.css">
+</head>
+<body>
+<main><h1>Política de privacidade do Bardo</h1><div id="texto"></div><noscript>Ligue o JavaScript para ler esta página.</noscript></main>
+<script src="sobre.js"></script>
+<script>
+document.title = `${Sobre.APP}: política de privacidade`; document.querySelector('h1').textContent = `Política de privacidade do ${Sobre.APP}`;
+document.getElementById('texto').innerHTML = `<p>Vale desde ${Sobre.DATA}.</p>${Sobre.texto(Sobre.POLITICA())}<p><a href="suporte.html">Suporte</a></p>`;
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
    Cada grupo é um espaço separado, com jogadores, partidas e código próprios. O espaço 'local' é o "Sem grupo":
    fica só no aparelho. `Grupo` é sempre o espaço que está sendo mostrado; `Grupos` cuida da coleção. */
 const NAME = 24; // letras no nome de um jogador
+const REMOVED = 'Jogador removido'; // o nome que fica nas partidas de quem apagou os dados. É gravado no grupo: não muda com o idioma
 const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const Space = {
   // Estes valores são públicos por natureza; quem protege os dados são as regras do banco
@@ -40,7 +41,7 @@ const Space = {
   // "Jogador 3" é um lugar sem nome, não uma pessoa
   byName(name, color, when) {
     if (!name.trim() || /^jogador \d$/i.test(name.trim())) return null;
-    const p = this.find(name), old = !p && Object.values(this.people).find(q => q.gone && this.key(q.name) === this.key(name));
+    const p = this.find(name), old = !p && Object.values(this.people).find(q => q.gone && !this.erased(q) && this.key(q.name) === this.key(name));
     if (p) return p.id;
     if (old && old.into) return this.real(old.id).id; // nome de alguém que foi unido a outro jogador
     if (old) { this.people[old.id] = { ...old, gone: false, u: Date.now() }; this.mark('players', old.id); return old.id; } // quem volta a jogar reaparece na lista
@@ -111,6 +112,28 @@ const Space = {
     return before;
   },
   undoMerge(before) { before.forEach(p => this.touch('players', { gone: false, into: undefined, owner: false, ...p })); },
+  /* ---- quem apagou os dados: a ficha fica vazia, com outro nome, e as partidas apontam para ela ---- */
+  forgotten() { return this.erased(this.sync.me && this.real(this.sync.me)); }, // a pessoa daqui já saiu, mas a exclusão parou no meio
+  erased: p => !!p && !!p.gone && p.name === REMOVED,
+  // Troca o nome também dentro das partidas. O banco só aceita isso do dono (ou de quem acabou de salvar): o aparelho dele termina o serviço ao sincronizar
+  scrub() {
+    Object.values(this.games).filter(g => g.names && (this.edits(g.id) || !this.hasOwner())).forEach(g => {
+      const names = g.names.map((n, i) => g.ids[i] && this.erased(this.real(g.ids[i])) ? REMOVED : n);
+      if (names.some((n, i) => n !== g.names[i])) { this.games[g.id] = { ...g, names, u: Date.now() }; this.mark('games', g.id); }
+    });
+  },
+  // Tira do grupo quem usa este aparelho, com os cadastros que foram unidos ao dele. Só termina quando o banco confirma
+  async forget() {
+    const wait = async () => { while (this.busy) await new Promise(ok => setTimeout(ok, 100)); await this.run(); };
+    await wait(); if (this.status === 'offline') throw this.error || new Error('offline'); // sem internet, nada muda: a pessoa ainda pode desistir
+    const me = this.me();
+    if (me) {
+      Object.values(this.people).filter(p => (this.real(p.id) || {}).id === me.id).map(p => p.id).forEach(id => { const p = this.people[id]; this.people[id] = { id, name: REMOVED, color: p.color, gone: true, ...(p.into ? { into: p.into } : {}), u: Date.now() }; this.mark('players', id); });
+      this.sync.was = null; this.scrub(); this.store(); await wait();
+    }
+    const left = Object.keys(this.sync.dirty).some(k => { const [kind, id] = k.split('/'); return kind === 'players' ? this.erased(this.people[id]) : ((this.games[id] || {}).names || []).includes(REMOVED) && this.edits(id); });
+    if (left || this.status === 'offline') throw this.error || new Error('offline');
+  },
   remove(id) { const p = this.people[id]; if (p) this.touch('players', { ...p, gone: true }); },
   roster() { const s = this.stats(), mine = (this.me() || {}).id; return Object.values(this.people).filter(p => !p.gone).map(p => ({ ...p, ...(s[p.id] || { games: 0, wins: 0, last: 0 }) })).sort((a, b) => (b.id === mine) - (a.id === mine) || b.last - a.last || a.name.localeCompare(b.name)); },
 
@@ -186,7 +209,7 @@ const Space = {
     try {
       const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0, refused = false;
       for (const kind of ['players', 'games']) news += await this.pull(kind, base, auth);
-      this.unify(); await this.guard(); await this.seal(base, auth);
+      this.unify(); this.scrub(); await this.guard(); await this.seal(base, auth);
       const todo = Object.keys(this.sync.dirty);
       for (let i = 0; i < todo.length; i += 100) {
         const part = todo.slice(i, i + 100), sent = {};
@@ -336,6 +359,15 @@ const Grupos = {
     this.all[id].closed = true; delete this.all[id]; this.ids = this.ids.filter(x => x !== id); this.store();
     try { localStorage.removeItem('bardo.s.' + id); } catch (e) { /* nada a apagar */ }
     this.use('local');
+  },
+  // Apaga os dados da pessoa: primeiro nos grupos, depois a conta anônima, e por fim a memória. Devolve se a conta foi apagada
+  async forget() {
+    for (const id of this.ids) await this.all[id].forget();
+    let account = true;
+    if (this.auth.token || this.auth.refresh) try { await Space.call('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + Space.api, { idToken: await Space.token() }); } catch (e) { if (!e.status || e.status >= 500) throw e; account = /USER_NOT_FOUND/.test(e.info); }
+    Object.values(this.all).forEach(g => { g.closed = true; clearTimeout(g.timer); });
+    this.ids = []; this.auth = {}; this.self = null; this.all = {}; this.use(this.open('local').id); this.all.local.closed = true;
+    return account;
   },
   each(f) { this.ids.forEach(id => f(this.all[id])); }
 };

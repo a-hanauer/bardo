@@ -1,0 +1,12 @@
+/* Páginas públicas de privacidade e suporte. Ficam fora do style.css, que trava a rolagem para a mesa */
+@font-face{font-family:Bricolage;font-weight:600;font-display:swap;src:url(fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Titulo;font-weight:900;font-display:swap;src:url(fonts/fraunces-latin-900.woff2) format("woff2")}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0E0C13;color:#B4AFC2;font:600 17px/1.4 Bricolage,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:40px 20px 56px}
+h1,h2{font-family:Titulo,serif;font-weight:900;line-height:1.15;color:#EDEFD6}
+h1{font-size:26px;margin-bottom:16px}
+h2{font-size:21px;margin:32px 0 10px}
+p+p{margin-top:10px}
+.fim{margin-top:32px}
+a{color:#EDEFD6}

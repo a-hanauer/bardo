@@ -1,6 +1,6 @@
-const CACHE = 'bardo-v99';
+const CACHE = 'bardo-v100';
 const SOUNDS = 'sons-bardo-1'; // as gravações mudam pouco: ficam guardadas à parte, na primeira vez que tocam
-const FILES = ['./', 'index.html', 'style.css', 'timbres.js', 'comandantes.js', 'historico.js', 'abas.js', 'abertura.js', 'som.js', 'gravados.js', 'trilha.js', 'cena.js', 'ajuda.js', 'dados.js', 'comeco.js', 'inicio.js', 'musica.js', 'balada.js', 'cancao.js', 'estandarte.js', 'grupo.js', 'app.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'style.css', 'timbres.js', 'comandantes.js', 'historico.js', 'abas.js', 'abertura.js', 'sobre.js', 'paginas.css', 'privacidade.html', 'suporte.html', 'fonts/LICENSE.txt', 'som.js', 'gravados.js', 'trilha.js', 'cena.js', 'ajuda.js', 'dados.js', 'comeco.js', 'inicio.js', 'musica.js', 'balada.js', 'cancao.js', 'estandarte.js', 'grupo.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-512.png',
   'fonts/bricolage-grotesque-latin-600-normal.woff2', 'fonts/bricolage-grotesque-latin-800-normal.woff2', 'fonts/fraunces-latin-900.woff2'];
 

@@ -46,7 +46,11 @@ A mesa se ajusta a celulares pequenos, dobráveis e tablets. Se a tela girar, ca
 
 Settings → Pages → Deploy from a branch → `main` / `(root)`.
 
-A fonte Bricolage Grotesque é distribuída sob a licença em `fonts/LICENSE.txt`.
+As fontes Bricolage Grotesque e Fraunces são distribuídas sob a licença em `fonts/LICENSE.txt`.
+
+## Privacidade e suporte
+
+O texto da política, o contato e as perguntas de suporte moram em `sobre.js`. O app, `privacidade.html` e `suporte.html` (endereços usados na App Store) leem dele. Mudou o que o app guarda ou envia, mude o texto e a data. As duas páginas precisam continuar no ar mesmo que a versão web saia.
 
 ## Som gravado
 
