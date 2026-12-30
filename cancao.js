@@ -204,7 +204,9 @@ function filmPage(back) {
         const seal = (cy, fill, ic, r = 25) => { g.fillStyle = fill; g.beginPath(); g.arc(nx, cy, r * pop, 0, 7); g.fill(); g.save(); g.translate(nx - 16.8 * pop, cy - 16.8 * pop); g.scale(1.4 * pop, 1.4 * pop); g.fillStyle = '#14121A'; g.fill(new Path2D(GLYPHS[ic]), 'evenodd'); g.restore(); };
         if (o.e.type === 'group') { const ys = o.e.targets.map(y), a = Math.min(...ys), b = Math.max(...ys), r = (o.e.n >= 7 ? 22 : 9) * pop; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(nx - r, a - r, 2 * r, b - a + 2 * r, r); g.fill(); return; }
         const [p, v] = effects(o.e)[0], ic = keyIcon(o.e, v); if (ic) return seal(y(p), ic === 'skull' ? '#fff' : color(p), ic);
-        g.fillStyle = color(p); g.beginPath(); g.arc(nx, y(p), (Math.abs(v) >= 4 ? 14 : 10) * pop, 0, 7); g.fill();
+        const heavy = Math.abs(v) >= 4;
+        if (v > 0) { g.save(); g.translate(nx, y(p)); g.scale(pop, pop); [[4, '#221D2E'], [0, color(p)]].forEach(([edge, c]) => { g.fillStyle = c; g.fill(new Path2D(plus((heavy ? 20 : 16) + edge, (heavy ? 11 : 9) + 2 * edge))); }); return g.restore(); }
+        g.fillStyle = color(p); g.beginPath(); g.arc(nx, y(p), (heavy ? 14 : 10) * pop, 0, 7); g.fill();
       });
       g.restore();
       // A jogada da vez

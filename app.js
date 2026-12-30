@@ -1538,6 +1538,9 @@ const isOut = e => e.type === 'out' && e.v;
 const effects = e => e.type === 'life' ? [[e.p, e.n]] : e.type === 'cmd' ? [[e.p, -e.n]]
   : e.type === 'group' ? [...e.targets.map(t => [t, -e.n]), ...(e.gain ? [[e.p, e.gain]] : [])] : [[e.p, 0]];
 const keyIcon = (e, n) => isOut(e) ? 'skull' : e.type === 'group' ? (e.n >= 7 ? 'burst' : '') : e.type === 'cmd' && n <= -6 ? 'sword' : n <= -7 ? 'burst' : n >= 6 ? 'heart' : '';
+// Ganho pontual é um + (lê-se igual de qualquer lado da mesa); perda pontual é o ponto. a: metade do braço, w: espessura
+const plus = (a, w) => `M${-a} ${-w / 2}H${-w / 2}V${-a}H${w / 2}V${-w / 2}H${a}V${w / 2}H${w / 2}V${a}H${-w / 2}V${w / 2}H${-a}Z`;
+const plusMark = (a, w, edge, fill, back) => `<path d="${plus(a + edge, w + 2 * edge)}" fill="${back}"/><path d="${plus(a, w)}" fill="${fill}"/>`;
 const weight = e => isOut(e) ? 999 : Math.max(...effects(e).map(x => Math.abs(x[1])));
 const hue = e => e.type === 'group' ? '#fff' : color(e.p); // dano global não é de ninguém: branco
 
@@ -1555,9 +1558,15 @@ function barLines(room, wTurn, wRound) {
   return [];
 }
 function cordMarks() {
+  // Em partida longa, junta mais as jogadas antigas até cada nota ter espaço para se ler se é ponto ou +
+  let few = 86, all = groupMarks(few);
+  while (all.step < 7 * unit && all.cap > 8) all = groupMarks(few = all.cap - 3);
+  return all;
+}
+function groupMarks(few) {
   const list = cordEvents(), ev = state.events, u = unit, wT = 7 * u, wR = 11 * u;
   const bars = barLines(path.len * .35, wT, wR), len = path.len - bars.reduce((n, b) => n + (b.strong ? wR : wT), 0);
-  const cap = Math.max(8, Math.min(86, Math.floor(len / (8 * u)))), solo = list.length <= cap ? list.length : Math.round(cap * .35);
+  const cap = Math.max(8, Math.min(few, Math.floor(len / (8 * u)))), solo = list.length <= cap ? list.length : Math.round(cap * .35);
   const old = list.length - solo, size = Math.max(1, Math.ceil(old / (cap - solo || 1))), bins = [];
   for (let k = 0; k < old; k += size) bins.push([k, Math.min(old, k + size) - 1]);
   for (let k = old; k < list.length; k++) bins.push([k, k]);
@@ -1575,7 +1584,7 @@ function cordMarks() {
   const barsUntil = k => { while (next < bars.length && bars[next].k < k) { const b = bars[next++], s = b.strong ? wR : wT; b.at = along(d + s / 2); d += s; } };
   marks.forEach(m => { barsUntil(list[m.a]); const s = m.key ? slot : step; m.at = along(d + s / 2); m.size = s; d += s; });
   barsUntil(Infinity);
-  return { list, marks, bars };
+  return { list, marks, bars, step, cap };
 }
 const laneAt = p => (reach() - staffWidth() / 2 + 10 + path.order.indexOf(p) * laneGap()) * unit;
 function drawCord() {
@@ -1585,7 +1594,7 @@ function drawCord() {
   const put = (at, c, l, t) => y ? `top:${at - l / 2}px;left:${c - t / 2}px;height:${l}px;width:${t}px` : `left:${at - l / 2}px;top:${c - t / 2}px;width:${l}px;height:${t}px`;
   const grew = list.length > cordSize && viewAt === null, last = marks[marks.length - 1], hit = grew && last ? effects(ev[list[last.b]]).map(x => x[0]) : [];
   const out = situation().players.map(p => p.out);
-  let notes = '';
+  let notes = '', under = '';
   const chord = (at, e, big, cls) => { // atravessa, de uma vez, as cordas de quem levou
     const c = e.targets.map(lane), a = Math.min(...c), z = Math.max(...c);
     return `<i class="chord${big ? ' key' : ''}${cls}" style="${put(at, (a + z) / 2, (big ? 21 : 6) * u, z - a + (big ? 21 : 9) * u)};background:${e.undone ? '#6F6884' : '#fff'}">${big ? glyph('burst') : ''}</i>`;
@@ -1604,9 +1613,13 @@ function drawCord() {
       const [e, n, j] = seen[p], k = m.key && j === m.top ? keyIcon(e, n) : '', c = lane(+p);
       if (e.type === 'out' && !k) continue;
       if (k) notes += `<i class="key${isNew}" style="${put(at, c, 21 * u, 21 * u)};background:${k === 'skull' ? '#fff' : color(+p)}">${glyph(k)}</i>`;
-      else {
-        const t = (e.undone ? 3 : Math.abs(n) >= 4 ? 8 : 6) * u;
-        notes += `<i class="${isNew}" style="${put(at, c, e.undone ? t : Math.min(t, Math.max(4 * u, m.size)), t)};background:${e.undone ? '#6F6884' : color(+p)}${n > 0 ? ';opacity:.7' : ''}"></i>`;
+      else if (n > 0 && !e.undone) {
+        const big = n >= 4, a = Math.min(big ? 6 : 4.75, Math.max(3.3, m.size / u / 2 - .25)), w = Math.min(big ? 3.4 : 2.8, a * .65);
+        const cross = (k, d, fill) => `<i class="${k}" style="${put(at, c, 2 * a * u, 2 * a * u)}"><svg viewBox="${-a} ${-a} ${2 * a} ${2 * a}"><path d="${d}" fill="${fill}"/></svg></i>`;
+        under += cross('', plus(a + 1.25, w + 2.5), '#1F1B29'); notes += cross(isNew, plus(a, w), color(+p)); // o vão na corda fica por baixo, para não morder as vizinhas
+      } else {
+        const t = e.undone ? 3 * u : Math.min((Math.abs(n) >= 4 ? 8 : 6) * u, Math.max(4 * u, m.size - u));
+        notes += `<i class="${isNew}" style="${put(at, c, t, t)};background:${e.undone ? '#6F6884' : color(+p)}"></i>`;
       }
     }
   });
@@ -1622,7 +1635,7 @@ function drawCord() {
     return len < 8 * u ? '' : `<path stroke="${color(p)}" stroke-width="${2 * u}" d="M${curl(len, 3.4 * u).map(([d, w]) => { const s = a - path.from + dir * d, c = lane(p) + w; return y ? `${c.toFixed(1)} ${s.toFixed(1)}` : `${s.toFixed(1)} ${c.toFixed(1)}`; }).join('L')}"/>`;
   }).join('');
   cord.className = y ? '' : 'flat';
-  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${measure}${strings}${loose ? `<svg class="loose">${loose}</svg>` : ''}${notes}`;
+  cord.innerHTML = `<s style="${put(long / 2, R * u, long, W * u)}"></s>${measure}${strings}${loose ? `<svg class="loose">${loose}</svg>` : ''}${under}${notes}`;
   cordSize = list.length;
   cord.setAttribute('aria-valuetext', list.length ? `${list.length} ${list.length > 1 ? 'jogadas' : 'jogada'}` : 'Nenhuma jogada');
 }
@@ -1783,12 +1796,12 @@ function score(back) {
     const notes = row.map(([k, cx]) => {
       const e = state.events[k], at = `data-k="${k}" transform="translate(${cx.toFixed(1)} 0)"`;
       const seal = (cy, fill, g) => `<g transform="translate(0 ${cy})"><g class="dot"><circle r="11" fill="${fill}" class="ring"/><path transform="translate(-7.500 -7.500) scale(.625)" fill="#14121A" fill-rule="evenodd" d="${GLYPHS[g]}"/></g></g>`;
-      const dot = (cy, r, fill, o) => `<g transform="translate(0 ${cy})"><circle class="dot" r="${r}" fill="${fill}" opacity="${o}"/></g>`;
+      const dot = (cy, v, fill) => { const big = Math.abs(v) >= 4; return `<g transform="translate(0 ${cy})"><g class="dot">${v > 0 ? plusMark(big ? 7.75 : 6.25, big ? 4.6 : 3.8, 1.6, fill, 'var(--card)') : `<circle r="${big ? 5.5 : 4}" fill="${fill}"/>`}</g></g>`; };
       const hit = `<rect x="-13" y="0" width="26" height="${H}" fill="transparent"/>`;
       if (e.type === 'group') { const ys = e.targets.map(y), a = Math.min(...ys), b = Math.max(...ys), big = e.n >= 7, r = big ? 11 : 4; return `<g class="note" ${at}>${hit}<g class="dot"><rect x="${-r}" y="${a - r}" width="${2 * r}" height="${b - a + 2 * r}" rx="${r}" fill="#fff"/>${big ? `<path transform="translate(-7.500 ${(a + b) / 2 - 7.5}) scale(.625)" fill="#14121A" fill-rule="evenodd" d="${GLYPHS.burst}"/>` : ''}</g></g>`; }
       if (e.type === 'out' && !e.v) return '';
       const [p, v] = effects(e)[0], g = keyIcon(e, v);
-      return `<g class="note" ${at}>${hit}${g ? seal(y(p), g === 'skull' ? '#fff' : color(p), g) : dot(y(p), Math.abs(v) >= 4 ? 5.5 : 4, color(p), v > 0 ? .7 : 1)}</g>`;
+      return `<g class="note" ${at}>${hit}${g ? seal(y(p), g === 'skull' ? '#fff' : color(p), g) : dot(y(p), v, color(p))}</g>`;
     }).join('');
     const strings = order.map(p => {
       if (gone[p]) return '';
