@@ -128,17 +128,23 @@ final class Barras: UITabBarController, UITabBarControllerDelegate {
         }
         tabBar.standardAppearance = look
         tabBar.scrollEdgeAppearance = look
+        view.tintColor = Tinta.ouro // no iPad a aba escolhida segue esta cor, não a da tabBar
         tabBar.tintColor = Tinta.ouro
         tabBar.unselectedItemTintColor = Tinta.apoio
     }
 
     func show(_ now: Estado, animated: Bool) {
         if viewControllers?.count != now.tabs.count {
-            setViewControllers(now.tabs.map { _ in Trilho(owner: self) }, animated: false)
+            // O item vai pronto: a barra de cima do iPad não relê um item trocado depois e deixa a aba escolhida sem nome
+            setViewControllers(now.tabs.map { tab in
+                let rail = Trilho(owner: self)
+                rail.tabBarItem = UITabBarItem(title: tab.name, image: UIImage(named: "aba-" + tab.icon), selectedImage: nil)
+                return rail
+            }, animated: false)
         }
         guard let rails = viewControllers as? [Trilho], rails.indices.contains(now.tab), !now.trail.isEmpty else { return }
         for (rail, tab) in zip(rails, now.tabs) where rail.tabBarItem.title != tab.name {
-            rail.tabBarItem = UITabBarItem(title: tab.name, image: UIImage(named: "aba-" + tab.icon), selectedImage: nil)
+            rail.tabBarItem.title = tab.name
         }
         let moved = selectedIndex != now.tab
         if moved { selectedIndex = now.tab }

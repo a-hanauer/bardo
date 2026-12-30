@@ -853,7 +853,10 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .page.bars.tabbed:not(.choosing){padding-bottom:calc(var(--bottom) + 10px)}
 .page.bars.side{padding-top:calc(var(--top) - 6px)}
 .bars.side header{margin:0}
-.bars.side.home .drawer{top:var(--top);border-radius:28px 0 0 0}
+.bars.side.home .drawer{top:var(--top);border-radius:28px 0 0 0;padding-right:36px}
+.page.bars.side:not(.home):not(:has(>.foot)){grid-template-columns:minmax(0,1fr)}
+.bars.side .flow .group.group[role="radiogroup"]{display:block}
+.bars.side .flow>.copied:empty{margin:0}
 #ghost{position:fixed;inset:0;z-index:4;background:var(--bg);pointer-events:none}
 #ghost.over{z-index:6}
 .invite{color:var(--paper)}
