@@ -1,0 +1,19 @@
+# Temporário: só compila o app
+name: compilar
+on:
+  push:
+    branches: [claude/project-thread-h2b3hl]
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd nativo && npm ci && npm run ios
+      - run: |
+          cd nativo/ios/App
+          xcodebuild build -project App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO ARCHS=arm64 > /tmp/build.txt 2>&1; code=$?
+          grep -E "error:|(Entrada|BardoPlugin|Navegacao).swift.*warning:|BUILD" /tmp/build.txt | sort -u | head -60
+          exit $code

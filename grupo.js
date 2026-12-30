@@ -1,7 +1,8 @@
 /* Jogadores recorrentes e partidas salvas, com sincronização por grupo (Firestore, via REST).
    Tudo funciona sem internet: grava no aparelho e envia quando der.
    Cada grupo é um espaço separado, com jogadores, partidas e código próprios. O espaço 'local' é o "Sem grupo":
-   fica só no aparelho. `Grupo` é sempre o espaço que está sendo mostrado; `Grupos` cuida da coleção. */
+   fica só no aparelho ou, com login (conta.js), na área particular da conta. `Grupo` é sempre o espaço que está sendo mostrado; `Grupos` cuida da coleção.
+   Na conta há também os `links`: o perfil ('self') e, de cada grupo, o código, o código do dono e quem é a pessoa nele. */
 const NAME = 24; // letras no nome de um jogador
 const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const Space = {
@@ -13,6 +14,7 @@ const Space = {
     this.people = data.people || {};
     Object.values(this.people).forEach(p => { p.color = tone(p.color); if (p.two) p.two = tone(p.two); });
     this.sync = { code: null, since: {}, dirty: {}, ...data.sync };
+    this.links = data.links || {};
     this.games = {}; let old = false;
     (data.games || []).forEach(g => {
       if (!g.id) { old = true; g = { ...g, id: 'g' + g.t, u: g.t, ids: this.seats(g.names, g.colors, g.t) }; this.mark('games', g.id); } // versões antigas não ligavam a partida aos jogadores
@@ -21,18 +23,23 @@ const Space = {
     });
     // Quais partidas o banco já tem: as novas vão assinadas por quem salvou, as outras não
     if (!this.sync.up) this.sync.up = Object.fromEntries(Object.keys(this.games).filter(id => !this.sync.dirty['games/' + id]).map(id => [id, 1]));
-    this.status = this.sync.code ? 'wait' : 'off';
+    this.status = this.live() ? 'wait' : 'off';
     if (old) this.store();
     return this;
   },
   store() {
     if (this.closed) return; // saiu do grupo enquanto sincronizava
-    try { localStorage.setItem('bardo.s.' + this.id, JSON.stringify({ people: this.people, games: Object.values(this.games), sync: this.sync })); } catch (e) { /* aparelho sem espaço: segue em memória */ }
+    try { localStorage.setItem('bardo.s.' + this.id, JSON.stringify({ people: this.people, games: Object.values(this.games), ...(this.id === 'local' ? { links: this.links } : {}), sync: this.sync })); } catch (e) { /* aparelho sem espaço: segue em memória */ }
   },
   title() { return (this.games.info || {}).title || (this.sync.code ? tr`Grupo ` + this.sync.code.slice(0, 4) : tr`Sem grupo`); },
   rename(title) { this.touch('games', { ...this.games.info, id: 'info', title: title.trim().slice(0, 20) }); }, // o nome do grupo viaja junto com as partidas
-  mark(kind, id) { if (this.sync.code) this.sync.dirty[kind + '/' + id] = 1; },
-  touch(kind, item) { item.u = Date.now(); this[kind === 'players' ? 'people' : 'games'][item.id] = item; this.mark(kind, item.id); this.store(); this.soon(); return item; },
+  // O que vai para a internet: os grupos sempre, e "Sem grupo" quando há conta
+  linked() { const a = Grupos.account; return this.id === 'local' && !!a && !a.out && !Grupos.paused; },
+  live() { return !!this.sync.code || this.linked(); },
+  box(kind) { return { players: this.people, games: this.games, links: this.links }[kind]; },
+  async idle() { while (this.busy) await new Promise(ok => setTimeout(ok, 50)); },
+  mark(kind, id) { if (this.live()) this.sync.dirty[kind + '/' + id] = 1; },
+  touch(kind, item) { item.u = Date.now(); this.box(kind)[item.id] = item; this.mark(kind, item.id); this.store(); this.soon(); return item; },
 
   /* ---- jogadores ---- */
   key: n => n.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
@@ -64,7 +71,7 @@ const Space = {
     }
     if (last !== id) this.sync.was = Grupos.self ? { id, look: look(this.people[id]) } : null;
     this.sync.me = id; if (this.sync.made && !this.people[id].owner) this.edit(id, { owner: true });
-    this.store(); if (Grupos.self) this.wear(); else Grupos.setSelf(Grupos.lookOf(this.people[id]));
+    this.store(); Grupos.tell(); if (Grupos.self) this.wear(); else Grupos.setSelf(Grupos.lookOf(this.people[id]));
   },
   // O perfil vale em todos os grupos; esta é a cópia dele na ficha deste. Se outra pessoa daqui já usa o nome, só o nome fica como estava
   wear() {
@@ -81,7 +88,7 @@ const Space = {
   // O grupo guarda só a marca do código, nunca o código
   async guard() {
     if (!this.sync.made || !(this.games.info || {}).title || this.games.info.key) return;
-    this.sync.key = this.newKey();
+    this.sync.key = this.newKey(); Grupos.tell();
     this.touch('games', { ...this.games.info, key: await this.lock(this.sync.key) });
   },
   // Tranca o grupo no banco e apresenta o código do dono, uma vez por aparelho. Daí em diante o próprio banco recusa edição de quem não é dono
@@ -97,7 +104,7 @@ const Space = {
   uid(token) { try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id || null; } catch (e) { return null; } },
   async claim(code) {
     if ((this.games.info || {}).key !== await this.lock(code)) return false;
-    this.sync.made = true; this.sync.key = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.store(); if (this.sync.me) this.setMe(this.sync.me); this.soon(); return true;
+    this.sync.made = true; this.sync.key = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.store(); Grupos.tell(); if (this.sync.me) this.setMe(this.sync.me); this.soon(); return true;
   },
   manages() { return !this.sync.code || this.isOwner(); }, // sem grupo, o aparelho é de quem usa
   // Duas pessoas na mesma partida não podem ser a mesma
@@ -123,7 +130,9 @@ const Space = {
   // Leva para este grupo o que foi salvo sem grupo
   bring(from) {
     from.list().forEach(g => this.save({ ...g, names: g.names.map((n, i) => { const p = g.ids[i] && from.real(g.ids[i]); return p ? p.name : n; }) }));
-    from.people = {}; from.games = {}; from.sync.me = null; from.store(); Grupos.settle();
+    if (from.linked()) { from.list().forEach(g => from.drop(g.id)); Object.keys(from.people).forEach(id => from.remove(id)); } // os outros aparelhos da conta precisam saber
+    else { from.people = {}; from.games = {}; }
+    from.sync.me = null; from.store(); Grupos.settle();
   },
   // Quem salvou a partida pode corrigi-la por alguns minutos. Depois, só o dono
   FIX: 10 * 60000,
@@ -166,7 +175,9 @@ const Space = {
       try {
         const r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + this.api, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.refresh) });
         if (r.ok) { const t = await r.json(); Object.assign(s, { token: t.id_token, refresh: t.refresh_token, until: Date.now() + t.expires_in * 1000 }); Grupos.store(); return s.token; }
-        if (r.status < 500) s.refresh = null; else throw new Error('refresh');
+        // Só uma recusa definitiva solta a conta. Limite de uso ou falha passageira, não: a identidade do aparelho se perderia
+        if (r.status !== 400 || !/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED/.test(await r.text().catch(() => ''))) throw new Error('refresh');
+        s.refresh = null; if (Grupos.account && s === Grupos.auth) Grupos.account.out = true; // apagada em outro aparelho, por exemplo: segue como anônimo até entrar de novo
       } catch (e) { if (s.refresh) throw e; }
     }
     const t = await this.call('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + this.api, { returnSecureToken: true });
@@ -176,23 +187,25 @@ const Space = {
   url(path, verb = '') { return `https://firestore.googleapis.com/v1/${this.root}${path}${verb}`; },
   stamp: [{ fieldPath: 's', setToServerValue: 'REQUEST_TIME' }],
 
-  soon() { clearTimeout(this.timer); if (this.sync.code) this.timer = setTimeout(() => this.run(), 1200); },
+  soon() { clearTimeout(this.timer); if (this.live()) this.timer = setTimeout(() => this.run(), 1200); },
   // Ao abrir o app e as telas que mostram dados do grupo: busca o que os outros aparelhos salvaram
-  fresh() { if (this.sync.code && !this.busy && Date.now() - (this.tried || 0) > 15000) this.run(); },
+  fresh() { if (this.live() && !this.busy && Date.now() - (this.tried || 0) > 15000) this.run(); },
   async run() {
-    if (!this.sync.code || this.closed) return;
+    if (!this.live() || this.closed) return;
     if (this.busy) { this.again = true; return; }
     this.busy = true; this.tried = Date.now(); this.status = 'busy'; this.onChange(false, this);
     try {
-      const auth = await this.token(), base = `/groups/${this.sync.code}`; let news = 0, refused = false;
-      for (const kind of ['players', 'games']) news += await this.pull(kind, base, auth);
-      this.unify(); await this.guard(); await this.seal(base, auth);
+      const auth = await this.token(), mine = !this.sync.code, got = []; let news = 0, refused = false;
+      if (mine && !this.linked()) { this.busy = false; this.status = 'off'; Grupos.store(); return this.onChange(false, this); } // a conta saiu
+      const base = mine ? `/users/${Grupos.account.uid}` : `/groups/${this.sync.code}`;
+      for (const kind of ['players', 'games', ...(mine ? ['links'] : [])]) news += await this.pull(kind, base, auth, got);
+      this.unify(); if (mine) { Grupos.adopt(got); Grupos.publish(); } else { await this.guard(); await this.seal(base, auth); }
       const todo = Object.keys(this.sync.dirty);
       for (let i = 0; i < todo.length; i += 100) {
         const part = todo.slice(i, i + 100), sent = {};
-        const writes = part.map(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (!x) return null; sent[k] = x.u;
+        const writes = part.map(k => { const [kind, id] = k.split('/'), x = this.box(kind)[id]; if (!x) return null; sent[k] = x.u;
           const w = { update: { name: `${this.root}${base}/${kind}/${id}`, fields: { d: { stringValue: JSON.stringify(x) }, u: { integerValue: String(x.u) } } }, updateMask: { fieldPaths: ['d', 'u'] }, updateTransforms: this.stamp };
-          return kind === 'games' && x.names && !this.sync.up[id] ? this.sign(w, this.uid(auth)) : w; }).filter(Boolean);
+          return kind === 'games' && !mine && x.names && !this.sync.up[id] ? this.sign(w, this.uid(auth)) : w; }).filter(Boolean);
         const send = list => this.call(this.url('', ':commit'), { writes: list }, auth);
         const no = e => e.status === 400 || e.status === 403;
         // Se o banco recusar o lote, vai um por um: um registro ruim não segura os outros. Partida grande demais vai sem o gráfico, e em último caso só com o resultado
@@ -205,7 +218,7 @@ const Space = {
           if (!no(e)) throw e;
           for (const w of writes) try { await one(w); } catch (z) { if (!no(z)) throw z; if (await this.restore(w, auth)) { news++; continue; } this.error = z; refused = true; delete sent[w.update.name.split('/').slice(-2).join('/')]; }
         }
-        part.forEach(k => { const [kind, id] = k.split('/'), x = (kind === 'players' ? this.people : this.games)[id]; if (kind === 'games' && sent[k]) this.sync.up[id] = 1; if (!x || sent[k] && x.u === sent[k]) delete this.sync.dirty[k]; });
+        part.forEach(k => { const [kind, id] = k.split('/'), x = this.box(kind)[id]; if (kind === 'games' && sent[k]) this.sync.up[id] = 1; if (!x || sent[k] && x.u === sent[k]) delete this.sync.dirty[k]; });
       }
       this.sync.at = Date.now(); this.status = refused ? 'error' : 'ok'; this.store();
       if (news) this.onChange(true, this);
@@ -217,12 +230,12 @@ const Space = {
   unsign(w) { const { by, ...fields } = w.update.fields; return { update: { ...w.update, fields }, updateMask: { fieldPaths: ['d', 'u'] }, updateTransforms: this.stamp }; },
   // O banco recusou a mudança de quem não é dono (o prazo passou, por exemplo): volta a valer o que está no grupo
   async restore(w, auth) {
-    const [kind, id] = w.update.name.split('/').slice(-2); if (kind !== 'games' || this.isOwner()) return false;
+    const [kind, id] = w.update.name.split('/').slice(-2); if (kind !== 'games' || this.manages()) return false;
     let x; try { x = this.clean(kind, (await this.call(this.url(w.update.name.slice(this.root.length)), null, auth)).fields.d.stringValue); } catch (e) { if (e.status === 404 || e.status === 403) return false; throw e; }
     if (!x) return false;
     this.games[id] = x; this.sync.up[id] = 1; delete this.sync.dirty[kind + '/' + id]; return true;
   },
-  async pull(kind, base, auth) {
+  async pull(kind, base, auth, got) {
     let news = 0;
     for (;;) {
       const [s, name] = this.sync.since[kind] || [];
@@ -232,8 +245,8 @@ const Space = {
       docs.forEach(({ document: { name: path, fields } }) => {
         this.sync.since[kind] = [fields.s.timestampValue, path];
         if (kind === 'games') this.sync.up[path.split('/').pop()] = 1;
-        const x = this.clean(kind, fields.d.stringValue), box = kind === 'players' ? this.people : this.games;
-        if (x && (!box[x.id] || x.u > box[x.id].u)) { box[x.id] = x; delete this.sync.dirty[kind + '/' + x.id]; news++; }
+        const x = this.clean(kind, fields.d.stringValue), box = this.box(kind);
+        if (x && (!box[x.id] || x.u > box[x.id].u)) { box[x.id] = x; delete this.sync.dirty[kind + '/' + x.id]; news++; if (kind === 'links') got.push(x.id); }
       });
       if (docs.length < 200) return news;
     }
@@ -244,6 +257,10 @@ const Space = {
     const id = v => typeof v === 'string' && /^[a-z0-9]{2,39}$/i.test(v) ? v : null, n = v => Number.isFinite(v) ? v : 0, hue = v => /^#[0-9a-f]{6}$/i.test(v) ? tone(v) : PALETTE[9], str = v => String(v || '').slice(0, NAME);
     if (!x || !id(x.id)) return null;
     if (kind === 'players') return { id: x.id, name: str(x.name), color: hue(x.color), ...(PALETTE.includes(tone(x.two)) ? { two: tone(x.two) } : {}), ...(known(x.ins) ? { ins: known(x.ins) } : {}), u: n(x.u), ...(x.gone ? { gone: true } : {}), ...(x.owner ? { owner: true } : {}), ...(id(x.into) ? { into: x.into } : {}), ...(Array.isArray(x.beat) && x.beat.length > 0 && x.beat.length <= 16 && x.beat.every(b => Array.isArray(b) && Number.isInteger(b[0]) && b[0] >= 0 && b[0] < 8 && Number.isInteger(b[1]) && b[1] >= 0 && b[1] < 13) ? { beat: x.beat.map(b => [b[0], b[1]]).filter((b, i, all) => all.findIndex(z => z[0] === b[0] && z[1] === b[1]) === i && all.slice(0, i).filter(z => z[0] === b[0]).length < 2) } : {}), ...(Array.isArray(x.tune) && x.tune.length === 5 && x.tune.every(d => Number.isInteger(d) && d >= 0 && d <= 12) ? { tune: x.tune.slice() } : {}), ...(Array.isArray(x.decks) ? { decks: Decks.clean(x.decks) } : {}) };
+    if (kind === 'links') {
+      if (x.id === 'self') { const { gone, owner, into, ...look } = this.clean('players', text); return look.name ? look : null; }
+      return /^[A-Z0-9]{12}$/.test(x.id) ? { id: x.id, u: n(x.u), ...(x.gone ? { gone: true } : { ...(/^[A-Z0-9]{8}$/.test(x.key) ? { key: x.key } : {}), ...(id(x.me) ? { me: x.me } : {}) }) } : null;
+    }
     if (x.id === 'info') return { id: 'info', title: String(x.title || '').slice(0, 20), u: n(x.u), ...(/^[0-9a-f]{32}$/.test(x.key) ? { key: x.key } : {}) };
     if (!Array.isArray(x.names) || x.names.length < 2 || x.names.length > 6) return null;
     const each = f => x.names.map((_, i) => f(i));
@@ -275,11 +292,12 @@ let Grupo; // o espaço em uso
 const Grupos = {
   all: {}, ids: [], auth: {}, asking: null, // ids: os códigos, na ordem em que a pessoa entrou
   self: null, // o perfil de quem usa o aparelho: nome, cores, símbolo, tema e decks. Um só, para todos os grupos
+  account: null, paused: false, // a conta com login, se houver: { uid, kind, mail, first, rival, out }
   open(id, data = {}) { const g = Object.create(Space); g.id = id; this.all[id] = g; return g.load(data); },
   load() {
     const saved = readKey('bardo.spaces');
     if (saved) {
-      this.auth = saved.auth || {}; this.ids = saved.ids || [];
+      this.auth = saved.auth || {}; this.account = saved.account || null; this.ids = saved.ids || [];
       ['local', ...this.ids].forEach(id => this.open(id, readKey('bardo.s.' + id) || {}));
     } else { // até a versão 33 havia um espaço só, com ou sem grupo
       const { token, refresh, until, ...sync } = readKey('bardo.sync') || {}, data = { people: readKey('bardo.people'), games: readKey('bardo.history'), sync };
@@ -298,17 +316,17 @@ const Grupos = {
   // Soma ao que já existe; se os dois lados têm o mesmo item, fica o mais novo. Devolve o que entrou, ou null se o arquivo não serve
   unpack(text) {
     let x; try { x = JSON.parse(text); } catch (e) { return null; } if (!x || x.app !== 'bardo' || !Array.isArray(x.people) || !Array.isArray(x.games)) return null;
-    const g = this.all.local, n = { people: 0, games: 0 }, put = (kind, box, list, key) => list.slice(0, 20000).forEach(raw => { const v = g.clean(kind, JSON.stringify(raw)); if (v && v.id !== 'info' && (!box[v.id] || v.u > box[v.id].u)) { if (!v.gone && !box[v.id]) n[key]++; box[v.id] = v; } });
+    const g = this.all.local, n = { people: 0, games: 0 }, put = (kind, box, list, key) => list.slice(0, 20000).forEach(raw => { const v = g.clean(kind, JSON.stringify(raw)); if (v && v.id !== 'info' && (!box[v.id] || v.u > box[v.id].u)) { if (!v.gone && !box[v.id]) n[key]++; box[v.id] = v; g.mark(kind, v.id); } });
     put('players', g.people, x.people, 'people'); put('games', g.games, x.games, 'games'); g.unify();
     if (!this.self && x.me) { const p = g.clean('players', JSON.stringify({ ...x.me, id: 'eu' })); if (p && p.name) { this.self = this.lookOf(p); this.store(); this.each(q => q.wear()); } }
-    g.store(); this.settle(); return n;
+    g.store(); this.settle(); g.soon(); return n;
   },
-  lookOf(p) { return { name: p.name, ...arms(p), ...(p.tune ? { tune: p.tune } : {}), ...(p.beat ? { beat: p.beat } : {}), ...(p.decks ? { decks: p.decks } : {}) }; },
+  lookOf(p) { return { name: p.name, ...arms({ id: '', ...p }), ...(p.tune ? { tune: p.tune } : {}), ...(p.beat ? { beat: p.beat } : {}), ...(p.decks ? { decks: p.decks } : {}) }; },
   // Quem tem perfil também está na lista de "Sem grupo"
   settle() { const g = this.all.local, s = this.self; if (!s) return; if (!g.me()) g.sync.me = g.byName(s.name, s.color); g.wear(); g.store(); },
   // Muda o perfil e leva a mudança a todos os grupos. Devolve os grupos onde o nome já era de outra pessoa
   setSelf(change) {
-    this.self = { ...this.self, ...change }; this.store();
+    this.self = { ...this.self, ...change }; this.store(); this.tell();
     const table = this.all[matchSpace()], was = table.me(), before = was && was.name; this.settle();
     const kept = this.ids.filter(id => !this.all[id].wear()).map(id => this.all[id].title()), now = table.me();
     if (before && now && cfg.players.some(q => table.key(q.name) === table.key(before))) {
@@ -317,13 +335,13 @@ const Grupos = {
     }
     return kept;
   },
-  store() { try { localStorage.setItem('bardo.spaces', JSON.stringify({ ids: this.ids, auth: this.auth, me: this.self })); } catch (e) { /* segue em memória */ } },
+  store() { try { localStorage.setItem('bardo.spaces', JSON.stringify({ ids: this.ids, auth: this.auth, me: this.self, ...(this.account ? { account: this.account } : {}) })); } catch (e) { /* segue em memória */ } },
   use(id) { return (Grupo = this.all[id] || this.all.local); },
-  enter(code, made) { const g = this.open(code, { sync: { code, made } }); this.ids.push(code); this.store(); g.store(); return this.use(code); },
+  enter(code, made) { const g = this.open(code, { sync: { code, made } }); this.ids.push(code); this.store(); g.store(); this.tell(); return this.use(code); },
   async create(title) {
     const S = Space, key = S.newKey(), code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => S.letters[b % 32]).join(''), mark = await S.lock.call({ id: code }, key); // o grupo já nasce trancado
     await S.call(S.url('', ':commit'), { writes: [{ update: { name: `${S.root}/groups/${code}`, fields: { key: { stringValue: mark } } }, updateTransforms: S.stamp, currentDocument: { exists: false } }] }, await S.token());
-    const g = this.enter(code, true); Object.assign(g.sync, { key, locked: true }); g.touch('games', { id: 'info', title: title.trim().slice(0, 20), key: mark }); await g.run(); return g;
+    const g = this.enter(code, true); Object.assign(g.sync, { key, locked: true }); g.touch('games', { id: 'info', title: title.trim().slice(0, 20), key: mark }); this.tell(); await g.run(); return g;
   },
   async join(text) {
     const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -332,13 +350,90 @@ const Grupos = {
     await Space.call(Space.url('/groups/' + code), null, await Space.token());
     const g = this.enter(code, false); await g.run(); return g;
   },
-  leave(id) {
+  leave(id, elsewhere) { // elsewhere: a pessoa saiu em outro aparelho da conta
+    if (!elsewhere && this.all.local.linked()) this.all.local.touch('links', { id, gone: true });
     this.all[id].closed = true; delete this.all[id]; this.ids = this.ids.filter(x => x !== id); this.store();
     try { localStorage.removeItem('bardo.s.' + id); } catch (e) { /* nada a apagar */ }
-    this.use('local');
+    if (!elsewhere || Grupo.id === id) this.use('local');
+  },
+  /* ---- conta ---- */
+  tell() { this.all.local.soon(); }, // algo que a conta guarda mudou
+  // Entra com a credencial da Apple ou do Google. A conta anônima do aparelho vira a conta com login, e continua dona do que era.
+  // Se a pessoa já tinha conta, o aparelho passa para ela: tudo daqui é somado ao que está lá, e os grupos são assumidos de novo com o código do dono
+  async signIn(kind, body, mail = '') {
+    const S = Space, L = this.all.local, old = this.auth.refresh ? await S.token() : null, r = await this.present(body, old);
+    await L.idle();
+    const uid = r.localId || S.uid(r.idToken);
+    this.auth = { token: r.idToken, refresh: r.refreshToken, until: Date.now() + r.expiresIn * 1000 }; this.account = { uid, kind, mail, first: true };
+    this.link(); this.store(); await L.run(); this.each(g => g.run());
+  },
+  // Troca a credencial por uma sessão. A da Apple só vale uma vez: na segunda tentativa vai o recibo que o banco devolveu (pendingToken)
+  async present(body, old) {
+    const ask = extra => Space.call('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + Space.api, { requestUri: 'http://localhost', returnSecureToken: true, returnIdpCredential: true, ...extra });
+    const taken = t => /FEDERATED_USER_ID_ALREADY_LINKED|EMAIL_EXISTS/.test(t || ''); let r, no;
+    try { r = await ask({ postBody: body, ...(old ? { idToken: old } : {}) }); no = r.errorMessage; } catch (e) { if (!old || !taken(e.info)) throw e; r = {}; no = e.info; }
+    if (old && taken(no)) r = await ask(r.pendingToken ? { pendingToken: r.pendingToken } : { postBody: body });
+    if (!r.idToken || r.errorMessage) throw Object.assign(new Error('idp'), { status: 409, info: r.needConfirmation ? 'OTHER_PROVIDER' : r.errorMessage || '' });
+    return r;
+  },
+  // Tudo de "Sem grupo" vai para a conta; o que estiver mais novo lá substitui
+  link() {
+    const L = this.all.local; Object.assign(L.sync, { since: {}, up: {}, dirty: {} }); L.links = {}; L.status = L.live() ? 'wait' : 'off';
+    if (L.live()) { Object.keys(L.people).forEach(id => L.mark('players', id)); Object.keys(L.games).forEach(id => L.mark('games', id)); }
+    L.store();
+  },
+  // O que chegou da conta passa a valer aqui. Na primeira vez, nada do aparelho é tirado: grupos se somam, e dois perfis diferentes esperam a escolha da pessoa
+  adopt(got) {
+    const a = this.account, L = this.all.local, first = a.first;
+    // As saídas vêm antes: o perfil novo deixaria mudanças por enviar no grupo, e quem tem algo por enviar não sai
+    got.sort((p, q) => !L.links[p].gone - !L.links[q].gone).forEach(id => {
+      const x = L.links[id], g = this.all[id];
+      if (id === 'self') { if (a.rival || first && this.self && this.face(this.self) !== this.face(x)) a.rival = true; else this.dress(x, first && this.self && Decks.mix(this.self.decks, x.decks)); return; }
+      if (x.gone) { if (g && !first && !Object.keys(g.sync.dirty).length) this.leave(id, true); return; }
+      const mine = g || this.open(id, { sync: { code: id } }); if (!g) this.ids.push(id);
+      if (x.key && !mine.sync.key) Object.assign(mine.sync, { made: true, key: x.key, sealed: null });
+      if (x.me && !(first && mine.sync.me)) mine.sync.me = x.me;
+      mine.store(); mine.soon();
+    });
+    a.first = false; this.store();
+  },
+  publish() {
+    const L = this.all.local, put = x => { const now = L.clean('links', JSON.stringify(x)), was = L.links[x.id]; if (now && JSON.stringify({ ...was, u: 0 }) !== JSON.stringify({ ...now, u: 0 })) L.touch('links', now); };
+    if (this.self && !this.account.rival) put({ id: 'self', u: 0, ...this.lookOf(this.self) });
+    this.ids.forEach(id => { const s = this.all[id].sync; put({ id, u: 0, ...(s.made && s.key ? { key: s.key } : {}), ...(s.me ? { me: s.me } : {}) }); });
+  },
+  face: p => JSON.stringify([p.name, tone(p.color), p.two ? tone(p.two) : '', p.ins || '', p.tune || '', p.beat || '']), // o que se vê e se ouve do perfil; os comandantes sempre se somam
+  dress(x, decks) { this.self = { ...this.lookOf(x), ...(decks && decks.length ? { decks } : {}) }; this.store(); this.settle(); this.each(g => g.wear()); },
+  // A pessoa escolheu entre o perfil deste aparelho e o da conta
+  choose(theirs) {
+    const x = this.all.local.links.self, decks = Decks.mix(this.self.decks, x.decks); this.account.rival = false;
+    this.dress(theirs ? x : this.self, decks); return this.all.local.run();
+  },
+  // Sai da conta. Nada some do aparelho, e os grupos seguem com uma conta anônima nova, que se apresenta com o código do dono
+  async signOut() { const L = this.all.local; await L.run(); await L.idle(); this.drop(); },
+  drop() { this.account = null; this.auth = {}; this.link(); this.store(); this.each(g => g.run()); },
+  // Apaga da internet a área particular e a própria conta. body: uma entrada recém-feita, que o banco exige; code: a autorização que a Apple deu junto, para ser revogada
+  async eraseAccount(body, code) {
+    const S = Space, L = this.all.local, r = await this.present(body); let revoked = true;
+    if ((r.localId || S.uid(r.idToken)) !== this.account.uid) {
+      if (r.isNewUser) await S.call('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + S.api, { idToken: r.idToken }).catch(() => {}); // não deixa para trás uma conta vazia
+      throw Object.assign(new Error('other'), { status: 409, info: 'OTHER_ACCOUNT' });
+    }
+    this.paused = true;
+    try {
+      await L.idle(); const base = '/users/' + this.account.uid;
+      for (const kind of ['players', 'games', 'links']) for (;;) {
+        const rows = (await S.call(S.url(base, ':runQuery'), { structuredQuery: { from: [{ collectionId: kind }], select: { fields: [{ fieldPath: '__name__' }] }, limit: 300 } }, r.idToken)).filter(x => x.document);
+        if (rows.length) await S.call(S.url('', ':commit'), { writes: rows.map(x => ({ delete: x.document.name })) }, r.idToken);
+        if (rows.length < 300) break;
+      }
+      if (code) try { await S.call('https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + S.api, { providerId: 'apple.com', tokenType: 'CODE', token: code, idToken: r.idToken }); } catch (e) { if (!e.status || e.status >= 500) throw e; revoked = false; }
+      await S.call('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + S.api, { idToken: r.idToken });
+    } catch (e) { this.paused = false; this.link(); throw e; }
+    this.paused = false; this.drop(); return revoked;
   },
   each(f) { this.ids.forEach(id => f(this.all[id])); }
 };
 Grupos.load();
-addEventListener('online', () => Grupos.each(g => g.run()));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Grupos.each(g => g.fresh()); });
+addEventListener('online', () => { Grupos.all.local.run(); Grupos.each(g => g.run()); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Grupos.all.local.fresh(); Grupos.each(g => g.fresh()); } });

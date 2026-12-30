@@ -15,9 +15,10 @@ let choosing = false;
 function titlePicker(el) {
   const h = $('h1', el); h.innerHTML = `<button class="picker-title" data-act="pick" aria-expanded="${choosing}" aria-label="${tr`${esc(Grupo.title())}: trocar de grupo`}"><span>${h.innerHTML}</span>${icon('down')}</button>`;
 }
+const loneNote = () => Grupos.all.local.linked() ? tr`Só na sua conta` : tr`Só neste aparelho`; // onde fica "Sem grupo"
 function groupMenu() {
   choosing = true; drawer = null; Grupos.use(matchSpace());
-  const row = id => `<button class="line" role="radio" aria-checked="${id === Grupo.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${id === 'local' ? tr`Só neste aparelho` : people(Grupos.all[id].roster().length)}</small></span>${id === Grupo.id ? icon('check') : ''}</button>`;
+  const row = id => `<button class="line" role="radio" aria-checked="${id === Grupo.id}" data-open="${id}"><span>${esc(Grupos.all[id].title())}<small>${id === 'local' ? loneNote() : people(Grupos.all[id].roster().length)}</small></span>${id === Grupo.id ? icon('check') : ''}</button>`;
   screen({ title: tr`Grupos`, key: 'aba-lista', tab: tabNow, upright: true, tint: TINT.paper, body: `<div class="group" role="radiogroup" aria-label="${tr`Grupo`}">${[...Grupos.ids, 'local'].map(row).join('')}</div>
       <div class="group">${linkRow('data-act="create"', tr`Criar um grupo`, '', '', 'plus')}${linkRow('data-act="join"', tr`Entrar com um código`)}</div>` }, b => {
     choosing = false;
@@ -31,7 +32,7 @@ function groupTab() {
   const row = p => `<button class="line match" data-who="${p.id}">${banner(p)}<span>${esc(p.name)}<small>${[me && p.id === me.id ? tr`você` : '', p.owner ? tr`dono` : '', p.games ? tr`${p.wins} ${p.wins === 1 ? tr`vitória` : tr`vitórias`} em ${p.games}` : tr`ainda sem partidas`].filter(Boolean).join(', ')}</small></span>${icon('go')}</button>`;
   const lost = { offline: tr`Sem internet. O que mudar aqui será enviado depois.`, error: tr`A sincronização falhou.` }[g.status];
   const el = screen({ title: tr`Grupo`, key: 'aba-grupo', tab: 'grupo', upright: true, tint: TINT.paper,
-    body: `${shared ? me ? '' : `<div class="group">${linkRow('data-act="who"', tr`Dizer quem sou eu`)}</div>` : `<p>${tr`Sem grupo, jogadores e partidas ficam só neste aparelho.`}</p>`}
+    body: `${shared ? me ? '' : `<div class="group">${linkRow('data-act="who"', tr`Dizer quem sou eu`)}</div>` : `<p>${g.linked() ? tr`Sem grupo, jogadores e partidas ficam só na sua conta.` : tr`Sem grupo, jogadores e partidas ficam só neste aparelho.`}</p>`}
       <h2 class="split">${tr`Jogadores`}${shared ? `<button class="nav invite" data-act="share" aria-label="${tr`Convidar para o grupo`}">${icon('share')}</button>` : ''}</h2><div class="group">${list.map(row).join('')}${linkRow('data-act="new"', tr`Adicionar jogador`, '', '', 'plus')}</div><p class="copied" role="status"></p>
       ${shared ? `<div class="group">${linkRow('data-act="info"', tr`Detalhes do grupo`, g.isOwner() ? tr`Você é o dono` : '')}</div>` : ''}${lost ? `<p>${lost}</p>` : ''}` }, b => {
     const d = b.dataset, act = d.act, home = () => { Grupos.use(g.id); groupTab(); };

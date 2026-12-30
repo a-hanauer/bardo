@@ -17,6 +17,7 @@ Para rodar num iPhone de verdade, escolha o time em Signing & Capabilities nos d
 
 - `App/BardoPlugin.swift`: vibração, compartilhamento, cópia dos dados e partida ao vivo, chamados pelo `nativo.js`
 - `App/Navegacao.swift`: abas, título, voltar, ajustes e menu de grupos, só fora da partida. O `nativo.js` diz em que tela o app está; os ícones são os de `ICONS`, em `Assets.xcassets/aba-*`
+- `App/Entrada.swift` e `App.entitlements`: login da Apple e do Google, pedido por `conta.js`. Exige a capacidade Sign in with Apple no identificador do app e os dois provedores ligados no Firebase; o cliente iOS do Google vai na constante `GOOGLE`, em `conta.js`
 - `App/Guardado.swift`: cópia dos dados em arquivo, para o caso de o iOS limpar a memória da página
 - `App/CapacitorView.swift`: abre a página e devolve os dados guardados antes de ela carregar
 - `App/PartidaAoVivo.swift`, `Compartilhado/` e `Partida/`: tela bloqueada e Dynamic Island

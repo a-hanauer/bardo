@@ -74,7 +74,7 @@ const Nativo = (() => {
     const label = q => { const b = on && el.querySelector(q); return b ? b.getAttribute('aria-label') : ''; };
     const now = !on ? { on } : { on, lost: !room.top, veil: covered(el), tab: TABS.findIndex(t => t[0] === tabNow), tabs: TABS.map(t => ({ name: t[1], icon: t[2] })), bar: shown(el),
       trail: trail.map(s => ({ key: s.key, title: s.title })), back: !!label('[data-nav=back]'), exit: label('[data-nav=exit]'), gear: label('[data-to=lista].gear'),
-      groups: el.querySelector('.picker-title') ? [...Grupos.ids, 'local'].map(id => ({ id, name: Grupos.all[id].title(), note: id === 'local' ? tr`Só neste aparelho` : people(Grupos.all[id].roster().length), on: id === Grupo.id })) : [],
+      groups: el.querySelector('.picker-title') ? [...Grupos.ids, 'local'].map(id => ({ id, name: Grupos.all[id].title(), note: id === 'local' ? loneNote() : people(Grupos.all[id].roster().length), on: id === Grupo.id })) : [],
       create: tr`Criar um grupo`, join: tr`Entrar com um código` };
     const text = JSON.stringify(now); if (text !== told) { told = text; quiet('bars', now); }
   }
@@ -126,5 +126,5 @@ const Nativo = (() => {
   function setRoom(top, bottom, bar) { room = { top, bottom: bar ? bottom : room.bottom }; const el = page(); if (el && el.place) el.place(); }
 
   document.addEventListener('visibilitychange', () => { if (timer && document.visibilityState === 'hidden') send(); });
-  return { on, site: 'https://a-hanauer.github.io/bardo/', feel, table() { if (!timer) timer = setTimeout(send, 250); }, fit, go, pull, room: setRoom };
+  return { on, site: 'https://a-hanauer.github.io/bardo/', feel, enter: (kind, client) => call('enter', { kind, client }), table() { if (!timer) timer = setTimeout(send, 250); }, fit, go, pull, room: setRoom };
 })();

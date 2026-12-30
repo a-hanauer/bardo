@@ -916,6 +916,7 @@ Object.assign(ICONS, {
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   shape: '<path d="M4 11a8 8 0 0114-4.500L20 9M20 4v5h-5M20 13a8 8 0 01-14 4.500L4 15M4 20v-5h5"/>', down: '<path d="M6 9l6 6 6-6"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 01-1-1.800V6a2 2 0 012-2h7.200A2 2 0 0115 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
+  key: '<circle cx="8" cy="15.500" r="4.500"/><path d="M11.500 12L20 3.500M16.500 7l3 3"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.700 5.700 3.700 9s-1.200 6.300-3.700 9c-2.500-2.700-3.700-5.700-3.700-9S9.500 5.700 12 3z"/>',
   help: '<path d="M8.500 9a3.500 3.500 0 115.800 2.600c-1.200 1-2.300 1.700-2.300 3.400M12 19.500h.01"/>', skull: '<path d="M12 3a8 8 0 00-8 8c0 2.700 1.300 4.700 3.300 5.900V20.500h9.400v-3.600c2-1.200 3.300-3.200 3.300-5.900a8 8 0 00-8-8zM9 11.500h.01M15 11.500h.01"/>'
 });
@@ -1180,11 +1181,12 @@ function createPage({ msg = '', typed = '', busy = false } = {}) {
   $('input', el).onkeydown = e => { if (e.key === 'Enter') $('[data-act=make]', el).click(); };
 }
 let told = { msg: '', t: 0 }; // o aviso continua na tela enquanto a sincronização redesenha a página
+const syncNote = g => ({ ok: tr`Tudo sincronizado.`, busy: tr`Sincronizando…`, wait: tr`Aguardando.`, offline: tr`Sem internet. ${Object.keys(g.sync.dirty).length ? tr`O que falta será enviado depois.` : ''}`, error: tr`A sincronização falhou. Tente de novo.` })[g.status] || '';
 function groupPage(msg = '') {
   if (msg) told = { msg, t: Date.now() }; else if (Date.now() - told.t < 6000) msg = told.msg;
   const g = Grupo, code = g.sync.code; if (!code) return groupsPage();
-  const busy = g.status === 'busy', left = Object.keys(g.sync.dirty).length, me = g.me(), list = g.roster(), boss = g.isOwner(), loose = Grupos.all.local.list().length;
-  const now = { ok: tr`Tudo sincronizado.`, busy: tr`Sincronizando…`, wait: tr`Aguardando.`, offline: tr`Sem internet. ${left ? tr`O que falta será enviado depois.` : ''}`, error: tr`A sincronização falhou. Tente de novo.` }[g.status];
+  const busy = g.status === 'busy', me = g.me(), list = g.roster(), boss = g.isOwner(), loose = Grupos.all.local.list().length;
+  const now = syncNote(g);
   const el = screen({ title: tr`Grupo`, upright: true, tint: TINT.paper, back: () => opening ? groupTab() : groupsPage(), body: `<div class="person"><input maxlength="20" value="${esc(g.title())}" aria-label="${tr`Nome do grupo`}" ${boss ? '' : 'readonly'} autocomplete="off" autocorrect="off" enterkeyhint="done"></div>
       <div class="code">${g.pretty(code)}</div><p class="turnLine">${msg || now}</p>
       ${opening ? '' : `${me ? '' : `<div class="group">${linkRow('data-act="who"', tr`Dizer quem sou eu`)}</div>`}
@@ -1192,7 +1194,7 @@ function groupPage(msg = '') {
       ${boss && list.length > 1 ? `<div class="group">${linkRow('data-act="merge"', tr`Unir jogadores repetidos`)}</div>` : boss ? '' : `<div class="group">${g.hasOwner() ? linkRow('data-act="claim"', tr`Tenho o código do dono`) : !list.some(p => p.owner) || me && me.owner ? linkRow('data-act="own"', tr`Fui eu que criei o grupo`) : ''}</div>`.replace('<div class="group"></div>', '')}
       ${boss && g.sync.key ? `<h2>${tr`Código do dono`}</h2><div class="group">${linkRow('data-act="mykey"', g.pretty(g.sync.key), tr`Copiar`, '', 'copy')}</div><p>${tr`Só para você. Guarde este código: ele devolve o controle do grupo se você trocar de celular.`}</p>` : ''}
       ${boss && loose ? `<div class="group">${linkRow(`data-act="bring" data-sure="${tr`Trazer para o grupo?`}" data-why="${tr`As partidas salvas sem grupo passam a ser deste, e todos do grupo veem.`}" data-yes="${tr`Trazer`}" data-calm="1"`, tr`Trazer ${loose} ${loose > 1 ? tr`partidas` : tr`partida`} sem grupo`)}</div>` : ''}
-      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, tr`Sincronizar agora`)}${linkRow(`data-act="leave" data-sure="${tr`Sair do grupo?`}" data-why="${tr`Ele some deste aparelho. Os dados continuam no grupo, e dá para voltar com o código.`}" data-yes="${tr`Sair`}"`, tr`Sair do grupo`)}</div>
+      <div class="group">${linkRow(`data-act="sync" ${busy ? 'disabled' : ''}`, tr`Sincronizar agora`)}${linkRow(`data-act="leave" data-sure="${tr`Sair do grupo?`}" data-why="${Grupos.all.local.linked() ? tr`Ele some dos aparelhos com a sua conta. Os dados continuam no grupo, e dá para voltar com o código.` : tr`Ele some deste aparelho. Os dados continuam no grupo, e dá para voltar com o código.`}" data-yes="${tr`Sair`}"`, tr`Sair do grupo`)}</div>
       <p>${tr`Quem tem o código do grupo entra, vê tudo e salva partidas novas. Só o dono edita e apaga.`}</p>`,
     foot: `<button class="wide" data-act="share">${navigator.share ? tr`Enviar convite` : tr`Copiar convite`}</button>` }, async b => {
     const act = b.dataset.act, home = () => { Grupos.use(g.id); groupPage(); };
@@ -1220,6 +1222,7 @@ function groupPage(msg = '') {
 Space.onChange = (news, g) => {
   const at = ($('.page', layer) || { dataset: {} }).dataset.key, typing = document.activeElement.tagName === 'INPUT' || $('.veil', layer); // não interrompe quem digita ou confirma
   if (typing) return;
+  if (at === 'Conta') return Conta.open();
   if (at === tr`Grupos` && news) return groupsPage();
   if (g !== Grupo) return;
   if (at === tr`Grupo`) groupPage();
@@ -1335,6 +1338,7 @@ function goTo(to) {
   if (to === 'historico' || to === 'estatisticas') { Object.assign(hist, { tab: to === 'historico' ? 'partidas' : 'placar', span: '', who: '' }); return historyPage(); }
   if (to === 'grupos') return groupsPage();
   if (to === 'perfil') return profilePage(() => settings());
+  if (to === 'conta') return Conta.open();
   settings(to);
 }
 function settings(where = 'lista') {
@@ -1350,7 +1354,7 @@ function settings(where = 'lista') {
   const faced = facing.find(f => f[0] === cfg.menuTo) || facing[0];
   const pages = {
     menu: () => [tr`Menu virado para`, `<p>${tr`A lira e as telas do menu abrem viradas para o lugar escolhido.`}</p>` + choose('menuTo', facing)],
-    lista: () => [tr`Ajustes`, `<div class="group"><button class="line match" data-to="perfil">${Grupos.self ? `${banner({ id: '', ...Grupos.self })}<span>${esc(Grupos.self.name)}<small>${tr`Meu perfil, em todos os grupos`}</small></span>` : `${icon('person').replace('"ic"', '"ic lead"')}<span>${tr`Criar meu perfil`}<small>${tr`Nome, estandarte e tema`}</small></span>`}${icon('go')}</button></div>` + [
+    lista: () => [tr`Ajustes`, `<div class="group"><button class="line match" data-to="perfil">${Grupos.self ? `${banner({ id: '', ...Grupos.self })}<span>${esc(Grupos.self.name)}<small>${tr`Meu perfil, em todos os grupos`}</small></span>` : `${icon('person').replace('"ic"', '"ic lead"')}<span>${tr`Criar meu perfil`}<small>${tr`Nome, estandarte e tema`}</small></span>`}${icon('go')}</button>${Conta.row()}</div>` + [
       ...(opening ? [] : [[tr`Esta partida`, 'dice', go('mesa', tr`Formato da mesa`, currentLayout().name, 'table') + go('nomes', tr`Jogadores`, dots, 'people')]]),
       ...(opening ? [] : [[tr`Grupos e histórico`, 'paper', moreRows()]]), // sem partida, são abas
       [tr`Na mesa`, 'start', go('turnos', tr`Turnos e tempo`, titleOf(TURNS, cfg.turnMode), 'clock') + toggle('cord', tr`Pauta`, tr`Uma corda por jogador, com cada jogada`, 'staff') + toggle('askOut', tr`Perguntar ao eliminar`, tr`Vida, veneno ou 21 de comandante`, 'skull') + go('segurar', tr`Segurar + ou −`, titleOf(HOLD, cfg.hold), 'finger') + go('zeros', tr`Contadores zerados`, titleOf(ZEROS, cfg.zeros), 'zeros')],
@@ -1362,7 +1366,7 @@ function settings(where = 'lista') {
     turnos: () => [tr`Turnos e tempo`, choose('turnMode', TURNS) + (cfg.turnMode === 'down' ? `<h2>${tr`Minutos por turno`}</h2>${seg('data-set="turnMin"', [2, 3, 5, 8, 10], cfg.turnMin)}` : '')],
     som: () => [tr`Trilha sonora`, `<p>${tr`A orquestra responde a cada jogada e compõe uma música única no fim da partida.`}</p><h2>${tr`Volume`}</h2>${choose('sound', [[0, tr`Desligada`, ''], [1, tr`Baixa`, ''], [2, tr`Normal`, '']])}
       ${navigator.audioSession ? `<div class="group">${toggle('loud', tr`Tocar no modo silencioso`, tr`Pausa a música de outros apps`)}</div>` : `<p>${tr`No iPhone, a chave de silencioso também corta este som.`}</p>`}`],
-    copia: () => [tr`Cópia de segurança`, `<p>${Grupos.ids.length ? tr`Os grupos já ficam guardados na internet. A cópia leva o que só existe neste aparelho: o seu perfil, os jogadores e as partidas sem grupo.` : tr`Sem grupo, tudo fica só neste aparelho. Guarde um arquivo com o seu perfil, os jogadores e as partidas para não perder nada ao trocar de celular.`}</p><div class="group">${linkRow('data-act="export"', tr`Guardar uma cópia`, '', '', 'share')}${linkRow('data-act="import"', tr`Restaurar de um arquivo`, '', '', 'down')}</div><p class="copied" role="status"></p>`],
+    copia: () => [tr`Cópia de segurança`, `<p>${Grupos.all.local.linked() ? tr`Com a sua conta, tudo já fica guardado na internet. A cópia é um arquivo a mais, com o seu perfil, os jogadores e as partidas sem grupo.` : Grupos.ids.length ? tr`Os grupos já ficam guardados na internet. A cópia leva o que só existe neste aparelho: o seu perfil, os jogadores e as partidas sem grupo.` : tr`Sem grupo, tudo fica só neste aparelho. Guarde um arquivo com o seu perfil, os jogadores e as partidas para não perder nada ao trocar de celular.`}</p><div class="group">${linkRow('data-act="export"', tr`Guardar uma cópia`, '', '', 'share')}${linkRow('data-act="import"', tr`Restaurar de um arquivo`, '', '', 'down')}</div><p class="copied" role="status"></p>`],
     idioma: () => [tr`Idioma`, `<div class="group" role="radiogroup">${LANGS.map(([v, t]) => `<button class="line" role="radio" aria-checked="${v === langChoice()}" data-lang="${v}"><span>${t}</span>${v === langChoice() ? icon('check') : ''}</button>`).join('')}</div>`],
     segurar: () => [tr`Segurar + ou −`, choose('hold', HOLD)],
     zeros: () => [tr`Contadores zerados`, choose('zeros', ZEROS)]
@@ -1888,7 +1892,7 @@ cfg.players.forEach((p, i) => { if (p.partner && i < state.count && !pinned(i).i
 saveCfg();
 keepAwake();
 matchSpace();
-Grupos.each(g => g.fresh());
+Grupos.all.local.fresh(); Grupos.each(g => g.fresh());
 moveOn(); // partida que ficou presa na vez de quem já caiu
 begin();
 Abertura.play();

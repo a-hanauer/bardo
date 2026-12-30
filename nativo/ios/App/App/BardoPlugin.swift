@@ -1,12 +1,12 @@
 import Capacitor
 import UIKit
 
-/// O lado nativo de nativo.js: vibração, compartilhamento, cópia dos dados, barras de navegação, bordas da tela e atividade ao vivo.
+/// O lado nativo de nativo.js: vibração, compartilhamento, cópia dos dados, barras de navegação, login, bordas da tela e atividade ao vivo.
 @objc(BardoPlugin)
 public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BardoPlugin"
     public let jsName = "Bardo"
-    public let pluginMethods: [CAPPluginMethod] = ["keep", "drop", "write", "share", "feel", "table", "match", "matchEnd", "bars"]
+    public let pluginMethods: [CAPPluginMethod] = ["keep", "drop", "write", "share", "feel", "table", "match", "matchEnd", "bars", "enter"]
         .map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     // MARK: Dados
@@ -107,6 +107,26 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             (self?.bridge?.viewController?.parent as? Moldura)?.show(now)
             call.resolve()
+        }
+    }
+
+    // MARK: Conta
+
+    private var entrada: Entrada?
+
+    /// Responde "cancel" quando a pessoa fecha a janela, e "failed" no resto; sem internet, vai sem código
+    @objc func enter(_ call: CAPPluginCall) {
+        let kind = call.getString("kind"), client = call.getString("client") ?? ""
+        Task { @MainActor [weak self] in
+            guard let self, self.entrada == nil else { return call.reject("já há um login aberto", "cancel") }
+            let door = Entrada(window: self.bridge?.viewController?.view.window)
+            self.entrada = door
+            defer { self.entrada = nil }
+            do {
+                call.resolve(kind == "google" ? try await door.withGoogle(client: client) : try await door.withApple())
+            } catch Entrada.Falha.cancel { call.reject("a pessoa desistiu", "cancel") }
+            catch is URLError { call.reject("sem internet") }
+            catch { call.reject("o login falhou", "failed") }
         }
     }
 

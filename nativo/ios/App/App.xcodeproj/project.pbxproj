@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B4A2A50B0000000000000001 /* Entrada.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4A2A50B0000000000000002 /* Entrada.swift */; };
 		B4A2A50A0000000000000001 /* Navegacao.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4A2A50A0000000000000002 /* Navegacao.swift */; };
 		B4A2A50A0000000000000003 /* Fraunces-900.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA72567D8211674F3BDEC6BC /* Fraunces-900.ttf */; };
 		B4A2A50A0000000000000004 /* Bricolage-600.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9D783BB19C3BFC2DDE798054 /* Bricolage-600.ttf */; };
@@ -60,6 +61,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B4A2A50B0000000000000002 /* Entrada.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Entrada.swift; sourceTree = "<group>"; };
+		B4A2A50B0000000000000003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		B4A2A50A0000000000000002 /* Navegacao.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Navegacao.swift; sourceTree = "<group>"; };
 		03AC8181B89363723F5E11F6 /* PartidaWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PartidaWidget.swift; sourceTree = "<group>"; };
 		2115076B66EFB0E364F37ADB /* Guardado.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Guardado.swift; sourceTree = "<group>"; };
@@ -156,6 +159,8 @@
 				679A20232191A7F51F5A3B6E /* PartidaAoVivo.swift */,
 				2115076B66EFB0E364F37ADB /* Guardado.swift */,
 				B4A2A50A0000000000000002 /* Navegacao.swift */,
+				B4A2A50B0000000000000002 /* Entrada.swift */,
+				B4A2A50B0000000000000003 /* App.entitlements */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -321,6 +326,7 @@
 				515E4E178E09BA82C377E35E /* PartidaAoVivo.swift in Sources */,
 				7A4AA89C5F29870924406C91 /* Guardado.swift in Sources */,
 				B4A2A50A0000000000000001 /* Navegacao.swift in Sources */,
+				B4A2A50B0000000000000001 /* Entrada.swift in Sources */,
 				4E176D47788CB27D79DDD77F /* PartidaAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -469,6 +475,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = App/Info.plist;
@@ -491,6 +498,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = App/Info.plist;

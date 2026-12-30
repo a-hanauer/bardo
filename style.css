@@ -258,6 +258,10 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .event button{flex:none;min-width:84px;height:44px;border-radius:22px;box-shadow:inset 0 0 0 2px #4A4558;font-size:var(--t2)}
 .wide{flex:none;width:100%;min-height:56px;border-radius:28px;background:var(--paper);color:var(--ink);font-weight:800;font-size:var(--t3)}
 .wide.dark{background:var(--card);color:#fff}
+.wide.door{background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:12px}
+.wide.door:disabled{opacity:.5}
+.mark-id{flex:none;width:20px;height:20px;overflow:visible}
+.mark-id.pale{width:26px;height:26px}.mark-id.pale [fill="#000"]{fill:#fff}
 .seg{flex:none;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px}
 .seg button{height:52px;border-radius:16px;background:var(--card);font-size:var(--t3);font-weight:800}
 .seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
@@ -279,7 +283,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .tiles .wide{font-size:var(--t2)}
 .page .row[aria-pressed="true"]{box-shadow:inset 0 0 0 4px var(--paper)}
 .tiles:has([aria-pressed="true"]) .row[aria-pressed="false"]{background:var(--card);color:var(--paper);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c,#5A536C) 65%,transparent)}
-.wide:disabled{background:var(--card);color:var(--muted)}
+.wide:not(.door):disabled{background:var(--card);color:var(--muted)}
 .row.full{grid-column:1/-1}
 .row.pick{background:var(--c);color:var(--ink);font-weight:800}
 
