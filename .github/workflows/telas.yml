@@ -1,0 +1,48 @@
+# Temporário: compila o app e tira telas no simulador
+name: telas
+on:
+  push:
+    branches: [claude/project-thread-xjh6c3]
+    paths-ignore: ['_telas/**']
+permissions:
+  contents: write
+jobs:
+  telas:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar
+        working-directory: nativo
+        run: |
+          npm ci
+          python3 telas/semear.py ../grupo.js
+          npm run ios
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj
+          ruby telas/alvo.rb
+      - name: Compilar
+        working-directory: nativo/ios/App
+        run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/_telas"
+          xcodebuild -version | tee "$GITHUB_WORKSPACE/_telas/log.txt"
+          xcrun simctl list devices available | grep -E "iOS|iPhone|iPad" | tee -a "$GITHUB_WORKSPACE/_telas/log.txt"
+          xcodebuild build-for-testing -project App.xcodeproj -scheme Telas -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO ARCHS=arm64 > /tmp/build.txt 2>&1 || { grep -E "error|warning: .*Navegacao" /tmp/build.txt | sort -u | head -60 >> "$GITHUB_WORKSPACE/_telas/log.txt"; tail -30 /tmp/build.txt >> "$GITHUB_WORKSPACE/_telas/log.txt"; exit 1; }
+          grep -E "Navegacao.swift.*warning" /tmp/build.txt | sort -u >> "$GITHUB_WORKSPACE/_telas/log.txt" || true
+      - name: Telas
+        working-directory: nativo/ios/App
+        run: |
+          phone=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
+          pad=$(xcrun simctl list devices available | grep -E "iPad" | head -1 | grep -oE "[0-9A-F-]{36}")
+          for d in $phone $pad; do
+            xcodebuild test-without-building -project App.xcodeproj -scheme Telas -destination "id=$d" -derivedDataPath /tmp/dd > /tmp/test.txt 2>&1 || true
+            grep -E "error:|passed|failed|TELA" /tmp/test.txt | head -40 >> "$GITHUB_WORKSPACE/_telas/log.txt"
+            xcrun simctl shutdown $d || true
+          done
+          cp /tmp/telas-bardo/*.png "$GITHUB_WORKSPACE/_telas/" || true
+          cd "$GITHUB_WORKSPACE/_telas"; for f in *.png; do sips -s format jpeg -s formatOptions 80 -Z 1400 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
+      - name: Entregar
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -- . ; git add -f _telas && git commit -qm "Telas do simulador (temporário)" && git push
