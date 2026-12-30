@@ -857,6 +857,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .page.bars.side:not(.home):not(:has(>.foot)){grid-template-columns:minmax(0,1fr)}
 .bars.side .flow .group.group[role="radiogroup"]{display:block}
 .bars.side .flow>.copied:empty{margin:0}
+.bars.side .flow>.copied+.group{break-before:column;margin-top:0}
 #ghost{position:fixed;inset:0;z-index:4;background:var(--bg);pointer-events:none}
 #ghost.over{z-index:6}
 .invite{color:var(--paper)}
