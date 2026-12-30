@@ -1,7 +1,7 @@
 /* Som do Bardo: a orquestra gravada (gravados.js, trilha.js, cena.js). Enquanto ela não chega, toca a lira de timbres.js. Cada partida tem o seu tom
    e cada jogador, a sua frase dentro dela: dá para saber de ouvido de quem é a vida que mudou. */
 const SCALES = {
-  epico: { name: 'Orquestra', note: 'Segue a partida', root: 146.83, steps: [0, 2, 3, 5, 7, 10] } // toca com gravados.js, trilha.js e cena.js
+  epico: { name: tr`Orquestra`, note: tr`Segue a partida`, root: 146.83, steps: [0, 2, 3, 5, 7, 10] } // toca com gravados.js, trilha.js e cena.js
 };
 // Perto da morte a escala escurece: a mesma tônica e a mesma quinta, com os outros graus mais baixos
 const SHADES = { epico: [0, 1, 3, 5, 7, 8] };

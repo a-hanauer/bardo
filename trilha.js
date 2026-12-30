@@ -12,38 +12,38 @@ const Trilha = (() => {
   const five = notes => { const t = tops({ score: notes }); return [0, 1, 2, 3, 4].map(i => t[Math.round(i * (t.length - 1) / 4)]); }; // o resumo que o resto da música usa
   function rng(seed) { let s = (Math.floor(seed) ^ 0x9e3779b9) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const shift = seed => Math.floor(rng(seed)() * 7) - 3; // o tom desta partida, a até três semitons do ré
-  const TONES = ['Dó', 'Dó sustenido', 'Ré', 'Mi bemol', 'Mi', 'Fá', 'Fá sustenido', 'Sol', 'Lá bemol', 'Lá', 'Si bemol', 'Si'];
+  const TONES = [tr`Dó`, tr`Dó sustenido`, tr`Ré`, tr`Mi bemol`, tr`Mi`, tr`Fá`, tr`Fá sustenido`, tr`Sol`, tr`Lá bemol`, tr`Lá`, tr`Si bemol`, tr`Si`];
 
   /* As dez linguagens. n: colcheias por compasso; strong: tempos fortes; e: segundos por colcheia; harmony: acordes em graus (a frase, a resposta, a ponte) */
   const STYLES = {
-    saga: { name: 'Saga', why: 'uma grande batalha', n: 8, strong: [0, 4], e: [.35, .42], modes: ['dorico', 'eolio'], keys: ['harpa', 'piano'], coda: 'trompas',
+    saga: { name: tr`Saga`, why: tr`uma grande batalha`, n: 8, strong: [0, 4], e: [.35, .42], modes: ['dorico', 'eolio'], keys: ['harpa', 'piano'], coda: 'trompas',
       harmony: [{ a: [0, 5, 2, 6], b: [0, 5, 3, 6], c: [5, 6, 0, 0] }, { a: [0, 0, 5, 6], b: [0, 2, 5, 6], c: [3, 0, 5, 6] }, { a: [0, 6, 5, 6], b: [0, 6, 3, 5], c: [2, 6, 0, 5] }, { a: [0, 3, 5, 6], b: [0, 3, 2, 6], c: [5, 5, 6, 6] }, { a: [0, 2, 6, 3], b: [5, 2, 6, 0], c: [5, 6, 3, 0] }, { a: [5, 6, 0, 2], b: [3, 5, 6, 0], c: [0, 2, 5, 6] }],
       runs: [[0, 1, 2, 1, 3, 1, 2, 1], [0, 2, 1, 2, 0, 2, 3, 2], [0, 0, 2, 0, 1, 0, 2, 3], [0, 1, 2, 3, 2, 1, 2, 1]], beats: [[0, 5], [0, 3, 6], [0, 6, 7], [0, 3, 4, 6]], cells: [[0, 3, 4, 6], [0, 4, 6], [0, 2, 4, 6], [0, 3, 6]], hold: [0, 4] },
-    orbita: { name: 'Órbita', why: 'longa e calculada', n: 6, strong: [0, 2, 4], e: [.3, .37], modes: ['eolio', 'dorico'], keys: ['piano'], coda: 'piano',
+    orbita: { name: tr`Órbita`, why: tr`longa e calculada`, n: 6, strong: [0, 2, 4], e: [.3, .37], modes: ['eolio', 'dorico'], keys: ['piano'], coda: 'piano',
       harmony: [{ a: [5, 6, 0, 0], b: [5, 6, 2, 0], c: [3, 6, 5, 6] }, { a: [0, 2, 5, 3], b: [0, 2, 6, 5], c: [5, 5, 6, 6] }, { a: [5, 0, 6, 4], b: [5, 0, 3, 6], c: [5, 6, 0, 6] }, { a: [3, 5, 0, 6], b: [3, 5, 2, 6], c: [0, 0, 5, 6] }, { a: [0, 5, 2, 6], b: [3, 0, 5, 6], c: [5, 2, 3, 6] }],
       runs: [[0, 1, 2, 3, 2, 1], [0, 2, 1, 3, 1, 2], [3, 2, 1, 0, 1, 2]], beats: [[0], [0, 4]], cells: [[0, 4], [0, 2, 4], [0, 3, 4], [0, 2]], hold: [0] },
-    fissao: { name: 'Fissão', why: 'disputada no detalhe', n: 8, strong: [0, 4], e: [.27, .32], modes: ['harmonico', 'eolio'], keys: ['piano'], coda: 'piano', rush: 1,
+    fissao: { name: tr`Fissão`, why: tr`disputada no detalhe`, n: 8, strong: [0, 4], e: [.27, .32], modes: ['harmonico', 'eolio'], keys: ['piano'], coda: 'piano', rush: 1,
       harmony: [{ a: [0, 0, 5, 5], b: [3, 3, 0, 4], c: [5, 3, 4, 4] }, { a: [0, 5, 3, 4], b: [0, 2, 5, 4], c: [3, 3, 4, 4] }, { a: [0, 0, 1, 4], b: [5, 5, 3, 4], c: [0, 3, 5, 4] }, { a: [0, 2, 3, 4], b: [5, 3, 1, 4], c: [0, 0, 3, 4] }, { a: [3, 0, 4, 0], b: [3, 5, 1, 4], c: [5, 5, 4, 4] }],
       runs: [[0, 1, 2, 3, 2, 3, 2, 1], [0, 2, 3, 2, 1, 2, 3, 2], [3, 2, 1, 2, 0, 1, 2, 1]], beats: [[0, 4], [0, 2, 4, 6], [0, 3, 6]], cells: [[0, 2, 4], [0, 4, 6], [0, 1, 2, 4], [0, 4]], hold: [0] },
-    submundo: { name: 'Submundo', why: 'decidida pelos comandantes', n: 7, strong: [0, 2, 4], e: [.2, .235], modes: ['hijaz', 'frigio'], keys: ['alaude'], coda: 'alaude',
+    submundo: { name: tr`Submundo`, why: tr`decidida pelos comandantes`, n: 7, strong: [0, 2, 4], e: [.2, .235], modes: ['hijaz', 'frigio'], keys: ['alaude'], coda: 'alaude',
       harmony: [{ a: [0, 0, 1, 0], b: [0, 1, 6, 0], c: [3, 3, 1, 1] }, { a: [0, 1, 0, 6], b: [0, 0, 3, 1], c: [5, 6, 1, 1] }, { a: [0, 0, 6, 1], b: [3, 0, 1, 0], c: [0, 1, 5, 1] }, { a: [0, 3, 1, 0], b: [5, 3, 1, 0], c: [3, 1, 3, 1] }, { a: [0, 6, 5, 1], b: [0, 6, 1, 0], c: [5, 5, 1, 1] }],
       runs: [[0, 2, 1, 0, 2, 0, 3], [0, 0, 3, 2, 0, 1, 2], [0, 3, 0, 2, 1, 2, 1], [0, 2, 0, 3, 2, 1, 2]], beats: [[0, 4], [0, 2, 4], [0, 3, 4]], cells: [[0, 2, 4, 5], [0, 4], [0, 2, 3, 4], [0, 1, 4]], hold: [0, 4] },
-    seda: { name: 'Seda', why: 'uma virada', n: 6, strong: [0, 3], e: [.27, .33], modes: ['eolio', 'harmonico'], keys: ['piano', 'harpa'], coda: 'violino',
+    seda: { name: tr`Seda`, why: tr`uma virada`, n: 6, strong: [0, 3], e: [.27, .33], modes: ['eolio', 'harmonico'], keys: ['piano', 'harpa'], coda: 'violino',
       harmony: [{ a: [0, 5, 3, 4], b: [0, 2, 5, 4], c: [5, 6, 0, 0] }, { a: [0, 6, 5, 2], b: [3, 0, 5, 4], c: [5, 2, 3, 4] }, { a: [5, 2, 6, 0], b: [5, 3, 0, 4], c: [3, 6, 2, 5] }, { a: [0, 2, 3, 4], b: [5, 0, 3, 4], c: [2, 6, 5, 4] }, { a: [0, 4, 5, 2], b: [3, 0, 3, 4], c: [5, 6, 2, 4] }],
       runs: [[0, 2, 3, 1, 3, 2], [0, 1, 2, 3, 2, 1], [0, 2, 1, 3, 2, 3]], beats: [[0], [0, 3], [0, 5]], cells: [[0, 2, 3], [0, 3, 5], [0, 1, 2, 3], [0, 3]], hold: [0] },
-    marcha: { name: 'Marcha', why: 'a mesa inteira apanhou', n: 8, strong: [0, 4], e: [.27, .31], modes: ['dorico', 'eolio'], keys: ['pizz'], coda: 'trompete',
+    marcha: { name: tr`Marcha`, why: tr`a mesa inteira apanhou`, n: 8, strong: [0, 4], e: [.27, .31], modes: ['dorico', 'eolio'], keys: ['pizz'], coda: 'trompete',
       harmony: [{ a: [0, 0, 6, 0], b: [0, 5, 6, 0], c: [3, 0, 5, 6] }, { a: [0, 6, 5, 6], b: [0, 3, 6, 0], c: [2, 2, 6, 6] }, { a: [0, 2, 3, 6], b: [0, 2, 5, 6], c: [5, 5, 6, 6] }, { a: [0, 0, 5, 6], b: [2, 6, 0, 0], c: [3, 5, 6, 6] }],
       runs: [[0, 0, 2, 0, 1, 0, 2, 0], [0, 2, 2, 0, 1, 2, 2, 0], [0, 0, 1, 1, 2, 2, 3, 3]], beats: [[0, 4], [0, 4, 6], [0, 3, 4]], cells: [[0, 3, 4, 6], [0, 2, 4, 7], [0, 4, 6], [0, 3, 4, 7]], hold: [0, 4] },
-    peste: { name: 'Peste', why: 'o veneno correu a mesa', n: 8, strong: [0, 3, 6], e: [.29, .34], modes: ['frigio', 'harmonico'], keys: ['pizz'], coda: 'clarineta',
+    peste: { name: tr`Peste`, why: tr`o veneno correu a mesa`, n: 8, strong: [0, 3, 6], e: [.29, .34], modes: ['frigio', 'harmonico'], keys: ['pizz'], coda: 'clarineta',
       harmony: [{ a: [0, 1, 0, 1], b: [0, 5, 1, 0], c: [3, 3, 1, 1] }, { a: [0, 0, 1, 1], b: [5, 1, 0, 0], c: [0, 3, 1, 1] }, { a: [0, 3, 1, 0], b: [0, 5, 3, 1], c: [5, 5, 1, 1] }],
       runs: [[0, 2, 1, 3, 2, 1, 0, 1], [3, 2, 1, 2, 0, 1, 2, 1], [0, 1, 0, 2, 0, 3, 0, 1]], beats: [[0, 3, 6], [0, 6], [0, 3]], cells: [[0, 3, 6], [0, 1, 3, 6], [0, 3], [0, 3, 4, 6]], hold: [0, 6] },
-    roda: { name: 'Roda', why: 'cheia de vida', n: 6, strong: [0, 3], e: [.18, .21], modes: ['mixolidio', 'dorico', 'lidio'], keys: ['alaude'], coda: 'violino',
+    roda: { name: tr`Roda`, why: tr`cheia de vida`, n: 6, strong: [0, 3], e: [.18, .21], modes: ['mixolidio', 'dorico', 'lidio'], keys: ['alaude'], coda: 'violino',
       harmony: [{ a: [0, 6, 3, 0], b: [0, 3, 6, 0], c: [3, 0, 6, 6] }, { a: [0, 0, 6, 6], b: [3, 6, 0, 0], c: [3, 3, 6, 6] }, { a: [0, 3, 0, 6], b: [0, 6, 3, 0], c: [1, 3, 6, 6] }],
       runs: [[0, 2, 1, 3, 2, 1], [0, 1, 2, 3, 1, 2], [0, 2, 3, 0, 2, 1]], beats: [[0, 3], [0, 2, 3], [0, 3, 5]], cells: [[0, 2, 3, 5], [0, 1, 2, 3], [0, 3, 4, 5], [0, 2, 3]], hold: [0, 3] },
-    vigilia: { name: 'Vigília', why: 'uma longa espera', n: 8, strong: [0, 4], e: [.42, .5], modes: ['dorico', 'eolio'], keys: ['harpa'], coda: 'cellos',
+    vigilia: { name: tr`Vigília`, why: tr`uma longa espera`, n: 8, strong: [0, 4], e: [.42, .5], modes: ['dorico', 'eolio'], keys: ['harpa'], coda: 'cellos',
       harmony: [{ a: [0, 3, 0, 4], b: [5, 2, 3, 0], c: [5, 6, 0, 0] }, { a: [0, 6, 3, 0], b: [0, 5, 3, 4], c: [2, 5, 6, 0] }, { a: [5, 0, 3, 0], b: [2, 6, 3, 4], c: [5, 3, 6, 0] }],
       runs: [[0, 1, 2, 3, 2, 1, 2, 1], [0, 2, 1, 2, 3, 2, 1, 2]], beats: [[0], [0, 4]], cells: [[0, 4], [0, 3, 4], [0, 4, 6], [0, 2, 4]], hold: [0] },
-    cacada: { name: 'Caçada', why: 'todos contra um', n: 10, strong: [0, 3, 6, 8], e: [.2, .235], modes: ['eolio', 'frigio', 'dorico'], keys: ['pizz'], coda: 'trompas',
+    cacada: { name: tr`Caçada`, why: tr`todos contra um`, n: 10, strong: [0, 3, 6, 8], e: [.2, .235], modes: ['eolio', 'frigio', 'dorico'], keys: ['pizz'], coda: 'trompas',
       harmony: [{ a: [0, 0, 5, 6], b: [0, 1, 6, 0], c: [3, 3, 5, 6] }, { a: [0, 6, 0, 5], b: [0, 0, 1, 6], c: [5, 5, 6, 6] }, { a: [0, 3, 0, 6], b: [5, 6, 0, 0], c: [1, 1, 6, 6] }],
       runs: [[0, 0, 2, 0, 0, 2, 0, 3, 0, 2], [0, 2, 0, 1, 2, 1, 3, 2, 1, 2], [0, 0, 1, 2, 0, 1, 3, 1, 2, 1]], beats: [[0, 3, 6, 8], [0, 3, 6], [0, 2, 3, 6, 8]], cells: [[0, 3, 6, 8], [0, 6], [0, 3, 6], [0, 2, 3, 6]], hold: [0, 6] }
   };

@@ -16,8 +16,9 @@ const Gravado = (() => {
   const ALL = Object.keys(PACK), CORE = ['harpa', 'piano', 'arcos', 'percussao', 'cellos', 'alaude'], box = {}, zero = {}, wait = {}, turn = {};
   let ctx = null, main = null, hall = null, voices = 0;
 
+  // No app nativo, o Capacitor entrega áudio sem status (0): o arquivo veio inteiro mesmo assim
   function fetchOne(c, name) {
-    return wait[name] = wait[name] || fetch(`sons/${name}.mp3`).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(buf => {
+    return wait[name] = wait[name] || fetch(`sons/${name}.mp3`).then(r => { if (!r.ok && !(Nativo.on && r.status === 0)) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(buf => {
       const a = buf.getChannelData(0), n = Math.min(a.length, Math.floor(buf.sampleRate * .32)); let k = 0; for (let i = 0; i < n; i++) if (Math.abs(a[i]) > Math.abs(a[k])) k = i;
       box[name] = buf; zero[name] = k / buf.sampleRate;
     }).catch(() => { delete wait[name]; }); // sem internet: tenta de novo na próxima vez
