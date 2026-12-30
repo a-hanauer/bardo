@@ -260,6 +260,7 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .wide.dark{background:var(--card);color:#fff}
 .wide.door{background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:12px}
 .wide.door:disabled{opacity:.5}
+.line:has(.banner)+.line[data-to=conta]{padding:14px 16px;gap:14px}.line:has(.banner)+.line[data-to=conta] .lead{margin:0 3px}
 .mark-id{flex:none;width:20px;height:20px;overflow:visible}
 .mark-id.pale{width:26px;height:26px}.mark-id.pale [fill="#000"]{fill:#fff}
 .seg{flex:none;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px}
