@@ -3,19 +3,26 @@ import XCTest
 final class Telas: XCTestCase {
     let app = XCUIApplication()
     var n = 0
+    let began = Date()
     var kind: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone" }
 
     func shot(_ name: String, _ wait: TimeInterval = 0.9) {
         Thread.sleep(forTimeInterval: wait); n += 1
         try? FileManager.default.createDirectory(atPath: "/tmp/telas-bardo", withIntermediateDirectories: true)
         let ok = FileManager.default.createFile(atPath: "/tmp/telas-bardo/\(kind)-\(String(format: "%02d", n))-\(name).png", contents: XCUIScreen.main.screenshot().pngRepresentation)
-        print("TELA", kind, name, ok, "barra:", app.navigationBars.allElementsBoundByIndex.map(\.identifier), "abas:", app.tabBars.count)
+        print("TELA", Int(Date().timeIntervalSince(began)), kind, name, ok, "barra:", app.navigationBars.allElementsBoundByIndex.map(\.identifier), "abas:", app.tabBars.count)
     }
     func press(_ e: XCUIElement, _ what: String) { if e.waitForExistence(timeout: 4) { e.tap() } else { print("TELA FALTOU", what); XCTFail("faltou \(what)") } }
     func tab(_ s: String) { let b = app.tabBars.buttons[s]; press(b.exists ? b : app.buttons[s].firstMatch, "aba " + s) }
 
     func testNavegacao() {
         continueAfterFailure = true
+        // A página tem animações que nunca param: sem isto cada toque espera um minuto pelo descanso do app
+        if let c: AnyClass = NSClassFromString("XCUIApplicationProcess") {
+            for name in ["waitForQuiescenceIncludingAnimationsIdle:", "waitForQuiescenceIncludingAnimationsIdle:isPreEvent:"] {
+                if let m = class_getInstanceMethod(c, NSSelectorFromString(name)) { let quick: @convention(block) (AnyObject) -> Void = { _ in }; method_setImplementation(m, imp_implementationWithBlock(quick)) }
+            }
+        }
         app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launch()
         shot("jogar", 7)

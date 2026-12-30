@@ -11,10 +11,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maquina: [xcode-27, macos-26]
+        maquina: [xcode-27]
+        aparelho: ['iPhone 17 \(', 'iPad Air 11']
     runs-on: ${{ matrix.maquina }}
     env:
-      SAIDA: ${{ github.workspace }}/_telas/${{ matrix.maquina }}
+      SAIDA: ${{ github.workspace }}/_telas/${{ strategy.job-index }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -38,17 +39,13 @@ jobs:
       - name: Telas
         working-directory: nativo/ios/App
         run: |
-          phone=$(xcrun simctl list devices available | grep -E "iPhone 17 \(" | head -1 | grep -oE "[0-9A-F-]{36}")
-          pad=$(xcrun simctl list devices available | grep -E "iPad Air 11" | head -1 | grep -oE "[0-9A-F-]{36}")
-          for d in $phone $pad; do
-            xcodebuild test-without-building -project App.xcodeproj -scheme Telas -destination "id=$d" -derivedDataPath /tmp/dd > /tmp/test.txt 2>&1 || true
-            grep -E "error:|passed|failed|TELA" /tmp/test.txt | head -40 >> "$SAIDA/log.txt"
-            xcrun simctl shutdown $d || true
-          done
-          cp /tmp/telas-bardo/*.png "$SAIDA/" || true
-          cd "$SAIDA"; for f in *.png; do sips -s format jpeg -s formatOptions 80 -Z 1400 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
+          d=$(xcrun simctl list devices available | grep -E "${{ matrix.aparelho }}" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot $d; xcrun simctl bootstatus $d
+          perl -e 'alarm 900; exec @ARGV' xcodebuild test-without-building -project App.xcodeproj -scheme Telas -destination "id=$d" -derivedDataPath /tmp/dd > /tmp/test.txt 2>&1 || true
       - name: Entregar
         if: always()
         run: |
+          mkdir -p "$SAIDA"; grep -E "error:|passed|failed|TELA" /tmp/test.txt | head -60 >> "$SAIDA/log.txt" || true; tail -5 /tmp/test.txt >> "$SAIDA/log.txt" || true
+          for f in /tmp/telas-bardo/*.png; do sips -s format jpeg -s formatOptions 80 -Z 1400 "$f" --out "$SAIDA/$(basename "${f%.png}").jpg" >/dev/null; done || true
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -- . ; git add -f _telas && git commit -qm "Telas do simulador (temporário)" && (git push || { git pull -q --rebase && git push; })
