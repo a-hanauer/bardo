@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B4A2A50A0000000000000001 /* Navegacao.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4A2A50A0000000000000002 /* Navegacao.swift */; };
+		B4A2A50A0000000000000003 /* Fraunces-900.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA72567D8211674F3BDEC6BC /* Fraunces-900.ttf */; };
+		B4A2A50A0000000000000004 /* Bricolage-600.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9D783BB19C3BFC2DDE798054 /* Bricolage-600.ttf */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		3371E63E1FDECC56EEE85338 /* Partida.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 43689B2AEAE944E838D32D9C /* Partida.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
@@ -57,6 +60,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B4A2A50A0000000000000002 /* Navegacao.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Navegacao.swift; sourceTree = "<group>"; };
 		03AC8181B89363723F5E11F6 /* PartidaWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PartidaWidget.swift; sourceTree = "<group>"; };
 		2115076B66EFB0E364F37ADB /* Guardado.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Guardado.swift; sourceTree = "<group>"; };
 		28381C1A1DCF5481D282EB1B /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -151,6 +155,7 @@
 				D62C1B314AD5A6FA4F684DCD /* BardoPlugin.swift */,
 				679A20232191A7F51F5A3B6E /* PartidaAoVivo.swift */,
 				2115076B66EFB0E364F37ADB /* Guardado.swift */,
+				B4A2A50A0000000000000002 /* Navegacao.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -287,6 +292,8 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				E5A1D10A0000000000000001 /* InfoPlist.strings in Resources */,
+				B4A2A50A0000000000000003 /* Fraunces-900.ttf in Resources */,
+				B4A2A50A0000000000000004 /* Bricolage-600.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -313,6 +320,7 @@
 				D78784DA85F395A23CDA4C94 /* BardoPlugin.swift in Sources */,
 				515E4E178E09BA82C377E35E /* PartidaAoVivo.swift in Sources */,
 				7A4AA89C5F29870924406C91 /* Guardado.swift in Sources */,
+				B4A2A50A0000000000000001 /* Navegacao.swift in Sources */,
 				4E176D47788CB27D79DDD77F /* PartidaAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

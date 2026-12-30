@@ -837,6 +837,19 @@ body:has(.menu) #menuBtn{visibility:hidden}
 .picker-title[aria-expanded="true"] .ic{rotate:180deg}
 .flow>h2.split:has(.invite){align-items:center}
 .split small:has(+.invite){flex:1;text-align:right}
+
+/* App nativo, fora da partida: título, voltar, ajustes e abas são barras do iOS. --top e --bottom são o espaço delas; do cabeçalho fica só a linha de apoio */
+.page.bars{padding-top:calc(var(--top) - 8px)}
+.page.bars:has(header p){padding-top:calc(var(--top) + 2px)}
+.bars header{min-height:0}
+.bars header :is(h1,.nav),.bars .nave{display:none}
+.bars header p{padding-left:4px}
+.page.bars.tabbed:not(.choosing){padding-bottom:calc(var(--bottom) + 10px)}
+.page.bars.side{padding-top:calc(var(--top) - 6px)}
+.bars.side header{margin:0}
+.bars.side.home .drawer{top:var(--top);border-radius:28px 0 0 0}
+#ghost{position:fixed;inset:0;z-index:4;background:var(--bg);pointer-events:none}
+#ghost.over{z-index:6}
 .invite{color:var(--paper)}
 .invite .ic{width:22px;height:22px}
 .copied{text-align:center}.copied:empty{display:none}

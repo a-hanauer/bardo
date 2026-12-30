@@ -20,9 +20,9 @@ final class BardoViewController: CAPBridgeViewController {
 }
 
 public struct CapacitorView: UIViewControllerRepresentable {
-    public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        BardoViewController()
+    public func makeUIViewController(context: Context) -> UIViewController {
+        Moldura()
     }
 
-    public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
+    public func updateUIViewController(_ vc: UIViewController, context: Context) {}
 }

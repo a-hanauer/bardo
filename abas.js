@@ -21,10 +21,10 @@ function groupMenu() {
   screen({ title: tr`Grupos`, key: 'aba-lista', tab: tabNow, upright: true, tint: TINT.paper, body: `<div class="group" role="radiogroup" aria-label="${tr`Grupo`}">${[...Grupos.ids, 'local'].map(row).join('')}</div>
       <div class="group">${linkRow('data-act="create"', tr`Criar um grupo`, '', '', 'plus')}${linkRow('data-act="join"', tr`Entrar com um código`)}</div>` }, b => {
     choosing = false;
-    if (b.dataset.open) { chooseSpace(b.dataset.open); hist.span = hist.who = ''; return openTab(); }
-    return b.dataset.act === 'create' ? createPage() : groupsPage();
+    return b.dataset.open ? enterSpace(b.dataset.open) : b.dataset.act === 'create' ? createPage() : groupsPage();
   });
 }
+function enterSpace(id) { chooseSpace(id); hist.span = hist.who = ''; openTab(); }
 function groupTab() {
   if (!Grupos.ids.length) return groupsPage();
   const g = Grupo, shared = !!g.sync.code; g.fresh(); const me = g.me(), list = g.roster();

@@ -388,7 +388,7 @@ function hues(rank) {
   const top = Math.max(.01, ...Object.values(s).map(x => x.wins / x.games)); return Object.keys(s).length < 2 ? '' : `<h2 class="split">${tr`Cores`}<small>${tr`vitórias dos decks que têm a cor`}</small></h2><div class="group hues5">${[...'WUBRG'].map(k => { const x = s[k] || { games: 0, wins: 0 }, v = x.games ? x.wins / x.games : 0; return `<div aria-label="${tr`${MANA_NAME[k]}: ${Math.round(v * 100)}% de ${x.games}`}"><b>${x.games ? Math.round(v * 100) + '%' : '–'}</b><i><u style="height:${Math.round(100 * v / top)}%;background:${MANA[k]}"></u></i><small>${x.wins}/${x.games}</small></div>`; }).join('')}</div>`;
 }
 function rankPage(list, back) {
-  const rank = Decks.rank(list), el = screen({ title: tr`Comandantes`, note: esc(Grupo.title()), upright: true, tint: TINT.paper, back, body: `${hues(rank)}<h2 class="split">${tr`Decks`}<small>${tr`vitórias`}</small></h2><div class="group">${rank.map(rankRow).join('')}</div>` }, b => { const d = rank[+b.dataset.rank]; if (d) deckPage(d.p.id, d.c, () => rankPage(list, back)); });
+  const rank = Decks.rank(list), el = screen({ title: tr`Comandantes`, key: 'Ranking', note: esc(Grupo.title()), upright: true, tint: TINT.paper, back, body: `${hues(rank)}<h2 class="split">${tr`Decks`}<small>${tr`vitórias`}</small></h2><div class="group">${rank.map(rankRow).join('')}</div>` }, b => { const d = rank[+b.dataset.rank]; if (d) deckPage(d.p.id, d.c, () => rankPage(list, back)); });
   Cartas.learn(rank.flatMap(d => d.c), () => { if (el.isConnected) rankPage(list, back); });
 }
 /* Os decks de alguém: adicionar e remover. O removido sai da hora de escolher; as partidas dele ficam */

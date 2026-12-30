@@ -2,7 +2,7 @@
    Vem antes dos outros arquivos, porque pode devolver os dados guardados antes de alguém ler o localStorage. */
 const Nativo = (() => {
   const cap = window.Capacitor, on = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
-  if (!on) return { on, site: new URL('./', location.href).href, feel() {}, table() {} };
+  if (!on) return { on, site: new URL('./', location.href).href, feel() {}, table() {}, fit() {} };
   const call = (name, data = {}) => cap.nativePromise('Bardo', name, data), quiet = (name, data) => call(name, data).catch(() => {});
   document.documentElement.classList.add('nativo');
 
@@ -49,6 +49,82 @@ const Nativo = (() => {
     sent = text; quiet(now ? 'match' : 'matchEnd', now || {});
     quiet('table', { on: !!now }); // com a mesa aberta, as bordas são do ataque
   }
+
+  /* Fora da partida, a barra de abas, o título, o voltar e o menu de grupos são do iOS (Navegacao.swift). A página continua desenhando os
+     seus botões, escondidos: cada barra nativa toca no botão correspondente, e as telas não precisam saber quem as chamou */
+  const layer = document.getElementById('layer'), page = () => layer.querySelector('.page');
+  let drawn = []; // o caminho da última página desenhada: go pode andar em trail antes do observador
+  let trail = [], told = '', room = { top: 0, bottom: 0 }; // trail: o caminho até a tela atual, com a página de cada passo; room: o que as barras ocupam, em pontos
+  const shown = el => el.classList.contains('tabbed') && !el.classList.contains('choosing'); // as abas aparecem só na raiz, sem gaveta aberta
+  function fit(el, a, unit) {
+    const px = v => Math.max(0, v) / unit + 'px';
+    el.style.setProperty('--top', px((room.top || a.top + 44) - a.top)); el.style.setProperty('--bottom', px((room.bottom || 83) - 6));
+  }
+  const covered = el => !!el.querySelector('.veil') || !!document.getElementById('abertura'); // diálogo ou abertura por cima: as barras ficam de fora
+  function walk(el) {
+    const key = el.dataset.key, title = el.querySelector('h1').textContent.trim(), step = { key, title, el };
+    if (el.classList.contains('tabbed')) { trail = [{ ...step, key: tabNow }]; return; }
+    if (!trail.length) trail = [{ key: tabNow, title: TABS.find(t => t[0] === tabNow)[1] }];
+    const at = trail.findIndex((s, i) => i && s.key === key);
+    trail = [...trail.slice(0, at < 0 ? trail.length : at), step];
+  }
+  function bars() {
+    const el = page(), on = !!el && el.classList.contains('bars');
+    if (on) walk(el); else trail = [];
+    const label = q => { const b = on && el.querySelector(q); return b ? b.getAttribute('aria-label') : ''; };
+    const now = !on ? { on } : { on, lost: !room.top, veil: covered(el), tab: TABS.findIndex(t => t[0] === tabNow), tabs: TABS.map(t => ({ name: t[1], icon: t[2] })), bar: shown(el),
+      trail: trail.map(s => ({ key: s.key, title: s.title })), back: !!label('[data-nav=back]'), exit: label('[data-nav=exit]'), gear: label('[data-to=lista].gear'),
+      groups: el.querySelector('.picker-title') ? [...Grupos.ids, 'local'].map(id => ({ id, name: Grupos.all[id].title(), note: id === 'local' ? tr`Só neste aparelho` : people(Grupos.all[id].roster().length), on: id === Grupo.id })) : [],
+      create: tr`Criar um grupo`, join: tr`Entrar com um código` };
+    const text = JSON.stringify(now); if (text !== told) { told = text; quiet('bars', now); }
+  }
+  // O que a barra nativa pediu. Volta sempre a dizer o estado, porque o iOS já andou e a página pode ter ficado
+  function go(what, id) {
+    const el = page(); if (!el || !el.classList.contains('bars') || covered(el)) { told = ''; return bars(); }
+    const tap = q => { const b = page().querySelector(q); gestureAt = 0; if (b) b.click(); bars(); return !!b; };
+    if (what === 'tab') { if (id === tabNow && trail.length < 2) el.querySelector('.list').scrollTo({ top: 0, behavior: 'smooth' }); else tap(`[data-tab-to="${id}"]`); }
+    else if (what === 'back') { for (let n = trail.length; n > 1; n--) if (!tap('[data-nav=back]') || !id || trail[trail.length - 1].key === id) break; }
+    else if (what === 'exit') tap('[data-nav=exit]');
+    else if (what === 'gear') tap('.gear');
+    else if (what === 'group') enterSpace(id);
+    else if (what === 'create') createPage();
+    else if (what === 'join') groupsPage();
+    told = ''; bars();
+  }
+
+  /* Avançar e voltar deslizam como no iOS. ghost guarda a página que sai (ou, no gesto da borda, a que está atrás) */
+  const ghost = document.createElement('div'), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, EASE = { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }, AWAY = '-30vw 0', OUT = '100vw 0', IN = '0px 0';
+  ghost.id = 'ghost'; ghost.setAttribute('aria-hidden', 'true'); let runs = [];
+  const still = () => { runs.forEach(r => r.cancel()); runs = []; ghost.replaceChildren(); ghost.remove(); layer.style.translate = ''; };
+  const haunt = (el, over) => { ghost.replaceChildren(el); ghost.classList.toggle('over', over); document.body.append(ghost); const l = el.querySelector('.list'); if (l) l.scrollTop = el.scrolled || 0; };
+  layer.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('list')) e.target.closest('.page').scrolled = e.target.scrollTop; }, true);
+  function slide(old, deeper) {
+    still(); if (calm()) return;
+    haunt(old, !deeper);
+    runs = [layer.animate({ translate: [deeper ? OUT : AWAY, IN] }, EASE), ghost.animate({ translate: [IN, deeper ? AWAY : OUT] }, EASE)];
+    const mine = runs; mine[0].finished.then(() => { if (runs === mine) still(); }, () => {});
+  }
+  // O gesto da borda: a página acompanha o dedo, com a anterior atrás. x vai de 0 a 1
+  let pulling = false;
+  function pull(phase, x) {
+    const el = page(), under = trail.length > 1 && trail[trail.length - 2].el;
+    if (phase === 'start') { pulling = !!el && el.classList.contains('bars') && !covered(el) && !!el.querySelector('[data-nav=back]'); if (!pulling) return; still(); if (under) haunt(under, false); }
+    if (!pulling) return;
+    if (phase === 'start' || phase === 'move') { layer.style.translate = x * 100 + 'vw 0'; ghost.style.translate = (x - 1) * 30 + 'vw 0'; return; }
+    pulling = false; const done = phase === 'done', rest = { ...EASE, duration: calm() ? 1 : 260 };
+    runs = [layer.animate({ translate: [layer.style.translate, done ? OUT : IN] }, rest), ghost.animate({ translate: [ghost.style.translate, done ? IN : AWAY] }, rest)]; ghost.style.translate = '';
+    const mine = runs; mine[0].finished.then(() => { if (runs !== mine) return; if (done) { go('back'); drawn = trail; } still(); }, () => {}); // já deslizou com o dedo
+  }
+  new MutationObserver(list => {
+    const was = drawn, old = list.flatMap(m => m.target === layer ? [...m.removedNodes] : []).find(n => n.classList && n.classList.contains('bars'));
+    bars(); drawn = trail;
+    const deep = trail.length - was.length; if (!old || !was.length || !trail.length || !deep || was[0].key !== trail[0].key) { if (old && deep) still(); return; }
+    slide(old, deep > 0);
+  }).observe(layer, { childList: true, subtree: true });
+  new MutationObserver(bars).observe(document.body, { childList: true }); // a abertura entra e sai do body
+  addEventListener('load', bars);
+  function setRoom(top, bottom, bar) { room = { top, bottom: bar ? bottom : room.bottom }; const el = page(); if (el && el.place) el.place(); }
+
   document.addEventListener('visibilitychange', () => { if (timer && document.visibilityState === 'hidden') send(); });
-  return { on, site: 'https://a-hanauer.github.io/bardo/', feel, table() { if (!timer) timer = setTimeout(send, 250); } };
+  return { on, site: 'https://a-hanauer.github.io/bardo/', feel, table() { if (!timer) timer = setTimeout(send, 250); }, fit, go, pull, room: setRoom };
 })();

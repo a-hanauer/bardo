@@ -934,7 +934,7 @@ function confirmed(b, el, go) {
 
 // tab: a tela é a raiz de uma aba; sem partida, ela mostra a barra e a engrenagem no lugar do ✕
 function screen({ title, note, body, foot = '', mark, back, exit = toTable, upright, tint, tab, key = title }, onClick) {
-  const old = $('.page', layer), root = opening && tab;
+  const old = $('.page', layer), root = opening && tab, bars = Nativo.on && opening; // bars: no app nativo, fora da partida, as barras são do iOS
   if (root) { back = null; tabNow = tab; if (Grupos.ids.length) { title = esc(Grupo.title()); note = ''; } } // com grupo, o cabeçalho é o mesmo em todas as abas
   const scroll = old && old.dataset.key === key ? $('.list', old).scrollTop : 0; // redesenhar a mesma tela não perde a posição
   open(`<div class="page" role="dialog" aria-label="${title}" style="--a:${tint || TINT[mark] || TINT.paper}">
@@ -942,9 +942,9 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
       <div><h1>${title}</h1>${note ? `<p>${note}</p>` : ''}</div>
       ${root ? `<button class="nav gear" data-to="lista" aria-label="${tr`Ajustes`}">${icon('gear')}</button>` : opening && back ? '' : `<button class="nav exit" data-nav="exit" aria-label="${opening ? tr`Fechar` : tr`Voltar à mesa`}">${icon('x')}</button>`}</header>
     <div class="list"><div class="flow">${body}</div></div>${foot ? `<div class="foot">${foot}</div>` : ''}${root ? navBar(tab) : ''}</div>`);
-  const el = $('.page', layer); el.classList.toggle('tabbed', !!root);
+  const el = $('.page', layer); el.classList.toggle('tabbed', !!root); el.classList.toggle('bars', bars);
   el.place = () => {
-    const rot = upright ? 0 : menuRot(), a = area(), quarter = Math.abs(rot) === 90;
+    const rot = upright || bars ? 0 : menuRot(), a = area(), quarter = Math.abs(rot) === 90;
     const w = Math.min((quarter ? a.h : a.w) / unit, 900), h = (quarter ? a.w : a.h) / unit, side = w > h * 1.1;
     el.classList.toggle('side', side);
     el.classList.toggle('flat', !rot);
@@ -952,6 +952,7 @@ function screen({ title, note, body, foot = '', mark, back, exit = toTable, upri
     el.style.setProperty('--back', back + 'deg');
     el.classList.toggle('quarter', Math.abs(back) % 180 === 90);
     Object.assign(el.style, { left: a.cx + 'px', top: a.cy + 'px', width: (side ? w : Math.min(w, 500)) + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg) scale(${unit})` });
+    if (bars) Nativo.fit(el, a, unit);
   };
   el.place(); if (root && Grupos.ids.length) titlePicker(el);
   el.dataset.key = key;

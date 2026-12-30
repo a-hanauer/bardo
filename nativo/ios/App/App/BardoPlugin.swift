@@ -1,12 +1,12 @@
 import Capacitor
 import UIKit
 
-/// O lado nativo de nativo.js: vibração, compartilhamento, cópia dos dados, bordas da tela e atividade ao vivo.
+/// O lado nativo de nativo.js: vibração, compartilhamento, cópia dos dados, barras de navegação, bordas da tela e atividade ao vivo.
 @objc(BardoPlugin)
 public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BardoPlugin"
     public let jsName = "Bardo"
-    public let pluginMethods: [CAPPluginMethod] = ["keep", "drop", "write", "share", "feel", "table", "match", "matchEnd"]
+    public let pluginMethods: [CAPPluginMethod] = ["keep", "drop", "write", "share", "feel", "table", "match", "matchEnd", "bars"]
         .map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     // MARK: Dados
@@ -89,6 +89,25 @@ public class BardoPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         call.resolve()
+    }
+
+    // MARK: Navegação
+
+    @objc func bars(_ call: CAPPluginCall) {
+        func list(_ key: String) -> [JSObject] { call.getArray(key, JSObject.self) ?? [] }
+        func text(_ item: JSObject, _ key: String) -> String { item[key] as? String ?? "" }
+        var now: Barras.Estado?
+        if call.getBool("on") ?? false {
+            now = Barras.Estado(lost: call.getBool("lost") ?? false, veil: call.getBool("veil") ?? false, bar: call.getBool("bar") ?? true, back: call.getBool("back") ?? false, tab: call.getInt("tab") ?? 0,
+                tabs: list("tabs").map { .init(name: text($0, "name"), icon: text($0, "icon")) },
+                trail: list("trail").map { .init(key: text($0, "key"), title: text($0, "title")) },
+                groups: list("groups").map { .init(id: text($0, "id"), name: text($0, "name"), note: text($0, "note"), on: $0["on"] as? Bool ?? false) },
+                exit: call.getString("exit") ?? "", gear: call.getString("gear") ?? "", create: call.getString("create") ?? "", join: call.getString("join") ?? "")
+        }
+        DispatchQueue.main.async { [weak self] in
+            (self?.bridge?.viewController?.parent as? Moldura)?.show(now)
+            call.resolve()
+        }
     }
 
     // MARK: Mesa e partida

@@ -16,6 +16,7 @@ Para rodar num iPhone de verdade, escolha o time em Signing & Capabilities nos d
 ## O que é nativo
 
 - `App/BardoPlugin.swift`: vibração, compartilhamento, cópia dos dados e partida ao vivo, chamados pelo `nativo.js`
+- `App/Navegacao.swift`: abas, título, voltar, ajustes e menu de grupos, só fora da partida. O `nativo.js` diz em que tela o app está; os ícones são os de `ICONS`, em `Assets.xcassets/aba-*`
 - `App/Guardado.swift`: cópia dos dados em arquivo, para o caso de o iOS limpar a memória da página
 - `App/CapacitorView.swift`: abre a página e devolve os dados guardados antes de ela carregar
 - `App/PartidaAoVivo.swift`, `Compartilhado/` e `Partida/`: tela bloqueada e Dynamic Island
